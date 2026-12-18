@@ -92,3 +92,34 @@ button,.tile,select,input{min-height:44px}
 .split div b.up{color:var(--up)}.split div b.dn{color:var(--dn)}
 .bh .r2{flex:none;max-width:48%}.bh .r2 b,.bh .r2 small{white-space:nowrap;word-break:normal}.bh .r2 b{font-size:17px}
 @media(max-width:520px){.bh .r2 b{font-size:15px}.bh .r2{max-width:52%}}
+
+/* 봇 상세 차트 (btc-pon 터미널 차트와 같은 모양) */
+.chartcard{padding:10px;--k:#22d3ee;--d:#f59e0b;--r:#a78bfa}.chh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}.chh h2{margin:0}
+.chh button,.tfs button{background:#171c27;color:var(--tx);border:1px solid #232938;border-radius:6px;padding:4px 8px;font-size:13px;min-height:30px;cursor:pointer}
+.tfs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}.tfs button{min-width:46px}.tfs button.on{border-color:var(--ac);color:var(--ac)}.tfs .chk{margin-left:8px;font-size:12px}
+.chleg{display:flex;gap:12px;font-size:13px;margin:2px 0 6px;flex-wrap:wrap}.chleg .mut:last-child{margin-left:auto}
+.chbox{position:relative;border-radius:8px;overflow:hidden;background:#12161f}#lxmain{height:430px;width:100%}#lxsub{height:170px;width:100%;margin-top:0}
+.chmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mu);font-size:14px;text-align:center;padding:12px;background:rgba(18,22,31,.6)}
+.chbar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 0 2px;font-size:12px}.chbar b{color:var(--tx);font-weight:600}#ch-hov{width:100%;min-height:2.6em;overflow:hidden;line-height:1.3}
+.chinfo{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:13px;color:var(--mu)}.chinfo b{color:var(--tx);font-weight:600}.chinfo b.up{color:var(--up)}.chinfo b.dn{color:var(--dn)}
+.chartcard.fs{position:fixed;inset:0;z-index:60;border-radius:0;overflow:auto;background:var(--bg);padding:8px;max-width:none}.chartcard.fs #lxmain{height:calc(100vh - 300px);min-height:280px}.chartcard.fs #lxsub{height:170px}
+@media(min-width:901px) and (max-width:1100px){#lxmain{height:clamp(220px,40vh,400px)}#lxsub{height:clamp(120px,20vh,200px)}}
+@media(max-width:900px){#lxmain{height:clamp(200px,37vh,420px)}#lxsub{height:clamp(110px,19vh,190px)}.tfs button{min-width:40px;padding:4px 6px}.tfs .chk{display:none}}
+
+/* 봇 화면: btc-pon 터미널(semi)과 같은 배치 — 위 띠 · 왼쪽 차트 · 오른쪽 패널 */
+.wrap.tm{max-width:1500px}
+.tbar{background:var(--p);border:1px solid var(--bd);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+.tb1{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;font-size:14px}.tb1 .sym{font-weight:700;font-size:16px}
+.pxbig{font-size:26px;font-weight:700;letter-spacing:.2px;font-variant-numeric:tabular-nums}
+#chg.up{color:var(--up)}#chg.dn{color:var(--dn)}.tb2{font-size:12px;margin-top:6px}
+.tgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;align-items:start}
+.tleft,.tright{min-width:0}.tright{display:flex;flex-direction:column;gap:12px}
+.tright .card{margin:0}.tleft .chartcard{margin:0}
+.hold .hh h2{margin:0 0 8px;font-size:15px}.h2c{margin-top:0;grid-template-columns:1fr 1fr}.h2c b{font-size:15px}
+.tabs{display:flex;gap:6px;margin-bottom:10px;position:sticky;top:0}
+.tabs button{flex:1;background:var(--p2);color:var(--mu);border:1px solid var(--bd);border-radius:8px;padding:8px 6px;font-size:14px;min-height:38px}
+.tabs button.on{color:var(--ac);border-color:var(--ac)}
+.tp .bot{cursor:pointer}.tp .bot.sel{outline:2px solid var(--ac);outline-offset:-1px}
+.tp .sec{border-top:1px solid var(--bd);padding-top:10px;margin-top:10px}.tp .dh{font-size:15px}
+.tp .tw{overflow-x:auto}
+@media(max-width:900px){.tgrid{grid-template-columns:minmax(0,1fr)}.pxbig{font-size:22px}.tb1 #ncd{margin-left:0!important}}

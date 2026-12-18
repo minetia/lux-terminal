@@ -52,6 +52,8 @@ with sync_playwright() as p:
     M.goto(U+'transfer.html');M.wait_for_selector('#f-spot:not(:empty)');M.fill('#xa','5');M.click('#xf button:not(.g)');M.wait_for_function("document.querySelector('#f-fut').innerText.startsWith('5.00')")
     M.fill('#xa','1');M.select_option('#xd','f2s');M.click('#xf button:not(.g)');M.wait_for_function("document.querySelector('#xhist').innerText.includes('선물 → 현물')");M.fill('#xa','1');M.select_option('#xd','s2f');M.click('#xf button:not(.g)');M.wait_for_function("document.querySelector('#f-fut').innerText.startsWith('5.00')")
     M.goto(U+'main.html');M.wait_for_selector('#a-btcpx');M.wait_for_function("document.querySelector('#a-btcpx').innerText.includes('90,000')",timeout=15000)
+    # BTC 시세와 다른 코인 시세는 따로 도착한다(요청이 6개). BTC만 보고 바로 코인을 검사하면 가끔 코인이 아직 안 온 순간에 걸려 실패하던 것이 원인
+    M.wait_for_function("['ETH','SOL','XRP','ONDO','SUI'].every(c=>/\\d/.test(document.querySelector('#pr-'+c).innerText))",timeout=15000)
     ok('원' in txt(M,'#tk') and 'USDT' in txt(M,'#tu'),'총 자산 원화·USDT 둘 다: '+txt(M,'#tk')+' / '+txt(M,'#tu'))
     ok(txt(M,'#fu').startswith('5.00'),'선물 계정 5.00 USDT 구분: '+txt(M,'#fu'))
     ok(M.is_visible('#assets .coin:nth-child(3)'),'자산 목록 3행(LUX·USDT·BTC)')

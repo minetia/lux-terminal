@@ -41,10 +41,10 @@ with sync_playwright() as p:
     A.evaluate("app.run(s=>{Lux.setCfg(s,{dayMaxLux:0});Lux.credit(s,1,2000000,'시험')},'')");A.wait_for_timeout(400)
     M=pg();login(M);M.goto(U+'convert.html');M.wait_for_selector('#bal:not(:empty)')
     M.evaluate("(async()=>{const t=Date.now();await app.run(s=>Lux.convert(s,1,Lux.quote(s,1,'LUX','tUSDT',2000000,{btc:null,now:t}),t+1),'')})()");M.wait_for_timeout(600)
-    M.goto(U+'bot.html'+Q);M.wait_for_selector('#nb-go')
+    M.goto(U+'bot.html'+Q);M.wait_for_selector('#tabs');M.click('[data-tab=new]');M.wait_for_selector('#nb-go')
     for nm,bd in [('봇 가','200'),('봇 나','300')]:
-        M.select_option('#nb-type','dca');M.fill('#nb-name',nm);M.fill('#nb-budget',bd);M.fill('#nb-iv','15');M.fill('#nb-per','100');M.click('#nb-go');M.wait_for_selector('#dlg[open]');M.click('#dy');M.wait_for_function(f"document.querySelectorAll('#list .bot').length>={1 if bd=='200' else 2}")
-    M.click('#list .bot[data-st=off] [data-act=on]');M.wait_for_function("document.querySelector('#list .bot[data-st=on]')");M.wait_for_function("app.S.ex.bt.length>=1",timeout=20000)
+        M.click('[data-tab=new]');M.select_option('#nb-type','dca');M.fill('#nb-name',nm);M.fill('#nb-budget',bd);M.fill('#nb-iv','15');M.fill('#nb-per','100');M.click('#nb-go');M.wait_for_selector('#dlg[open]');M.click('#dy');M.wait_for_function(f"document.querySelectorAll('#list .bot').length>={1 if bd=='200' else 2}")
+    M.click('[data-tab=list]');M.click('#list .bot[data-st=off] [data-act=on]');M.wait_for_function("document.querySelector('#list .bot[data-st=on]')");M.wait_for_function("app.S.ex.bt.length>=1",timeout=20000)
     A.wait_for_function("document.querySelectorAll('#bl tr').length===2",timeout=10000);rows=txt(A,'#bl')
     ok('봇 가' in rows and '봇 나' in rows and 'L001' in rows and '분할매수' in rows,'전체 봇 목록에 회원·이름·전략: '+rows.replace('\n',' ')[:90])
     ok(A.is_visible('#bl tr[data-st=on] [data-boff]') and not A.query_selector('#bl tr[data-st=off] [data-boff]'),'켜진 봇에만 강제 끄기 단추')
@@ -52,7 +52,7 @@ with sync_playwright() as p:
     bid=int(A.get_attribute('#bl [data-boff]','data-boff'));A.click('#bl [data-boff]');A.wait_for_function(f"app.S.ex.bots.find(b=>b.id=={bid}).st==='off'",timeout=10000)
     ok(A.evaluate(f"app.S.ex.bots.find(b=>b.id=={bid}).why")=='관리자가 껐습니다' and not A.query_selector(f'#bl [data-boff="{bid}"]'),'강제 끄기: 그 봇이 꺼지고 이유가 "관리자가 껐습니다", 단추 사라짐')
     M.wait_for_function("document.querySelector('#list').innerText.includes('관리자가 껐습니다')",timeout=15000);ok(True,'회원 화면 카드에도 이유가 보임')
-    M.click('#list .bot[data-st=off] [data-act=on]');M.wait_for_timeout(800);ok(M.evaluate("app.S.ex.bots.filter(b=>b.st==='on').length")>=1,'회원이 직접 다시 켤 수 있음')
+    M.click('[data-tab=list]');M.click('#list .bot[data-st=off] [data-act=on]');M.wait_for_timeout(800);ok(M.evaluate("app.S.ex.bots.filter(b=>b.st==='on').length")>=1,'회원이 직접 다시 켤 수 있음')
     # 스위치 끄기: 확인 창
     A.click('#b-swb');A.wait_for_selector('#bsd[open]');ok('모든 봇이 새 체결을 멈춥니다' in txt(A,'#bsd'),'스위치 끄기 확인 창');A.click('#bsn');ok(A.evaluate("app.S.ex.cfg.botOn")==True,'취소하면 그대로')
     A.click('#b-swb');A.wait_for_selector('#bsd[open]');A.click('#bsy');A.wait_for_function("document.querySelector('#b-sw').innerText==='꺼짐'")
@@ -69,7 +69,7 @@ with sync_playwright() as p:
     M.reload();M.wait_for_selector('#list .bot');M.evaluate("window.__slow=app.run(s=>{let x=0;for(let i=0;i<2e6;i++)x+=i;Lux.setCfg(s,{botMax:5})},'')")
     nm=M.evaluate("app.S.ex.bots.filter(b=>b.st==='off').length")
     if nm:
-        M.click('#list .bot[data-st=off] [data-act=on]');M.wait_for_function(f"app.S.ex.bots.filter(b=>b.st==='off').length<{nm}",timeout=8000);ok(True,'저장과 겹쳐 눌러도 켜기가 반영됨(말없이 사라지지 않음)')
+        M.click('[data-tab=list]');M.click('#list .bot[data-st=off] [data-act=on]');M.wait_for_function(f"app.S.ex.bots.filter(b=>b.st==='off').length<{nm}",timeout=8000);ok(True,'저장과 겹쳐 눌러도 켜기가 반영됨(말없이 사라지지 않음)')
     # --- 탭 복제: 같은 window.name 으로 시작한 두 페이지는 서로 다른 표지를 갖는다
     ctx2=b.new_context(viewport={'width':1000,'height':800},locale='ko-KR');ctx2.route('https://api.bybit.com/**',bybit)
     a1=ctx2.new_page();a1.add_init_script("window.name='luxbot-DUP'");a1.goto(U+'login.html');a1.fill('#c','L001');a1.fill('#p','0000');a1.click('#go');a1.wait_for_url('**/main.html')
