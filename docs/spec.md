@@ -47,6 +47,7 @@
   - 그 밖에 새로 만드는 키, 쿠키, BroadcastChannel 이름도 모두 `lux_` 로 시작
 - **남의 키를 읽거나 지우지 않는다.** `localStorage.clear()`, `indexedDB.deleteDatabase`(`lux_` 아닌 것), 키 전체를 도는 코드를 쓰지 않는다. 초기화는 `lux_` 키만 지운다.
 - 확인 grep(결과 0줄이어야 함): `grep -nE "coingo|localStorage\.clear|sessionStorage\.clear" *.html *.js`
+- 예외: lux_bridge.js만 gofoint 자료를 읽기 전용으로 읽는다. coingo grep 확인에서 이 파일은 제외한다.
 
 ## 4. gofoint에서 가져오는 방법: 복사해서 쓰고 원본은 그대로
 

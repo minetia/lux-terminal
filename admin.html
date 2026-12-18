@@ -29,6 +29,7 @@ dialog{border:0;border-radius:12px;padding:18px;max-width:420px;box-shadow:0 8px
 <div class="card"><h2>시험 회원</h2><div class="tw"><table><thead><tr><th>코드</th><th>이름</th><th>주소</th><th class="num">LUX</th><th></th></tr></thead><tbody id="ml"></tbody></table></div>
 <form id="af" class="row" style="margin-top:10px"><input id="an" placeholder="새 시험 회원 이름" maxlength="20" style="flex:1"><button>회원 추가</button></form>
 <form id="pf" class="row" style="margin-top:10px;align-items:end"><div style="flex:2;min-width:150px"><label for="pm">시험 비밀번호 정하기</label><select id="pm"></select></div><div style="flex:1;min-width:110px"><label for="pp">숫자 4자리</label><input id="pp" type="password" inputmode="numeric" maxlength="4" required></div><button>저장</button></form></div>
+<div class="card" id="gfc"><h2>gofoint에서 온 LUX</h2><div class="mut">gofoint 관리자에서 끝난 외부 출금 중 이 터미널 회원 주소로 간 건입니다. gofoint 자료는 읽기만 하고 바꾸지 않습니다. 같은 브라우저에서 같은 사이트 주소(minetia.github.io)로 연 gofoint만 보입니다.</div><div class="tw" style="margin-top:8px"><table><thead><tr><th>gofoint 처리 시각</th><th>보낸 쪽</th><th>받는 회원</th><th class="num">LUX</th><th>상태</th></tr></thead><tbody id="gfl"></tbody></table></div><div class="mut" id="gfn"></div><div class="row" style="margin-top:10px"><button id="gfr">새로 온 LUX 넣기</button></div></div>
 <div class="card"><h2>외부 출금 승인</h2><div class="tw"><table><thead><tr><th>시각</th><th>회원</th><th>주소</th><th class="num">LUX</th><th></th></tr></thead><tbody id="wl"></tbody></table></div><div class="mut" id="wn" hidden>대기 중인 요청이 없습니다.</div></div>
 <div class="card"><h2>LUX 이동 내역</h2><div class="tw"><table><thead><tr><th>시각</th><th>종류</th><th>보낸 쪽</th><th>받은 쪽</th><th class="num">LUX</th><th>상태·메모</th></tr></thead><tbody id="hl"></tbody></table></div><div class="mut" id="hn"></div></div>
 <div class="card"><h2>백업</h2><button class="g" id="bk">백업 파일 받기</button> <span class="mut">지금 장부 전체를 파일로 저장합니다.</span></div>
@@ -38,7 +39,7 @@ dialog{border:0;border-radius:12px;padding:18px;max-width:420px;box-shadow:0 8px
 <input id="rt" placeholder="초기화" autocomplete="off" disabled style="margin-top:10px">
 <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="g" id="rn" type="button">취소</button><button class="r" id="ry" type="button" disabled>초기화 실행</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js"></script><script src="lux_store.js"></script>
+<script src="lux_engine.js"></script><script src="lux_store.js"></script><script src="lux_bridge.js"></script>
 <script>
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>Number(n).toLocaleString('ko-KR');
 let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4500)};
@@ -73,5 +74,13 @@ $('rs').onclick=()=>{bdone=false;$('rt').value='';$('rt').disabled=true;chk();$(
 $('rb').onclick=()=>{backup();bdone=true;$('rt').disabled=false;$('rt').focus();chk();toast('백업 파일을 받았습니다. 이제 확인 문구를 입력하세요.')};
 $('rt').oninput=chk;$('rn').onclick=()=>$('rd').close();
 $('ry').onclick=async()=>{if($('ry').disabled)return;$('rd').close();const ok=await app.reset();toast(ok?'시험 장부를 처음 상태로 되돌렸습니다.':'초기화했지만 브라우저에 저장하지 못했습니다.')};
-app.boot();setInterval(()=>app.sync(),3000);
+/* gofoint → lux-terminal 받기 (gofoint 자료는 읽기만) */
+function drawGf(){const S=app.S;if(!S)return;const G=LuxBridge.readGofoint(),L=LuxBridge.list(S,G),sn={ready:'넣을 수 있음',done:'넣음',corp:'회사 지갑 주소라 넣지 않음'},ready=L.filter(x=>x.st==='ready');
+ $('gfl').innerHTML=L.slice(0,50).map(x=>`<tr><td>${E(x.at)}</td><td>${E(x.from)}</td><td>${x.to===Lux.CORP?'회사 지갑':party(S,x.to)}</td><td class="num">${N(x.amt)}</td><td>${x.st==='ready'?'<b class="pl">'+sn.ready+'</b>':x.st==='corp'?'<span class="mi">'+sn.corp+'</span>':sn.done}</td></tr>`).join('');
+ $('gfn').textContent=!G?'이 브라우저에서 gofoint 자료를 찾지 못했습니다.':!L.length?'gofoint에서 이 터미널로 온 LUX가 아직 없습니다.':ready.length?`새로 넣을 건 ${ready.length}건 (${N(Lux.sum(ready.map(x=>x.amt)))} LUX)`:`새로 넣을 건이 없습니다. 넣은 건 ${L.filter(x=>x.st==='done').length}건입니다.`;
+ $('gfr').disabled=!ready.length}
+$('gfr').onclick=()=>{const G=LuxBridge.readGofoint();let r;app.run(s=>{r=LuxBridge.receive(s,G)},'gofoint에서 온 LUX를 넣었습니다.').then(ok=>{if(ok&&r)toast(`gofoint에서 온 ${r.count}건, ${N(r.amt)} LUX를 넣었습니다.`);drawGf()})};
+addEventListener('storage',e=>{if(e.key===LuxBridge.GF_KEY)drawGf()});
+{const d0=draw;draw=function(){d0();drawGf()}}
+app.boot();setInterval(()=>{app.sync();drawGf()},3000);
 </script></body></html>
