@@ -33,7 +33,7 @@ function corpSend(S,to,amt,memo=''){to=String(to??'').trim().toLowerCase();if(!i
  const L=S.lux,id=next(L.tx);L.tx.push({id,day:today(),at:now(),kind:'out',from:CORP,to:null,addr:to,amt,st:'done',memo:String(memo??'').trim().slice(0,40)});log(S,`LUX 회사 지갑 외부 출금: ${amt.toLocaleString()} LUX → ${to.slice(0,10)}…`);return id}
 function decide(S,id,ok){const t=S.lux.tx.find(x=>x.id===id);if(!t||t.kind!=='out'||t.st!=='wait')fail('이미 처리했거나 없는 출금 요청입니다.');t.st=ok?'done':'no';t.done=now();log(S,`LUX 외부 출금 ${ok?'승인':'거절'}: ${code(t.from)} ${t.amt.toLocaleString()} LUX`)}
 /* ---- 처음 자료와 회원 ---- */
-const RES0={tUSDT:1000000000000,tBTC:2000000000},CFG0=()=>({luxKrw:30,krwPerUsdt:1400,feeBp:30,quoteSec:15,minLux:100,dayMaxLux:1000000,btcSrc:'bybit',btcManual:0,reserve:{...RES0},futOn:false,maxLev:20,botOn:false,botFeeBp:10,botMax:5,botMinMin:15});
+const RES0={tUSDT:1000000000000,tBTC:2000000000},CFG0=()=>({luxKrw:30,krwPerUsdt:1400,feeBp:30,quoteSec:15,minLux:100,dayMaxLux:1000000,btcSrc:'bybit',btcManual:0,reserve:{...RES0},futOn:false,maxLev:20,botOn:false,botFeeBp:10,botMax:5,botMinMin:15,botMinDropBp:50});
 const ledAdd=(S,o)=>{const L=S.ex.led;L.push({id:next(L),at:now(),day:today(),acct:'spot',...o})};
 function addMember(S,name){name=String(name??'').trim().slice(0,20);if(!name)fail('이름을 입력하세요.');const id=next(S.members);S.members.push({id,code:code(id),name,off:false,joined:today()});log(S,`시험 회원 추가: ${code(id)} ${name}`);return id}
 function setOff(S,id,off){const a=get(S,id);if(!a)fail('회원을 찾을 수 없습니다.');a.off=!!off;log(S,`시험 회원 ${off?'정지':'활동 재개'}: ${code(id)} ${a.name}`)}
@@ -107,10 +107,10 @@ function fund(S,asset,amt){if(asset!=='tUSDT'&&asset!=='tBTC')fail('시험 USDT 
  let t=0;for(const e of S.ex.led)if(e.asset===asset)t+=e.amt;if(t+amt>1e15)fail('시험 자산이 너무 많아졌습니다.');
  ledAdd(S,{who:CORP,asset,amt,kind:'seed',ref:null});log(S,`시험 자산 채우기: 회사 현물 ${fmt(asset,amt)} 시험 ${asset.slice(1)}`)}
 /* 관리자 설정. 범위를 어기면 아무것도 바꾸지 않는다. dayMaxLux 0 = 하루 한도 없음 */
-const CFGR={luxKrw:[1,1e6],krwPerUsdt:[1,1e7],feeBp:[0,1000],quoteSec:[1,120],minLux:[1,1e6],dayMaxLux:[0,1e9],btcManual:[0,1e13],botFeeBp:[0,1000],botMax:[1,50],botMinMin:[1,1440]};
+const CFGR={luxKrw:[1,1e6],krwPerUsdt:[1,1e7],feeBp:[0,1000],quoteSec:[1,120],minLux:[1,1e6],dayMaxLux:[0,1e9],btcManual:[0,1e13],botFeeBp:[0,1000],botMax:[1,50],botMinMin:[1,1440],botMinDropBp:[1,5000]};
 function setCfg(S,patch){const cf=S.ex.cfg,keys=Object.keys(patch||{});if(!keys.length)fail('바꿀 값이 없습니다.');const nx={};
  for(const k of keys){if(k==='btcSrc'){if(patch[k]!=='bybit'&&patch[k]!=='manual')fail('BTC 시세 출처는 Bybit 또는 수동입니다.');nx[k]=patch[k]}
-  else if(CFGR[k])nx[k]=whole(patch[k],{luxKrw:'LUX 원화 가격',krwPerUsdt:'원/USDT 환율',feeBp:'수수료(bp)',quoteSec:'견적 유효 초',minLux:'최소 LUX',dayMaxLux:'하루 최대 LUX',btcManual:'BTC 수동가',botFeeBp:'봇 수수료(bp)',botMax:'회원당 최대 봇 수',botMinMin:'분할매수 최소 간격(분)'}[k],...CFGR[k]);
+  else if(CFGR[k])nx[k]=whole(patch[k],{luxKrw:'LUX 원화 가격',krwPerUsdt:'원/USDT 환율',feeBp:'수수료(bp)',quoteSec:'견적 유효 초',minLux:'최소 LUX',dayMaxLux:'하루 최대 LUX',btcManual:'BTC 수동가',botFeeBp:'봇 수수료(bp)',botMax:'회원당 최대 봇 수',botMinMin:'분할매수 최소 간격(분)',botMinDropBp:'분할매수 최소 하락률(bp)'}[k],...CFGR[k]);
   else fail('바꿀 수 없는 설정입니다: '+k)}
  const t={...cf,...nx};if(!(luxPx(t)>=1))fail('이 환율에서는 LUX 가격이 1 마이크로 USDT보다 낮아집니다.');
  const ch=keys.filter(k=>cf[k]!==nx[k]);Object.assign(cf,nx);if(ch.length)log(S,'변환 설정: '+ch.map(k=>`${k} ${nx[k]}`).join(', '))}
@@ -118,25 +118,39 @@ function setCfg(S,patch){const cf=S.ex.cfg,keys=Object.keys(patch||{});if(!keys.
    봇은 자기 "봇 계정"(장부 acct:'bot', bot:번호) 안에서만 사고판다. 상대는 회사 현물 계정(변환과 같다).
    가격은 호출하는 쪽이 넘긴다: tk={now(ms), px(마이크로 USDT/BTC 또는 null), at(그 가격을 받은 시각 ms)}.
    이 엔진은 시계·네트워크를 쓰지 않는다. 시험 USDT·BTC를 밖으로 내보내는 길은 없다. ---- */
-const BOTFEE0=10,BOTMAX0=5,BOTMIN0=15,STALE=60000,BOTST=['off','on','noprice','fin','closed'];
-const bcf=S=>{const c=S.ex.cfg;return{on:!!c.botOn,fee:c.botFeeBp??BOTFEE0,max:c.botMax??BOTMAX0,minMin:c.botMinMin??BOTMIN0}};
+const BOTFEE0=10,BOTMAX0=5,BOTMIN0=15,BOTDROP0=50,STALE=60000,BOTST=['off','on','noprice','fin','closed'];
+const bcf=S=>{const c=S.ex.cfg;return{on:!!c.botOn,fee:c.botFeeBp??BOTFEE0,max:c.botMax??BOTMAX0,minMin:c.botMinMin??BOTMIN0,minDrop:c.botMinDropBp??BOTDROP0}};
 const ensBot=S=>{if(!S.ex.bots)S.ex.bots=[];if(!S.ex.bt)S.ex.bt=[]};
 const botBal=(S,id,asset)=>{let b=0;for(const e of S.ex.led)if(e.acct==='bot'&&e.bot===id&&e.asset===asset)b+=e.amt;return b};
 const gb=(S,id)=>{const b=(S.ex.bots||[]).find(x=>x.id===id);return b||fail('봇을 찾을 수 없습니다.')};
 const mine=(S,who,id)=>{const m=get(S,who);if(!m)fail('회원을 찾을 수 없습니다.');const b=gb(S,id);if(b.who!==who)fail('내 봇이 아닙니다.');return{m,b}};
 const priceOk=tk=>tk&&Number.isInteger(tk.px)&&tk.px>0&&Number.isInteger(tk.at)&&Number.isInteger(tk.now)&&tk.now-tk.at<=STALE&&tk.now>=tk.at;
-const gridLv=(c)=>{const L=BI(c.low),H=BI(c.high),n=BI(c.cells),o=[];for(let i=0n;i<=n;i++)o.push(Number(L+(H-L)*i/n));return o};
+/* 칸 경계 가격. 기본(mode 없음·'amt')은 같은 금액 간격, 'pct'는 같은 % 간격(하한×(상한/하한)^(i/칸수)) */
+const gridLv=(c)=>{if(c.mode==='pct'){const o=[];for(let i=0;i<=c.cells;i++)o.push(i===0?c.low:i===c.cells?c.high:Math.round(c.low*Math.pow(c.high/c.low,i/c.cells)));return o}
+ const L=BI(c.low),H=BI(c.high),n=BI(c.cells),o=[];for(let i=0n;i<=n;i++)o.push(Number(L+(H-L)*i/n));return o};
 /* 새 봇. 꺼진 상태로 생기고, 예산이 현물 계정에서 봇 계정으로 옮겨진다 */
 function botCreate(S,who,spec,nowMs){const m=get(S,who);if(!m)fail('회원을 찾을 수 없습니다.');if(m.off)fail('활동이 정지된 회원은 봇을 만들 수 없습니다.');const k=bcf(S);
  if(!k.on)fail('관리자가 자동매매를 멈춰 두었습니다.');if(!Number.isInteger(nowMs))fail('시각이 없습니다.');
  if((S.ex.bots||[]).filter(b=>b.who===who&&b.st!=='closed').length>=k.max)fail(`봇은 한 사람당 ${k.max}개까지 만들 수 있습니다. 끝낸 봇은 정산하면 자리가 납니다.`);
- spec=spec||{};const type=spec.type,name=String(spec.name??'').trim().slice(0,20)||(type==='grid'?'그리드 봇':'분할매수 봇'),MINU=1000000;
+ spec=spec||{};const type=spec.type,MINU=1000000;let name=String(spec.name??'').trim().slice(0,20);
+ const live=(S.ex.bots||[]).filter(b=>b.who===who&&b.st!=='closed').map(b=>b.name.trim().toLowerCase());
+ if(!name){const base=type==='grid'?'그리드 봇':'분할매수 봇';name=base;for(let n=2;live.includes(name.toLowerCase());n++)name=`${base} ${n}`}
+ else if(live.includes(name.toLowerCase()))fail(`같은 이름의 운영 중인 봇이 있습니다: "${name}". 다른 이름을 쓰거나, 그 봇을 종료·정산한 뒤 만드세요. (종료된 봇과는 같은 이름도 됩니다)`);
  const budget=whole(spec.budget,'총 예산(시험 USDT)',MINU,1e14);let cfg,state;
  if(type==='dca'){const iv=whole(spec.intervalMin,`간격(분, ${k.minMin}분 이상)`,k.minMin,43200),per=whole(spec.perUsdt,'1회 금액(시험 USDT)',MINU,1e14),tp=spec.tpBp===undefined||spec.tpBp===null||spec.tpBp===0?0:whole(spec.tpBp,'익절률(bp)',1,1000000);
-  if(per>budget)fail('1회 금액이 총 예산보다 큽니다.');cfg={intervalMin:iv,perUsdt:per,tpBp:tp,firstNow:!!spec.firstNow};state={started:false,nextAt:null,costU:0,heldSat:0}}
+  if(per>budget)fail('1회 금액이 총 예산보다 큽니다.');cfg={intervalMin:iv,perUsdt:per,tpBp:tp,firstNow:!!spec.firstNow};state={started:false,nextAt:null,costU:0,heldSat:0};
+  /* 새 조건(고르지 않으면 예전 방식: 시간 간격만) */
+  const trig=spec.trig===undefined||spec.trig===null?'time':spec.trig;if(!['time','drop','either'].includes(trig))fail('매수 조건은 시간 간격·하락률·둘 중 먼저 중에서 고르세요.');
+  if(trig!=='time'||spec.dropBp!=null||spec.dropMult!=null){cfg.trig=trig;
+   if(trig!=='time'){if(!Number.isInteger(spec.dropBp)||spec.dropBp<k.minDrop)fail(`하락률은 ${(k.minDrop/100).toFixed(2)}% 이상이어야 합니다(관리자 설정 최소값).`);cfg.dropBp=whole(spec.dropBp,'하락률',k.minDrop,9000);const mu=spec.dropMult==null?1:spec.dropMult;if(!Number.isInteger(mu)||mu<1||mu>3)fail('하락 매수 금액 배수는 1배·2배·3배 중에서 고르세요.');cfg.dropMult=mu;
+    if(per*mu>budget)fail('하락 매수 금액(1회 금액×배수)이 총 예산보다 큽니다.')}else{cfg.dropBp=0;cfg.dropMult=1}
+   state.lastPx=null}}
  else if(type==='grid'){const low=whole(spec.low,'하한 가격',1,1e13),high=whole(spec.high,'상한 가격',2,1e13),n=whole(spec.cells,'칸 수',2,50),per=whole(spec.perCell,'칸당 금액(시험 USDT)',MINU,1e14),stop=spec.stopPx?whole(spec.stopPx,'손절가',1,1e13):0;
   if(high<=low)fail('상한은 하한보다 커야 합니다.');if(high-low<n)fail('가격 범위가 칸 수보다 좁습니다.');if(per>budget)fail('칸당 금액이 총 예산보다 큽니다.');if(stop&&stop>=low)fail('손절가는 하한보다 낮아야 합니다.');
-  cfg={low,high,cells:n,perCell:per,stopPx:stop};state={base:false,armed:Array(n).fill(false),cells:Array.from({length:n},()=>({held:false,sat:0,cost:0}))}}
+  cfg={low,high,cells:n,perCell:per,stopPx:stop};
+  const mode=spec.mode===undefined||spec.mode===null?'amt':spec.mode;if(!['amt','pct'].includes(mode))fail('칸 방식은 같은 금액 간격 또는 같은 % 간격 중에서 고르세요.');
+  if(mode==='pct'){cfg.mode='pct';const lv=gridLv(cfg);for(let i=1;i<lv.length;i++)if(lv[i]<=lv[i-1])fail('가격 범위가 칸 수보다 좁아 같은 % 간격으로 나눌 수 없습니다.')}
+  state={base:false,armed:Array(n).fill(false),cells:Array.from({length:n},()=>({held:false,sat:0,cost:0}))}}
  else fail('전략을 고르세요: 분할매수 또는 그리드.');
  const have=exBal(S,who,'spot','tUSDT');if(budget>have)fail(`현물 계정 시험 USDT가 부족합니다. 쓸 수 있는 양은 ${fmt('tUSDT',have)}입니다.`);
  ensBot(S);const id=next(S.ex.bots);S.ex.bots.push({id,who,type,name,st:'off',why:'만든 직후(꺼짐)',budget,cfg,state,created:now(),createdMs:nowMs,lastTick:nowMs,offAt:nowMs,pauseAt:null,missed:0,note:''});
@@ -163,11 +177,13 @@ function bfill(S,b,side,tk,o){const bp=BI(bcf(S).fee),px=BI(tk.px);let sat,usd,f
 function sellAll(S,b,tk,reason){if(b.type==='dca'){const s=b.state;if(s.heldSat>0){if(!bfill(S,b,'sell',tk,{sat:s.heldSat,reason,cost:s.costU}))return false;s.heldSat=0;s.costU=0}return true}
  const lv=gridLv(b.cfg);for(let k=b.state.cells.length-1;k>=0;k--){const c=b.state.cells[k];if(!c.held)continue;if(!bfill(S,b,'sell',tk,{sat:c.sat,reason,cost:c.cost,gridPx:lv[k+1],cell:k}))return false;c.held=false;c.sat=0;c.cost=0}return true}
 function giveBack(S,b){const c=botBal(S,b.id,'tUSDT');if(c>0){ledAdd(S,{who:b.who,acct:'bot',asset:'tUSDT',amt:-c,kind:'botx',ref:b.id,bot:b.id});ledAdd(S,{who:b.who,acct:'spot',asset:'tUSDT',amt:c,kind:'botx',ref:b.id,bot:b.id})}}
-function closeOut(S,b,tk,reason,why){if(!sellAll(S,b,tk,reason))return false;giveBack(S,b);b.st='closed';b.why=why;b.offAt=null;log(S,`봇 정산 B#${b.id}: ${why}`);return true}
+function closeOut(S,b,tk,reason,why){if(!sellAll(S,b,tk,reason))return false;giveBack(S,b);b.st='closed';if(tk&&Number.isInteger(tk.now))b.closedAt=tk.now;b.why=why;b.offAt=null;log(S,`봇 정산 B#${b.id}: ${why}`);return true}
 /* 종료·정산(되돌릴 수 없음): 보유 BTC를 현재가에 전량 팔고, 봇 계정 시험 USDT를 현물 계정으로 돌려보낸다 */
 function botClose(S,who,id,tk){const{m,b}=mine(S,who,id);if(m.off)fail('활동이 정지된 회원은 봇을 정산할 수 없습니다.');if(b.st==='closed')fail('이미 정산한 봇입니다.');
  const held=botBal(S,id,'tBTC')>0;if(held&&!(tk&&Number.isInteger(tk.px)&&tk.px>0&&Number.isInteger(tk.at)&&Number.isInteger(tk.now)&&tk.now-tk.at<=STALE&&tk.now>=tk.at))fail('BTC 시세를 받지 못해 정산할 수 없습니다. 시세가 들어온 뒤 다시 해 주세요.');
  if(!closeOut(S,b,tk,'종료 정산','사용자가 종료·정산했습니다'))fail(b.note||'정산하지 못했습니다.')}
+/* 종료된 봇을 내 목록에서 뺀다. 자료(체결·장부·정산 기록)는 지우지 않고 표시만 숨긴다 */
+function botHide(S,who,id){const{b}=mine(S,who,id);if(b.st!=='closed')fail('종료·정산한 봇만 목록에서 뺄 수 있습니다.');b.hidden=true;log(S,`봇 목록에서 뺌 B#${id}`)}
 /* 관리자: 전체 스위치와 강제 끄기 */
 function botSwitch(S,on){S.ex.cfg.botOn=!!on;log(S,`자동매매 전체 스위치 ${on?'켬':'끔'}`)}
 function botForceOff(S,id,nowMs){const b=gb(S,id);if(b.st!=='on')fail('켜져 있는 봇이 아닙니다.');b.st='off';b.why='관리자가 껐습니다';b.offAt=Number.isInteger(nowMs)?nowMs:b.lastTick;log(S,`봇 강제 끔 B#${id}`)}
@@ -184,14 +200,24 @@ function botTick(S,tk){if(!tk||!Number.isInteger(tk.now))fail('시각이 없습�
   if(b.type==='dca')dcaStep(S,b,tk,out);else gridStep(S,b,tk,out);out.fills+=S.ex.bt.length-n0}
  if(ran)S.ex.botRunAt=tk.now;
  return out}
-function dcaStep(S,b,tk,out){const s=b.state,c=b.cfg,iv=c.intervalMin*60000;
+function dcaStep(S,b,tk,out){const s=b.state,c=b.cfg,iv=c.intervalMin*60000,trig=c.trig||'time';
  if(s.heldSat>0&&c.tpBp>0&&BI(s.heldSat)*BI(tk.px)*10000n>=BI(s.costU)*BI(10000+c.tpBp)*E8){if(closeOut(S,b,tk,'익절','익절률에 도달해 전량 매도 후 종료했습니다'))out.closed.push(b.id);return}
- if(tk.now<s.nextAt)return;
- const late=tk.now-s.nextAt,mi=Math.floor(late/iv);if(mi>=1){b.missed+=mi;s.nextAt+=mi*iv}
- const cash=botBal(S,b.id,'tUSDT');if(cash<c.perUsdt){b.st='fin';b.why='예산을 다 썼습니다. 보유분은 정산하면 현물 계정으로 돌아옵니다';return}
- if(!bfill(S,b,'buy',tk,{usdt:c.perUsdt,reason:'정기 매수'}))return;
- const f=S.ex.bt[S.ex.bt.length-1];s.heldSat+=f.sat;s.costU+=f.usdt;s.nextAt+=iv;
- if(botBal(S,b.id,'tUSDT')<c.perUsdt){b.st='fin';b.why='예산을 다 썼습니다. 보유분은 정산하면 현물 계정으로 돌아옵니다'}}
+ const fin=()=>{if(botBal(S,b.id,'tUSDT')<c.perUsdt){b.st='fin';b.why='예산을 다 썼습니다. 보유분은 정산하면 현물 계정으로 돌아옵니다';return true}return false};
+ const buy=(usdt,reason)=>{if(!bfill(S,b,'buy',tk,{usdt,reason}))return false;const f=S.ex.bt[S.ex.bt.length-1];s.heldSat+=f.sat;s.costU+=f.usdt;if(trig!=='time')s.lastPx=tk.px;return true};
+ if(trig==='time'){/* 예전 방식 그대로 */
+  if(tk.now<s.nextAt)return;
+  const late=tk.now-s.nextAt,mi=Math.floor(late/iv);if(mi>=1){b.missed+=mi;s.nextAt+=mi*iv}
+  if(botBal(S,b.id,'tUSDT')<c.perUsdt){fin();return}
+  if(!buy(c.perUsdt,'정기 매수'))return;s.nextAt+=iv;fin();return}
+ /* 하락률·둘 중 먼저: 기준가는 직전 매수가. 아직 사지 않았다면 첫 매수(켠 즉시) 또는 켠 뒤 처음 받은 가격 */
+ if(s.lastPx==null){if(c.firstNow){if(botBal(S,b.id,'tUSDT')<c.perUsdt){fin();return}if(buy(c.perUsdt,'첫 매수')){s.nextAt=tk.now+iv;fin()}return}s.lastPx=tk.px;b.note=`기준가 ${fmt('tUSDT',tk.px)} 로 시작합니다(켠 뒤 처음 받은 가격). 여기서 ${(c.dropBp/100).toFixed(2)}% 내려가면 매수합니다.`}
+ if(trig==='either'&&tk.now>=s.nextAt){const late=tk.now-s.nextAt,mi=Math.floor(late/iv);if(mi>=1){b.missed+=mi;s.nextAt+=mi*iv}
+  if(botBal(S,b.id,'tUSDT')<c.perUsdt){fin();return}
+  if(buy(c.perUsdt,'정기 매수'))s.nextAt+=iv;fin();return}
+ const lim=Math.floor(s.lastPx*(10000-c.dropBp)/10000);
+ if(tk.px<=lim){const amt=c.perUsdt*c.dropMult,cash=botBal(S,b.id,'tUSDT');
+  if(cash<amt){const msg=`하락 매수를 하지 못했습니다: 필요 ${fmt('tUSDT',amt)}(1회 ${fmt('tUSDT',c.perUsdt)}×${c.dropMult}배), 봇 예산 남은 ${fmt('tUSDT',cash)}. 예산이 모자라 사지 않았습니다.`;if(b.note!==msg){b.note=msg;log(S,`봇 B#${b.id} ${msg}`)}return}
+  if(buy(amt,`하락 매수 (${(c.dropBp/100).toFixed(2)}% 하락${c.dropMult>1?` · ${c.dropMult}배`:''})`)){if(trig==='either')s.nextAt=tk.now+iv;fin()}}}
 function gridStep(S,b,tk,out){const s=b.state,c=b.cfg,lv=gridLv(c),px=tk.px,n=c.cells;
  if(c.stopPx>0&&px<=c.stopPx){if(closeOut(S,b,tk,'손절','손절가에 도달해 전량 매도 후 종료했습니다'))out.closed.push(b.id);return}
  for(let k=0;k<n;k++){const e=s.cells[k];if(e.held&&px>=lv[k+1]){if(bfill(S,b,'sell',tk,{sat:e.sat,reason:'그리드 매도',cost:e.cost,gridPx:lv[k+1],cell:k})){e.held=false;e.sat=0;e.cost=0}}}
@@ -231,7 +257,7 @@ function check(S){try{
   if(c.from==='LUX'||c.to==='LUX'){const t=sw.get(c.luxTx);A(t&&!used.has(t.id)&&t.amt===(c.from==='LUX'?c.inAmt:c.outAmt)&&(c.from==='LUX'?t.from===c.who&&t.to===CORP:t.to===c.who&&t.from===CORP));used.add(t.id)}else A(c.luxTx===null)}
  for(const t of sw.values())A(used.has(t.id));
  /* 3단계: 봇 자료. 봇 항목이 없는 옛 자료도 그대로 통과한다 */
- {const cf2=cf,rg=(v,lo,hi)=>v===undefined||(I(v)&&v>=lo&&v<=hi);A(X.botRunAt===undefined||I(X.botRunAt));A(rg(cf2.botFeeBp,0,1000)&&rg(cf2.botMax,1,50)&&rg(cf2.botMinMin,1,1440)&&(cf2.botOn===undefined||B(cf2.botOn)));
+ {const cf2=cf,rg=(v,lo,hi)=>v===undefined||(I(v)&&v>=lo&&v<=hi);A(X.botRunAt===undefined||I(X.botRunAt));A(rg(cf2.botFeeBp,0,1000)&&rg(cf2.botMax,1,50)&&rg(cf2.botMinMin,1,1440)&&rg(cf2.botMinDropBp,1,5000)&&(cf2.botOn===undefined||B(cf2.botOn)));
  const BO=X.bots===undefined?[]:X.bots,BT=X.bt===undefined?[]:X.bt;A(Array.isArray(BO)&&Array.isArray(BT));uniq(BO);uniq(BT);const bid=new Map(BO.map(b=>[b.id,b]));
  const fills=new Map(),bx={tUSDT:0,tBTC:0};
  for(const e of X.led){if(e.acct==='bot'){A(I(e.bot)&&bid.has(e.bot)&&bid.get(e.bot).who===e.who&&['botx','bot'].includes(e.kind))}
@@ -242,16 +268,16 @@ function check(S){try{
   const R=fills.get(f.id);A(R&&R.length>=4);const net={},bn={};for(const e of R){net[e.asset]=(net[e.asset]||0)+e.amt;if(e.who!==CORP)bn[e.asset]=(bn[e.asset]||0)+e.amt}
   A(net.tUSDT===0&&net.tBTC===0);A(f.side==='buy'?bn.tUSDT===-f.usdt&&bn.tBTC===f.sat:bn.tBTC===-f.sat&&bn.tUSDT===f.usdt)}
  for(const k of fills.keys())A(fid.has(k));
- for(const b of BO){A(I(b.id)&&ids.has(b.who)&&['dca','grid'].includes(b.type)&&BOTST.includes(b.st)&&T(b.name)&&T(b.why)&&I(b.budget)&&b.budget>0&&I(b.lastTick)&&I(b.missed)&&b.missed>=0&&b.cfg&&b.state&&T(b.note));
+ for(const b of BO){A(I(b.id)&&ids.has(b.who)&&['dca','grid'].includes(b.type)&&BOTST.includes(b.st)&&T(b.name)&&T(b.why)&&I(b.budget)&&b.budget>0&&I(b.lastTick)&&I(b.missed)&&b.missed>=0&&b.cfg&&b.state&&T(b.note)&&(b.hidden===undefined||(B(b.hidden)&&b.st==='closed'))&&(b.closedAt===undefined||(I(b.closedAt)&&b.st==='closed')));
   const cash=botBal(S,b.id,'tUSDT'),held=botBal(S,b.id,'tBTC');A(cash>=0&&held>=0);let moved=0,bsum=0,ssum=0,bsat=0,ssat=0;
   for(const e of X.led)if(e.acct==='bot'&&e.bot===b.id&&e.kind==='botx')moved+=e.amt;
   for(const f of BT)if(f.bot===b.id){if(f.side==='buy'){bsum+=f.usdt;bsat+=f.sat}else{ssum+=f.usdt;ssat+=f.sat}}
   A(cash===moved+ssum-bsum&&held===bsat-ssat);
-  if(b.type==='dca'){const c=b.cfg,t=b.state;A(I(c.intervalMin)&&c.intervalMin>=1&&I(c.perUsdt)&&c.perUsdt>0&&I(c.tpBp)&&c.tpBp>=0&&I(t.heldSat)&&t.heldSat>=0&&I(t.costU)&&t.costU>=0&&t.heldSat===held&&(t.nextAt===null||I(t.nextAt)))}
-  else{const c=b.cfg,t=b.state;A(I(c.low)&&I(c.high)&&c.high>c.low&&I(c.cells)&&c.cells>=2&&c.cells<=50&&Array.isArray(t.cells)&&t.cells.length===c.cells&&Array.isArray(t.armed)&&t.armed.length===c.cells);let hs=0;for(const e of t.cells){A(B(e.held)&&I(e.sat)&&I(e.cost)&&(e.held?e.sat>0:e.sat===0&&e.cost===0));hs+=e.sat}A(hs===held)}
+  if(b.type==='dca'){const c=b.cfg,t=b.state;A(I(c.intervalMin)&&c.intervalMin>=1&&I(c.perUsdt)&&c.perUsdt>0&&I(c.tpBp)&&c.tpBp>=0&&I(t.heldSat)&&t.heldSat>=0&&I(t.costU)&&t.costU>=0&&t.heldSat===held&&(t.nextAt===null||I(t.nextAt))&&(c.trig===undefined||(['time','drop','either'].includes(c.trig)&&I(c.dropBp)&&c.dropBp>=0&&I(c.dropMult)&&c.dropMult>=1&&c.dropMult<=3))&&(t.lastPx===undefined||t.lastPx===null||I(t.lastPx)))}
+  else{const c=b.cfg,t=b.state;A(I(c.low)&&I(c.high)&&c.high>c.low&&(c.mode===undefined||c.mode==='amt'||c.mode==='pct')&&I(c.cells)&&c.cells>=2&&c.cells<=50&&Array.isArray(t.cells)&&t.cells.length===c.cells&&Array.isArray(t.armed)&&t.armed.length===c.cells);let hs=0;for(const e of t.cells){A(B(e.held)&&I(e.sat)&&I(e.cost)&&(e.held?e.sat>0:e.sat===0&&e.cost===0));hs+=e.sat}A(hs===held)}
   if(b.st==='closed')A(cash===0&&held===0)}}
  for(const a of S.audit)A(T(a.at)&&T(a.what));
  for(const k in S.pin)A(ids.has(+k)&&/^[0-9a-f]{64}$/.test(S.pin[k]));
  return true}catch{return false}}
-return{SUPPLY,CORP,MAXLUX,corpAddr,hex,isAddr,addr,code,today,now,sum,whole,log,get,owner,bal,corpBal,txOf,credit,send,corpSend,decide,addMember,setOff,seed,check,hashPin,setPin,login,ASSETS,DEC,luxPx,exBal,parse,fmt,quote,convert,xfer,fund,setCfg,stats,botCreate,botOn,botOff,botClose,botTick,botSwitch,botForceOff,botBal,botView,gridLv,BOTST}})();
+return{SUPPLY,CORP,MAXLUX,corpAddr,hex,isAddr,addr,code,today,now,sum,whole,log,get,owner,bal,corpBal,txOf,credit,send,corpSend,decide,addMember,setOff,seed,check,hashPin,setPin,login,ASSETS,DEC,luxPx,exBal,parse,fmt,quote,convert,xfer,fund,setCfg,stats,botCreate,botOn,botOff,botClose,botTick,botSwitch,botForceOff,botHide,botBal,botView,gridLv,BOTST}})();
 if(typeof module!=='undefined')module.exports=Lux;

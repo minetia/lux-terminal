@@ -11,8 +11,8 @@ function world(){const S=Lux.seed();Lux.setCfg(S,{dayMaxLux:0});Lux.botSwitch(S,
  for(const id of[1,2,3]){Lux.credit(S,id,2e6,'시험');const t=Date.now(),q=Lux.quote(S,id,'LUX','tUSDT',2e6,{btc:null,now:t});Lux.convert(S,id,q,t+1)}
  return S}
 const spotU=(S,id)=>Lux.exBal(S,id,'spot','tUSDT');
-const dca=(o={})=>({type:'dca',name:'적립',budget:1000*U,intervalMin:15,perUsdt:100*U,tpBp:0,firstNow:true,...o});
-const grid=(o={})=>({type:'grid',name:'그리드',budget:1000*U,low:80000*U,high:100000*U,cells:4,perCell:100*U,stopPx:0,...o});
+let nc=0;const dca=(o={})=>({type:'dca',name:'적립'+(++nc),budget:1000*U,intervalMin:15,perUsdt:100*U,tpBp:0,firstNow:true,...o});
+const grid=(o={})=>({type:'grid',name:'그리드'+(++nc),budget:1000*U,low:80000*U,high:100000*U,cells:4,perCell:100*U,stopPx:0,...o});
 const sumAll=S=>{const t={tUSDT:0,tBTC:0};for(const e of S.ex.led)t[e.asset]+=e.amt;return t};
 const seedSum=S=>{const t={tUSDT:0,tBTC:0};for(const e of S.ex.led)if(e.kind==='seed')t[e.asset]+=e.amt;return t};
 
@@ -24,7 +24,7 @@ const seedSum=S=>{const t={tUSDT:0,tBTC:0};for(const e of S.ex.led)if(e.kind==='
  T(throws(()=>Lux.setCfg(S,{botFeeBp:1001}))&&throws(()=>Lux.setCfg(S,{botMax:0}))&&throws(()=>Lux.setCfg(S,{botMinMin:0})),'봇 설정 범위 밖 거부');}
 
 /* 2. 옛 자료(봇 항목 없음)가 그대로 열린다 */
-{const S=Lux.seed();delete S.ex.cfg.botOn;delete S.ex.cfg.botFeeBp;delete S.ex.cfg.botMax;delete S.ex.cfg.botMinMin;delete S.ex.bots;delete S.ex.bt;
+{const S=Lux.seed();delete S.ex.cfg.botOn;delete S.ex.cfg.botFeeBp;delete S.ex.cfg.botMax;delete S.ex.cfg.botMinMin;delete S.ex.cfg.botMinDropBp;delete S.ex.bots;delete S.ex.bt;
  T(Lux.check(S),'봇 항목이 없는 옛 자료도 check 통과');const j=JSON.stringify(S);Lux.botTick(S,tk(1,9e10));T(Lux.check(S),'옛 자료에 botTick을 해도 통과');
  const S2=JSON.parse(j);Lux.botSwitch(S2,true);Lux.credit(S2,1,1e6,'시험');const t=1;Lux.convert(S2,1,Lux.quote(S2,1,'LUX','tUSDT',1e6,{btc:null,now:t}),t+1);
  T(Lux.botCreate(S2,1,dca(),5)===1&&Lux.check(S2),'옛 자료에서도 봇 만들기 가능, 기본 수수료는 0.1%');}
@@ -151,7 +151,7 @@ for(const bp of[0,10,30]){const S=world();Lux.setCfg(S,{botFeeBp:bp});let t=7e12
   try{
    if(r<0.34){k='tick';t+=pick([5000,5000,20000,70000,5*MIN,5*MIN,16*MIN,40*MIN]);const m=rnd();px=Math.max(1e9,Math.round(px*(m<0.02?(rnd()<.5?0.7:1.4):1+(rnd()-0.5)*0.03)));
     const q=rnd();const x=q<0.05?{now:t,px:null,at:null}:q<0.1?{now:t,px,at:t-ri(61000,200000)}:tk(t,px);Lux.botTick(S,x)}
-   else if(r<0.46){k='create';t+=1000;const w=ri(1,3);Lux.botCreate(S,w,rnd()<.5?dca({budget:ri(2,300)*U,perUsdt:ri(1,5)*U,intervalMin:ri(15,60),tpBp:rnd()<.4?ri(10,800):0,firstNow:rnd()<.5}):grid({budget:ri(2,500)*U,perCell:ri(1,20)*U,low:px*0.8|0,high:px*1.2|0,cells:ri(2,12),stopPx:rnd()<.3?px*0.6|0:0}),t)}
+   else if(r<0.46){k='create';t+=1000;const w=ri(1,3);Lux.botCreate(S,w,rnd()<.5?dca({budget:ri(2,300)*U,perUsdt:ri(1,5)*U,intervalMin:ri(15,60),tpBp:rnd()<.4?ri(10,800):0,firstNow:rnd()<.5,...(rnd()<.5?{trig:pick(['time','drop','either']),dropBp:ri(40,400),dropMult:ri(1,3)}:{})}):grid({budget:ri(2,500)*U,perCell:ri(1,20)*U,low:px*0.8|0,high:px*1.2|0,cells:ri(2,12),stopPx:rnd()<.3?px*0.6|0:0,...(rnd()<.5?{mode:pick(['amt','pct'])}:{})}),t)}
    else if(r<0.60){k='on';t+=1000;const c=idsIn(['off','noprice']);const id=rnd()<.9&&c.length?pick(c):99;const b=(S.ex.bots||[]).find(x=>x.id===id);Lux.botOn(S,b?b.who:1,id,t)}
    else if(r<0.64){k='off';t+=1000;const c=idsIn(['on']);const id=c.length?pick(c):99;const b=(S.ex.bots||[]).find(x=>x.id===id);Lux.botOff(S,b?b.who:1,id,t)}
    else if(r<0.68){k='close';t+=1000;const id=pick(ids().concat([99])),b=(S.ex.bots||[]).find(x=>x.id===id);Lux.botClose(S,b?b.who:1,id,rnd()<.8?tk(t,px):null)}
@@ -172,4 +172,72 @@ for(const bp of[0,10,30]){const S=world();Lux.setCfg(S,{botFeeBp:bp});let t=7e12
  for(const b of S.ex.bots){const px2=9e10,v=Lux.botView(S,b.id,px2);if(!(v.total===v.realized+v.unreal&&v.value===v.cash+v.returned+v.heldVal))T(false,'손익 항등식 B'+b.id)}}
 /* 12. 금지: 시험 USDT·BTC를 밖으로 내보내는 함수는 없다 */
 {const names=Object.keys(Lux);T(!names.some(k=>/withdraw|out.*(usdt|btc)|sendUsdt|sendBtc/i.test(k)),'시험 USDT·BTC 출금 함수 없음')}
+/* 13. 분할매수 새 조건: 하락률·둘 중 먼저·하락 매수 배수·예산 초과 */
+{const P=100000*U,fillsOf=(S,id)=>S.ex.bt.filter(f=>f.bot===id);
+ {const S=Lux.seed();T(S.ex.cfg.botMinDropBp===50&&Lux.check(S),'관리자 설정 기본값: 최소 하락률 0.5%(50bp)');
+  Lux.setCfg(S,{botMinDropBp:100});T(S.ex.cfg.botMinDropBp===100,'최소 하락률 설정 변경');T(throws(()=>Lux.setCfg(S,{botMinDropBp:0}))&&throws(()=>Lux.setCfg(S,{botMinDropBp:5001})),'최소 하락률 범위 밖 거부')}
+ {const S=world();
+  T(throws(()=>Lux.botCreate(S,1,dca({trig:'drop',dropBp:49}),1),/0\.50%/),'하락률이 최소(0.5%)보다 작으면 거부, 이유에 최소값 안내');
+  T(throws(()=>Lux.botCreate(S,1,dca({trig:'bad',dropBp:100}),1)),'알 수 없는 매수 조건 거부');
+  T(throws(()=>Lux.botCreate(S,1,dca({trig:'drop',dropBp:100,dropMult:4}),1))&&throws(()=>Lux.botCreate(S,1,dca({trig:'drop',dropBp:100,dropMult:0}),1))&&throws(()=>Lux.botCreate(S,1,dca({trig:'drop',dropBp:100,dropMult:1.5}),1)),'배수는 1·2·3만 (4배·0배·1.5배 거부)');
+  T(throws(()=>Lux.botCreate(S,1,dca({trig:'drop',dropBp:100,dropMult:3,budget:250*U}),1),/예산/),'1회 금액×배수가 예산보다 크면 만들 때 거부');
+  Lux.setCfg(S,{botMinDropBp:100});T(throws(()=>Lux.botCreate(S,1,dca({trig:'either',dropBp:50}),1)),'관리자가 최소를 1%로 올리면 0.5%는 거부');Lux.setCfg(S,{botMinDropBp:50});
+  const id=Lux.botCreate(S,1,dca({trig:'drop',dropBp:50}),1);T(S.ex.bots[0].cfg.trig==='drop'&&S.ex.bots[0].cfg.dropMult===1&&S.ex.bots[0].state.lastPx===null&&Lux.check(S),'하락 조건 봇 만들어짐(배수 기본 1배)')}
+ /* 하락률만: 첫 매수는 켠 즉시, 그 뒤 직전 매수가 대비 0.5% 하락할 때마다 1배 */
+ {const S=world(),id=Lux.botCreate(S,1,dca({trig:'drop',dropBp:50,budget:1000*U}),1);Lux.botOn(S,1,id,1000);let t=1000;const tick=px=>{t+=10000;Lux.botTick(S,tk(t,px))};
+  tick(P);T(fillsOf(S,id).length===1&&fillsOf(S,id)[0].reason==='첫 매수'&&S.ex.bots[0].state.lastPx===P,'하락 조건 봇: 켠 즉시 첫 매수, 기준가 기록');
+  tick(P*0.996);T(fillsOf(S,id).length===1,'0.4% 하락은 사지 않음');
+  tick(P*0.995);const f2=fillsOf(S,id);T(f2.length===2&&/하락 매수/.test(f2[1].reason)&&f2[1].usdt===100*U&&S.ex.bots[0].state.lastPx===P*0.995,'0.5% 하락에서 1배 매수, 기준가가 새 매수가로 바뀜: '+(f2[1]&&f2[1].reason));
+  tick(P*0.995*0.9951);T(fillsOf(S,id).length===2,'새 기준가 대비 0.49% 하락은 사지 않음');tick(P*0.995*0.995);T(fillsOf(S,id).length===3,'새 기준가 대비 0.5% 하락에서 또 매수');
+  tick(P*2);T(fillsOf(S,id).length===3,'가격이 올라도 시간 조건이 없어 사지 않음');T(Lux.check(S),'장부 점검 통과')}
+ /* 하락 매수 배수 */
+ {const S=world(),id=Lux.botCreate(S,1,dca({trig:'drop',dropBp:100,dropMult:2,budget:1000*U}),1);Lux.botOn(S,1,id,1000);let t=1000;const tick=px=>{t+=10000;Lux.botTick(S,tk(t,px))};
+  tick(P);tick(P*0.99);const F=fillsOf(S,id);T(F.length===2&&F[0].usdt===100*U&&F[1].usdt===200*U&&/2배/.test(F[1].reason),'하락 매수는 1회 금액×2배(첫 매수는 1배): '+F.map(f=>f.usdt/U))}
+ /* 예산을 넘으면 사지 않고 이유를 남긴다 */
+ {const S=world(),id=Lux.botCreate(S,1,dca({trig:'drop',dropBp:50,dropMult:3,budget:350*U}),1);Lux.botOn(S,1,id,1000);let t=1000;const tick=px=>{t+=10000;Lux.botTick(S,tk(t,px))};
+  tick(P);const cash0=Lux.botBal(S,id,'tUSDT');tick(P*0.99);const b=S.ex.bots[0];
+  T(fillsOf(S,id).length===1&&Lux.botBal(S,id,'tUSDT')===cash0&&b.st==='on'&&/예산이 모자라 사지 않았습니다/.test(b.note),'하락 매수 300이 남은 예산 250을 넘으면 사지 않고 이유를 남김: '+b.note);
+  const L=S.audit.length;tick(P*0.98);T(S.audit.length===L,'같은 이유는 기록을 반복해서 쌓지 않음');T(S.audit.some(a=>/예산이 모자라/.test(a.what)),'이유가 기록(감사 로그)에도 남음');T(Lux.check(S),'장부 점검 통과')}
+ /* 켠 뒤 첫 가격을 기준가로 (첫 매수 즉시가 아닐 때) */
+ {const S=world(),id=Lux.botCreate(S,1,dca({trig:'drop',dropBp:50,firstNow:false}),1);Lux.botOn(S,1,id,1000);let t=1000;const tick=px=>{t+=10000;Lux.botTick(S,tk(t,px))};
+  tick(P);T(fillsOf(S,id).length===0&&S.ex.bots[0].state.lastPx===P&&/기준가/.test(S.ex.bots[0].note),'첫 매수 즉시가 아니면 켠 뒤 처음 받은 가격이 기준가(사지 않음)');tick(P*0.995);T(fillsOf(S,id).length===1,'기준가 대비 0.5% 하락에서 첫 매수')}
+ /* 둘 중 먼저: 시간이 먼저 오면 시간 매수, 하락이 먼저 오면 하락 매수(시간 타이머 다시 시작) */
+ {const S=world(),id=Lux.botCreate(S,1,dca({trig:'either',dropBp:50,intervalMin:15,firstNow:true,dropMult:2,budget:2000*U}),1);Lux.botOn(S,1,id,0);let t=0;const at=(ms,px)=>{t=ms;Lux.botTick(S,tk(t,px))};
+  at(10000,P);T(fillsOf(S,id).length===1&&fillsOf(S,id)[0].reason==='첫 매수','둘 중 먼저: 첫 매수');
+  at(20000,P*0.996);T(fillsOf(S,id).length===1,'0.4% 하락(0.5% 미만)이면 사지 않음');
+  at(30000,P*0.99);T(fillsOf(S,id).length===2&&/하락 매수/.test(fillsOf(S,id)[1].reason)&&fillsOf(S,id)[1].usdt===200*U,'하락이 먼저 오면 하락 매수(2배)');
+  const nx=S.ex.bots[0].state.nextAt;T(nx===30000+15*MIN,'하락 매수 뒤 시간 타이머가 다시 시작됨');
+  at(nx-10000,P*0.99);T(fillsOf(S,id).length===2,'시간이 아직 안 됐고 하락도 없으면 사지 않음');
+  at(nx+10000,P*0.99);const F=fillsOf(S,id);T(F.length===3&&F[2].reason==='정기 매수'&&F[2].usdt===100*U,'시간이 먼저 오면 정기 매수(1배)');T(Lux.check(S),'장부 점검 통과')}
+ /* 기존 봇: trig 없이 만들면 예전과 똑같이 동작하고 저장 모양도 늘지 않는다 */
+ {const S=world(),id=Lux.botCreate(S,1,dca(),1),b=S.ex.bots[0];T(b.cfg.trig===undefined&&b.cfg.dropBp===undefined&&b.state.lastPx===undefined,'기본 봇 설정에는 새 항목이 없음');
+  Lux.botOn(S,1,id,1000);Lux.botTick(S,tk(11000,P));Lux.botTick(S,tk(11000+15*MIN,P*0.9));T(fillsOf(S,id).length===2&&fillsOf(S,id)[1].reason==='정기 매수'&&b.state.lastPx===undefined&&Lux.check(S),'시간 간격 봇은 하락과 상관없이 정기 매수만 하고 기준가를 따로 저장하지 않음')}}
+/* 14. 그리드 칸 방식: 같은 금액 간격(기본) / 같은 % 간격 */
+{const S=world();T(throws(()=>Lux.botCreate(S,1,grid({mode:'x'}),1)),'알 수 없는 칸 방식 거부');
+ const a=Lux.botCreate(S,1,grid({low:80000*U,high:100000*U,cells:4}),1),A=S.ex.bots.find(b=>b.id===a);T(A.cfg.mode===undefined,'방식을 고르지 않으면 설정에 새 항목이 없음(예전 방식)');
+ const la=Lux.gridLv(A.cfg);T(JSON.stringify(la)===JSON.stringify([80000*U,85000*U,90000*U,95000*U,100000*U]),'같은 금액 간격: 5000 USDT씩');
+ const p=Lux.botCreate(S,1,grid({low:80000*U,high:100000*U,cells:4,mode:'pct'}),1),Pb=S.ex.bots.find(b=>b.id===p),lp=Lux.gridLv(Pb.cfg);
+ const r=[];for(let i=1;i<lp.length;i++)r.push(lp[i]/lp[i-1]);T(lp[0]===80000*U&&lp[4]===100000*U&&Math.max(...r)-Math.min(...r)<1e-6&&lp.every((v,i)=>i===0||v>lp[i-1]),'같은 % 간격: 칸마다 같은 비율('+r.map(x=>((x-1)*100).toFixed(3)+'%').join(' ')+'), 처음·끝은 하한·상한');
+ T(la[1]-la[0]===la[2]-la[1]&&lp[1]-lp[0]!==lp[2]-lp[1],'금액 간격은 일정하고 % 간격은 금액이 점점 커짐');
+ T(throws(()=>Lux.botCreate(S,1,grid({low:100,high:105,cells:50,mode:'pct',budget:1000*U}),1)),'칸이 너무 좁아 같은 % 로 못 나누면 거부');
+ /* % 그리드도 같은 규칙으로 사고판다 */
+ Lux.botOn(S,1,p,1000);let t=1000;const tick=px=>{t+=10000;Lux.botTick(S,tk(t,px))};tick(95000*U);const n0=S.ex.bt.filter(f=>f.bot===p).length;tick(lp[3]-U);const F=S.ex.bt.filter(f=>f.bot===p);
+ T(F.length===n0+1&&F[F.length-1].side==='buy'&&F[F.length-1].gridPx===lp[3],'% 그리드: 칸 경계 아래로 내려가면 그 칸 경계 가격 기준으로 매수');tick(lp[4]+U);T(S.ex.bt.filter(f=>f.bot===p).slice(-1)[0].side==='sell'&&Lux.check(S),'% 그리드: 위 경계에 닿으면 매도, 장부 점검 통과');
+ T(Lux.botView(S,p,9e10)&&JSON.stringify(S).length>0,'손익 보기 동작')}
+/* 15. 이름 규칙·종료 시각·목록에서 지우기 */
+{const S=world(),P=90000*U;
+ const a=Lux.botCreate(S,1,dca({name:'적립 봇'}),1);
+ T(throws(()=>Lux.botCreate(S,1,dca({name:'적립 봇'}),2),/같은 이름/)&&throws(()=>Lux.botCreate(S,1,dca({name:' 적립 봇 '}),2))&&throws(()=>Lux.botCreate(S,1,grid({name:'적립 봇'}),2)),'운영 중인 봇끼리 같은 이름 거부(공백 무시, 이유 안내)');
+ T(Lux.botCreate(S,2,dca({name:'적립 봇'}),2)>a,'다른 회원은 같은 이름 가능');
+ const x=Lux.botCreate(S,1,{...dca(),name:''},3),y=Lux.botCreate(S,1,{...dca(),name:''},4);T(S.ex.bots.find(b=>b.id===x).name==='분할매수 봇'&&S.ex.bots.find(b=>b.id===y).name==='분할매수 봇 2','이름을 비우면 겹치지 않게 자동으로 붙임: '+S.ex.bots.find(b=>b.id===y).name);
+ Lux.botOn(S,1,a,1000);Lux.botTick(S,tk(11000,P));
+ T(throws(()=>Lux.botHide(S,1,a),/종료/),'운영 중인 봇은 목록에서 못 뺌');
+ Lux.botClose(S,1,a,{px:P,at:20000,now:20000});const A=S.ex.bots.find(b=>b.id===a);
+ T(A.st==='closed'&&A.closedAt===20000&&Lux.check(S),'정산하면 종료 시각이 기록됨');
+ T(Lux.botCreate(S,1,dca({name:'적립 봇'}),5)>0,'종료된 봇과는 같은 이름 가능');
+ const bt0=S.ex.bt.length,led0=S.ex.led.length,v0=JSON.stringify(Lux.botView(S,a,P));
+ T(throws(()=>Lux.botHide(S,2,a),/내 봇/),'남의 봇은 못 뺌');
+ Lux.botHide(S,1,a);T(A.hidden===true&&S.ex.bt.length===bt0&&S.ex.led.length===led0&&JSON.stringify(Lux.botView(S,a,P))===v0&&Lux.check(S),'목록에서 빼도 체결·장부·손익은 그대로(표시만 숨김)');
+ /* 옛 자료: closedAt·hidden 이 없는 종료 봇도 점검 통과 */
+ const S2=world(),b2=Lux.botCreate(S2,1,dca(),1);Lux.botClose(S2,1,b2,null);const B2=S2.ex.bots[0];delete B2.closedAt;delete B2.hidden;T(Lux.check(S2)&&B2.st==='closed','옛 종료 봇(종료 시각·숨김 항목 없음)도 그대로 읽힘')}
 console.log(`검사 ${n}개`);console.log(bad?`실패 ${bad}건`:'전체 통과');process.exit(bad?1:0);

@@ -129,18 +129,20 @@ function paint(){if(!cur||state==='idle'||!candles.length)return;const{S,b}=cur;
  const sg=bid+'|'+tf+'|'+first+'|'+ms.map(m=>m.time+m.shape).join(',');lastMs=ms;if(sg!==msig){msig=sg;cs.setMarkers(ms)}
  /* 가로선 (그리드 칸·범위·손절, 분할매수 평균단가·익절가) */
  const L=[],ex=[];const add=(v,color,title,dash,w)=>{L.push({price:usd(v),color,lineWidth:w||1,lineStyle:dash,axisLabelVisible:!!title,title:title||''})};
- if(!b){}
+ if(!b||b.st==='closed'){} /* 종료된 봇: 선은 그리지 않고 체결 ▲▼만 */
  else if(b.type==='grid'){const c=b.cfg,lv=Lux.gridLv(c);lv.forEach((v,i)=>{if(i===0)add(v,BLU,'하한',0,2);else if(i===lv.length-1)add(v,BLU,'상한',0,2);else add(v,GR,'',2,1)});ex.push(usd(c.low),usd(c.high));if(c.stopPx)add(c.stopPx,DN,'손절',0,1)}
- else{const s=b.state;if(s.heldSat>0){const avg=Math.round(s.costU*1e8/s.heldSat);add(avg,FOUR,'평균단가',2,1);ex.push(usd(avg));const tp=b.cfg.tpBp;if(tp){const t=Math.round(avg*(1+tp/10000));add(t,UP,'익절가',0,1);ex.push(usd(t))}}}
+ else{const s=b.state;if(b.cfg.trig&&b.cfg.trig!=='time'&&s.lastPx!=null&&b.st!=='closed'){const nd=Math.floor(s.lastPx*(10000-b.cfg.dropBp)/10000);add(nd,'#c084fc','다음 하락 매수',2,1)}
+ if(s.heldSat>0){const avg=Math.round(s.costU*1e8/s.heldSat);add(avg,FOUR,'평균단가',2,1);ex.push(usd(avg));const tp=b.cfg.tpBp;if(tp){const t=Math.round(avg*(1+tp/10000));add(t,UP,'익절가',0,1);ex.push(usd(t))}}}
  extra=ex;lastL=L;const ls=JSON.stringify(L)+bid;if(ls!==lsig){lsig=ls;lines.forEach(l=>cs.removePriceLine(l));lines=L.map(o=>cs.createPriceLine(o))}
  info();edge();requestAnimationFrame(edge)}
 function info(){if(!cur||!card)return;const{S,b}=cur,el=card.querySelector('#ch-info');let h='';
  if(!b)h='<span>오른쪽 [내 봇]에서 봇을 고르면 그 봇의 체결 ▲▼와 선이 차트에 나옵니다.</span>';
+ else if(b.st==='closed')h='<span>종료된 봇입니다. 가격 선은 그리지 않고, 이 봇의 체결 ▲▼만 보입니다.</span>';
  else if(b.type==='grid'){const c=b.cfg,hc=b.state.cells.filter(x=>x.held).length,px=cur.px,lv=Lux.gridLv(c);let at='—';if(px){at=px<c.low?'범위 아래':px>c.high?'범위 위':`${lv.findIndex((v,i)=>i<lv.length-1&&px>=v&&px<lv[i+1])+1}번 칸`}
   h=`<span>범위 <b>${U(c.low)} ~ ${U(c.high)}</b></span><span>${c.cells}칸 · 칸 폭 <b>${U(Math.floor((c.high-c.low)/c.cells))}</b></span><span>현재 위치 <b>${at}</b></span><span>보유 칸 <b>${hc}/${c.cells}</b></span>${c.stopPx?`<span>손절 <b class="dn">${U(c.stopPx)}</b></span>`:''}`}
  else{const s=b.state,c=b.cfg;let nx;if(b.st==='on'&&s.nextAt){const d=Math.max(0,Math.round((s.nextAt-Date.now())/1000));nx=`${new Date(s.nextAt).toLocaleTimeString('ko-KR')} (${d>=60?Math.floor(d/60)+'분 ':''}${d%60}초 뒤)`}else nx=b.st==='on'?'—':'꺼져 있어 예정 없음';
   const avg=s.heldSat>0?Math.round(s.costU*1e8/s.heldSat):0;
-  h=`<span>평균단가 <b>${avg?P2(avg):'—'}</b></span><span>익절가 <b class="up">${avg&&c.tpBp?P2(Math.round(avg*(1+c.tpBp/10000)))+` (+${(c.tpBp/100).toFixed(2)}%)`:avg?'없음':'—'}</b></span><span>다음 매수 <b>${nx}</b></span>`}
+  h=`<span>평균단가 <b>${avg?P2(avg):'—'}</b></span><span>익절가 <b class="up">${avg&&c.tpBp?P2(Math.round(avg*(1+c.tpBp/10000)))+` (+${(c.tpBp/100).toFixed(2)}%)`:avg?'없음':'—'}</b></span>${b.cfg.trig==='drop'?'':`<span>다음 매수 <b>${nx}</b></span>`}${b.cfg.trig&&b.cfg.trig!=='time'&&s.lastPx!=null?`<span>다음 하락 매수 <b style="color:#c084fc">${P2(Math.floor(s.lastPx*(10000-b.cfg.dropBp)/10000))} (−${(b.cfg.dropBp/100).toFixed(2)}%)</b></span>`:''}`}
  if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}
  edge();
  const px=cur.px;card.querySelector('#ch-px').textContent=px?`현재가 ${U(px)}`:'현재가 없음';
@@ -155,4 +157,4 @@ function show(slot,S,b,px){if(typeof LightweightCharts==='undefined'){slot.inner
 /* 전체화면 중: 화면은 그대로 두고 값만 갱신 */
 function refresh(S,b,px){if(!card)return;cur={S,b,px};if(state==='ok')live(px);paint()}
 function hide(){tok++;state='idle';bid=null;cur=null;if(tmr){clearInterval(tmr);tmr=null}if(card){if(card.classList.contains('fs')){card.classList.remove('fs');document.body.classList.remove('chfs');try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}if(card.parentNode)card.remove()}}
-return{show,hide,refresh,TFS,get iv(){return tf},get candles(){return candles},get state(){return state},get marks(){return lastMs},get hlines(){return lastL},get fs(){return !!(card&&card.classList.contains('fs'))},get zones(){return zoneN},get edges(){return card?[...card.querySelectorAll('#lxedge .lxe')].map(x=>x.textContent):[]},get fill(){if(!cs||!candles.length||!main)return null;const r=main.timeScale().getVisibleLogicalRange();if(!r)return null;const a=Math.max(0,Math.ceil(r.from)),b=Math.min(candles.length-1,Math.floor(r.to));let hi=-1e18,lo=1e18;for(let i=a;i<=b;i++){hi=Math.max(hi,candles[i].high);lo=Math.min(lo,candles[i].low)}const y1=cs.priceToCoordinate(hi),y2=cs.priceToCoordinate(lo),H=card.querySelector('#lxmain').clientHeight;return y1==null||y2==null||!H?null:(y2-y1)/H},get ind(){return A}}})();
+return{show,hide,refresh,TFS,get iv(){return tf},get candles(){return candles},get state(){return state},get marks(){return lastMs},get hlines(){return lastL},get fs(){return !!(card&&card.classList.contains('fs'))},get zones(){return zoneN},get price(){return y=>cs.coordinateToPrice(y)},get edges(){return card?[...card.querySelectorAll('#lxedge .lxe')].map(x=>x.textContent):[]},get fill(){if(!cs||!candles.length||!main)return null;const r=main.timeScale().getVisibleLogicalRange();if(!r)return null;const a=Math.max(0,Math.ceil(r.from)),b=Math.min(candles.length-1,Math.floor(r.to));let hi=-1e18,lo=1e18;for(let i=a;i<=b;i++){hi=Math.max(hi,candles[i].high);lo=Math.min(lo,candles[i].low)}const y1=cs.priceToCoordinate(hi),y2=cs.priceToCoordinate(lo),H=card.querySelector('#lxmain').clientHeight;return y1==null||y2==null||!H?null:(y2-y1)/H},get ind(){return A}}})();

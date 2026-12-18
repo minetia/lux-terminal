@@ -150,3 +150,7 @@ button,.tile,select,input{min-height:44px}
  .fillbox #d-fills td::before{content:attr(data-l);color:var(--mu);font-size:12px;text-align:left;flex:none}
  .fillbox #d-fills tr.none td{grid-column:1/-1;display:block;text-align:left!important}.fillbox #d-fills tr.none td::before{content:none}
 }
+
+/* 종료된 봇 접힌 칸 */
+.closedbox{margin-top:12px;border-top:1px solid var(--bd);padding-top:8px}.closedbox summary{cursor:pointer;color:var(--mu);font-size:14px;padding:8px 2px;list-style-position:inside}
+.closedbox[open] summary{color:var(--tx)}.bot.st-closed{opacity:.92}.bot .dates{font-size:12px;margin-top:6px}.bot .dates b{color:var(--tx);font-weight:600}
