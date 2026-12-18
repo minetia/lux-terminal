@@ -26,10 +26,18 @@ dialog{border:0;border-radius:12px;padding:18px;max-width:420px;box-shadow:0 8px
 <div class="addr" id="ca" style="margin-top:8px"></div><div class="row" style="margin-top:8px"><button class="g" id="cca">주소 복사</button></div>
 <div class="mut" id="sumline" style="margin-top:8px"></div>
 <form id="cf" autocomplete="off" class="row" style="margin-top:12px;align-items:end"><div style="flex:2;min-width:150px"><label for="cm">회원에게 LUX 보내기</label><select id="cm"></select></div><div style="flex:1;min-width:110px"><label for="cn">LUX</label><input id="cn" inputmode="numeric" required></div><button>보내기</button></form></div>
-<div class="card"><h2>시험 회원</h2><div class="tw"><table><thead><tr><th>코드</th><th>이름</th><th>주소</th><th class="num">LUX</th><th></th></tr></thead><tbody id="ml"></tbody></table></div>
+<div class="card"><h2>시험 회원</h2><div class="tw"><table><thead><tr><th>코드</th><th>이름</th><th>주소</th><th class="num">LUX</th><th class="num">시험 USDT (현물/선물)</th><th class="num">시험 BTC</th><th></th></tr></thead><tbody id="ml"></tbody></table></div>
 <form id="af" class="row" style="margin-top:10px"><input id="an" placeholder="새 시험 회원 이름" maxlength="20" style="flex:1"><button>회원 추가</button></form>
 <form id="pf" class="row" style="margin-top:10px;align-items:end"><div style="flex:2;min-width:150px"><label for="pm">시험 비밀번호 정하기</label><select id="pm"></select></div><div style="flex:1;min-width:110px"><label for="pp">숫자 4자리</label><input id="pp" type="password" inputmode="numeric" maxlength="4" required></div><button>저장</button></form></div>
 <div class="card" id="gfc"><h2>gofoint에서 온 LUX</h2><div class="mut">gofoint 관리자에서 끝난 외부 출금 중 이 터미널 회원 주소로 간 건입니다. gofoint 자료는 읽기만 하고 바꾸지 않습니다. 같은 브라우저에서 같은 사이트 주소(minetia.github.io)로 연 gofoint만 보입니다.</div><div class="tw" style="margin-top:8px"><table><thead><tr><th>gofoint 처리 시각</th><th>보낸 쪽</th><th>받는 회원</th><th class="num">LUX</th><th>상태</th></tr></thead><tbody id="gfl"></tbody></table></div><div class="mut" id="gfn"></div><div class="row" style="margin-top:10px"><button id="gfr">새로 온 LUX 넣기</button></div></div>
+<div class="card" id="exc"><h2>시험 변환 설정 · 회사 시험 자산</h2>
+<div class="row" style="gap:12px"><div style="flex:1;min-width:180px"><div class="mut">회사 시험 USDT (현물)</div><div class="big" id="e-usdt" style="font-size:22px"></div></div><div style="flex:1;min-width:180px"><div class="mut">회사 시험 BTC (현물)</div><div class="big" id="e-btc" style="font-size:22px"></div></div></div>
+<div class="mut" id="e-line" style="margin-top:6px"></div>
+<form id="kf" class="row" style="margin-top:10px;align-items:end"><div style="flex:2;min-width:160px"><label for="kr">원/USDT 환율 (원, 정수) — 현재 환율로 직접 넣으세요</label><input id="kr" inputmode="numeric" required></div><button>환율 저장</button></form>
+<div class="mut" id="kline"></div>
+<form id="bf" class="row" style="margin-top:10px;align-items:end"><div style="flex:1;min-width:130px"><label for="bs">BTC 시세 출처</label><select id="bs"><option value="bybit">Bybit 공개 시세 (실패하면 수동가)</option><option value="manual">수동가만</option></select></div><div style="flex:1;min-width:130px"><label for="bm">BTC 수동가 (USDT, 비우면 없음)</label><input id="bm" inputmode="decimal" placeholder="예: 90000"></div><button>저장</button></form>
+<form id="ff" class="row" style="margin-top:10px;align-items:end"><div style="flex:1;min-width:130px"><label for="fs">시험 자산 채우기</label><select id="fs"><option value="tUSDT">시험 USDT</option><option value="tBTC">시험 BTC</option></select></div><div style="flex:1;min-width:130px"><label for="fq">양</label><input id="fq" inputmode="decimal" required></div><button>채우기</button></form>
+<h2 style="margin-top:16px;font-size:15px">변환 내역</h2><div class="tw"><table><thead><tr><th>시각</th><th>회원</th><th>변환</th><th class="num">낸 양</th><th class="num">받은 양</th><th class="num">수수료</th></tr></thead><tbody id="e-hist"></tbody></table></div><div class="mut" id="e-none" hidden>아직 변환 내역이 없습니다.</div></div>
 <div class="card"><h2>외부 출금 승인</h2><div class="tw"><table><thead><tr><th>시각</th><th>회원</th><th>주소</th><th class="num">LUX</th><th></th></tr></thead><tbody id="wl"></tbody></table></div><div class="mut" id="wn" hidden>대기 중인 요청이 없습니다.</div></div>
 <div class="card"><h2>LUX 이동 내역</h2><div class="tw"><table><thead><tr><th>시각</th><th>종류</th><th>보낸 쪽</th><th>받은 쪽</th><th class="num">LUX</th><th>상태·메모</th></tr></thead><tbody id="hl"></tbody></table></div><div class="mut" id="hn"></div></div>
 <div class="card"><h2>백업</h2><button class="g" id="bk">백업 파일 받기</button> <span class="mut">지금 장부 전체를 파일로 저장합니다.</span></div>
@@ -52,7 +60,7 @@ function draw(){const S=app.S;if(!S)return;
  const mem=Lux.sum(S.members.map(m=>Lux.bal(S,m.id))),out=Lux.sum(S.lux.tx.filter(t=>t.kind==='out'&&t.st!=='no').map(t=>t.amt));
  $('sumline').textContent=`회원 지갑 합계 ${N(mem)} LUX · 외부로 나갔거나 승인 대기 ${N(out)} LUX · 합계 ${N(Lux.corpBal(S)+mem+out)} LUX`;
  const sel=m=>S.members.map(x=>`<option value="${x.id}">${x.code} ${E(x.name)}</option>`).join('');const k1=$('cm').value,k2=$('pm').value;$('cm').innerHTML=sel();$('pm').innerHTML=sel();if(k1)$('cm').value=k1;if(k2)$('pm').value=k2;
- $('ml').innerHTML=S.members.map(m=>`<tr><td>${m.code}</td><td>${E(m.name)}${m.off?' <span class="mi">(정지)</span>':''}</td><td><span class="mut">${sh(Lux.addr(m.id))}</span> <button class="g" data-cp="${m.id}" style="padding:3px 8px">복사</button></td><td class="num">${N(Lux.bal(S,m.id))}</td><td><button class="g" data-off="${m.id}" style="padding:3px 8px">${m.off?'재개':'정지'}</button></td></tr>`).join('');
+ $('ml').innerHTML=S.members.map(m=>`<tr><td>${m.code}</td><td>${E(m.name)}${m.off?' <span class="mi">(정지)</span>':''}</td><td><span class="mut">${sh(Lux.addr(m.id))}</span> <button class="g" data-cp="${m.id}" style="padding:3px 8px">복사</button></td><td class="num">${N(Lux.bal(S,m.id))}</td><td class="num">${Lux.fmt('tUSDT',Lux.exBal(S,m.id,'spot','tUSDT'))} / ${Lux.fmt('tUSDT',Lux.exBal(S,m.id,'fut','tUSDT'))}</td><td class="num">${Lux.fmt('tBTC',Lux.exBal(S,m.id,'spot','tBTC'))}</td><td><button class="g" data-off="${m.id}" style="padding:3px 8px">${m.off?'재개':'정지'}</button></td></tr>`).join('');
  const w=S.lux.tx.filter(t=>t.kind==='out'&&t.st==='wait');$('wn').hidden=w.length>0;
  $('wl').innerHTML=w.map(t=>`<tr><td>${E(t.at)}</td><td>${party(S,t.from)}</td><td class="mut">${sh(t.addr)}</td><td class="num">${N(t.amt)}</td><td><button data-ok="${t.id}" style="padding:3px 8px">승인</button> <button class="r" data-no="${t.id}" style="padding:3px 8px">거절</button></td></tr>`).join('');
  const rows=S.lux.tx.slice().sort((a,b)=>b.id-a.id),lim=100;$('hn').textContent=rows.length>lim?`최근 ${lim}건만 보입니다 (전체 ${rows.length}건).`:`전체 ${rows.length}건`;
@@ -82,5 +90,20 @@ function drawGf(){const S=app.S;if(!S)return;const G=LuxBridge.readGofoint(),L=L
 $('gfr').onclick=()=>{const G=LuxBridge.readGofoint();let r;app.run(s=>{r=LuxBridge.receive(s,G)},'gofoint에서 온 LUX를 넣었습니다.').then(ok=>{if(ok&&r)toast(`gofoint에서 온 ${r.count}건, ${N(r.amt)} LUX를 넣었습니다.`);drawGf()})};
 addEventListener('storage',e=>{if(e.key===LuxBridge.GF_KEY)drawGf()});
 {const d0=draw;draw=function(){d0();drawGf()}}
+/* ---- 시험 변환 설정 · 회사 시험 자산 ---- */
+const NM={LUX:'LUX',tUSDT:'시험 USDT',tBTC:'시험 BTC'},fa=(a,v)=>Lux.fmt(a,v)+' '+NM[a];
+let exInit=false;
+function drawEx(){const S=app.S;if(!S)return;const cf=S.ex.cfg,st=Lux.stats(S);
+ $('e-usdt').textContent=fa('tUSDT',st.corp.tUSDT);$('e-btc').textContent=fa('tBTC',st.corp.tBTC);
+ $('e-line').textContent=`LUX 1개 = ${cf.luxKrw}원 · 수수료 ${(cf.feeBp/100).toFixed(2)}% · 견적 ${cf.quoteSec}초 · 1회 최소 ${N(cf.minLux)} LUX · 하루 최대 ${N(cf.dayMaxLux)} LUX 상당 · 변환 ${st.conv}건`;
+ $('kline').textContent=`지금 설정: ${N(cf.krwPerUsdt)}원/USDT → 1 LUX ≈ ${Lux.fmt('tUSDT',st.luxPx)} 시험 USDT (변환 계산은 이 값을 쓰지 않고 총액을 먼저 계산합니다). 환율을 바꾸면 그 뒤의 견적부터 새 가격을 씁니다(지난 변환 기록은 그때 가격 그대로).`;
+ if(!exInit||document.activeElement!==$('kr'))$('kr').value=cf.krwPerUsdt;
+ if(!exInit||(document.activeElement!==$('bm')&&document.activeElement!==$('bs'))){$('bs').value=cf.btcSrc;$('bm').value=cf.btcManual?Lux.fmt('tUSDT',cf.btcManual).replace(/,/g,''):''}
+ exInit=true;const cs=S.ex.conv.slice().sort((a,b)=>b.id-a.id);$('e-none').hidden=cs.length>0;
+ $('e-hist').innerHTML=cs.slice(0,50).map(c=>`<tr><td>${E(c.at)}</td><td>${party(S,c.who)}</td><td>${NM[c.from]} → ${NM[c.to]}</td><td class="num">${fa(c.from,c.inAmt)}</td><td class="num">${fa(c.to,c.outAmt)}</td><td class="num">${fa(c.feeAsset,c.fee)}</td></tr>`).join('')}
+{const d1=draw;draw=function(){d1();drawEx()}}
+$('kf').onsubmit=e=>{e.preventDefault();const v=Number($('kr').value);app.run(s=>Lux.setCfg(s,{krwPerUsdt:v}),'환율을 저장했습니다.')};
+$('bf').onsubmit=e=>{e.preventDefault();let m;try{m=$('bm').value.trim()?Lux.parse('tUSDT',$('bm').value):0}catch(x){return toast(x.message)}app.run(s=>Lux.setCfg(s,{btcSrc:$('bs').value,btcManual:m}),'BTC 시세 설정을 저장했습니다.')};
+$('ff').onsubmit=async e=>{e.preventDefault();const a=$('fs').value;let q;try{q=Lux.parse(a,$('fq').value)}catch(x){return toast(x.message)}if(await app.run(s=>Lux.fund(s,a,q),'회사 지갑에 채웠습니다.'))$('fq').value=''};
 app.boot();setInterval(()=>{app.sync();drawGf()},3000);
 </script></body></html>

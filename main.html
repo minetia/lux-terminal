@@ -22,7 +22,9 @@ dialog{border:0;border-radius:12px;padding:18px;max-width:420px;box-shadow:0 8px
 <div class="wrap">
 <div class="top"><h1 id="who"></h1><button class="g" id="out">로그아웃</button></div>
 <div class="card"><div class="mut">내 LUX</div><div class="big" id="bal"></div><div class="mut" id="krw"></div></div>
-<div class="menu"><button id="m-wallet">내 지갑</button></div>
+<div class="row" style="gap:12px"><div class="card" style="flex:1;min-width:200px;margin:0"><div class="mut">시험 USDT</div><div class="big" id="c-usdt" style="font-size:22px"></div><div class="mut" id="c-usdt2"></div></div>
+<div class="card" style="flex:1;min-width:200px;margin:0"><div class="mut">시험 BTC (현물)</div><div class="big" id="c-btc" style="font-size:22px"></div><div class="mut">시험 USDT·BTC는 LUX로 되돌리기와 현물↔선물 이체로만 움직입니다.</div></div></div>
+<div class="menu"><button id="m-wallet">내 지갑</button><button id="m-spot" class="g">현물 변환</button><button id="m-fut" class="g">선물</button></div>
 <section id="wallet">
 <div class="card"><h2>내 주소 (받기)</h2><div class="addr" id="addr"></div>
 <div class="row" style="margin-top:8px"><button class="g" id="cp">주소 복사</button></div>
@@ -35,7 +37,25 @@ dialog{border:0;border-radius:12px;padding:18px;max-width:420px;box-shadow:0 8px
 <button style="margin-top:10px;width:100%">보내기</button></form>
 <div class="card"><h2>내역</h2><div class="tw"><table><thead><tr><th>시각</th><th>종류</th><th>상대</th><th class="num">LUX</th><th>상태·메모</th></tr></thead><tbody id="hist"></tbody></table></div><div class="mut" id="none" hidden>아직 내역이 없습니다.</div></div>
 </section>
+<section id="spot" hidden>
+<div class="card"><h2>현물 변환</h2><div class="mut" id="hold"></div>
+<form id="qf" autocomplete="off"><div class="row" style="margin-top:8px"><div style="flex:1;min-width:140px"><label for="cf">보내는 자산</label><select id="cf"></select></div><div style="flex:1;min-width:140px"><label for="ct">받는 자산</label><select id="ct"></select></div></div>
+<label for="ca">보낼 양</label><div class="row"><input id="ca" inputmode="decimal" placeholder="0" required style="flex:1"><button type="button" class="g" id="cmax">최대</button></div>
+<button id="qb" style="margin-top:10px;width:100%">견적 받기</button></form>
+<div id="qbox" hidden style="margin-top:12px;border:2px solid #2f4fd8;border-radius:10px;padding:12px"><div class="mut">견적 (<span id="qsec"></span>)</div><div class="big" id="qout" style="font-size:24px"></div>
+<table style="margin-top:6px"><tbody id="qrows"></tbody></table>
+<div class="row" style="margin-top:10px"><button id="qgo" type="button" style="flex:1">변환하기</button><button id="qre" type="button" class="g">다시 견적</button></div></div></div>
+<div class="card"><h2>내 변환 내역</h2><div class="tw"><table><thead><tr><th>시각</th><th>변환</th><th class="num">낸 양</th><th class="num">받은 양</th><th class="num">수수료</th><th>적용 가격</th></tr></thead><tbody id="chist"></tbody></table></div><div class="mut" id="cnone" hidden>아직 변환 내역이 없습니다.</div></div>
+</section>
+<section id="fut" hidden>
+<div class="card"><h2>선물 계정 (시험 USDT)</h2><div class="row" style="gap:12px"><div style="flex:1;min-width:150px"><div class="mut">현물 계정</div><div class="big" id="f-spot" style="font-size:22px"></div></div><div style="flex:1;min-width:150px"><div class="mut">선물 계정</div><div class="big" id="f-fut" style="font-size:22px"></div></div></div>
+<div class="mut" style="margin-top:8px">모의 선물 매매는 아직 꺼져 있습니다. 지금은 현물 계정과 선물 계정 사이로 시험 USDT를 옮기는 이체만 됩니다.</div></div>
+<form class="card" id="xf" autocomplete="off"><h2>이체</h2><label for="xd">방향</label><select id="xd"><option value="s2f">현물 → 선물</option><option value="f2s">선물 → 현물</option></select>
+<label for="xa">시험 USDT (소수 6자리까지)</label><div class="row"><input id="xa" inputmode="decimal" placeholder="0" required style="flex:1"><button type="button" class="g" id="xmax">최대</button></div><button style="margin-top:10px;width:100%">이체하기</button></form>
+<div class="card"><h2>이체 내역</h2><div class="tw"><table><thead><tr><th>시각</th><th>방향</th><th class="num">시험 USDT</th></tr></thead><tbody id="xhist"></tbody></table></div><div class="mut" id="xnone" hidden>아직 이체 내역이 없습니다.</div></div>
+</section>
 </div>
+<dialog id="cd"><p id="cm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="cn" type="button">취소</button><button id="cy" type="button">변환하기</button></div></dialog>
 <dialog id="dlg"><p id="dm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="dn" type="button">취소</button><button id="dy" type="button">보내기</button></div></dialog>
 <div id="toast" hidden></div>
 <script src="lux_engine.js"></script><script src="lux_store.js"></script>
@@ -71,5 +91,45 @@ $('sf').onsubmit=e=>{e.preventDefault();const to=$('to').value.trim(),amt=Number
 $('dn').onclick=()=>$('dlg').close();
 $('dy').onclick=async()=>{const p=pend;$('dlg').close();if(!p)return;const id=login().id;
  const ok=await app.run(s=>Lux.send(s,id,p.to,p.amt,p.memo),p.ins?'보냈습니다. 바로 옮겨졌습니다.':'외부 출금을 요청했습니다. 관리자 승인을 기다립니다.');if(ok){$('to').value='';$('amt').value='';$('memo').value=''}};
+/* ---- 현물 변환 · 선물 이체 ---- */
+const NM={LUX:'LUX',tUSDT:'시험 USDT',tBTC:'시험 BTC'},fa=(a,v)=>Lux.fmt(a,v)+' '+NM[a],plain=(a,v)=>Lux.fmt(a,v).replace(/,/g,'');
+function show(t){for(const k of['wallet','spot','fut']){$(k).hidden=k!==t;$('m-'+k).className=k===t?'':'g'}}
+for(const k of['wallet','spot','fut'])$('m-'+k).onclick=()=>show(k);
+const BYBIT='https://api.bybit.com/v5/market/tickers?category=spot&symbol=BTCUSDT';
+const usd6=v=>{const m=/^(\d+)(?:\.(\d+))?$/.exec(String(v??'').trim());if(!m)return 0;const n=Number(m[1]+(m[2]||'').slice(0,6).padEnd(6,'0'));return Number.isSafeInteger(n)?n:0};
+/* BTC 시세: Bybit 공개 시세, 못 받으면 관리자 수동가, 그것도 없으면 null (BTC가 든 변환은 막힌다) */
+async function btcPx(S){const cf=S.ex.cfg;
+ if(cf.btcSrc==='bybit'){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),5000),r=await fetch(BYBIT,{signal:c.signal,cache:'no-store'});clearTimeout(t);const j=await r.json(),px=usd6(j?.result?.list?.[0]?.lastPrice);if(px>0)return{btc:px,src:'Bybit 공개 시세'}}catch{}}
+ if(cf.btcManual>0)return{btc:cf.btcManual,src:cf.btcSrc==='bybit'?'관리자 수동가 (Bybit 시세를 받지 못해 대신 씀)':'관리자 수동가'};
+ return{btc:null,src:null}}
+const optsOf=(sel,list,keep)=>{$(sel).innerHTML=list.map(a=>`<option value="${a}">${NM[a]}</option>`).join('');if(keep&&list.includes(keep))$(sel).value=keep};
+let Q=null;
+const clearQ=()=>{Q=null;$('qbox').hidden=true};
+function fillTo(){const f=$('cf').value,t=$('ct').value;optsOf('ct',Lux.ASSETS.filter(a=>a!==f),t)}
+$('cf').onchange=()=>{fillTo();clearQ()};$('ct').onchange=clearQ;$('ca').oninput=clearQ;
+function drawEx(){const S=app.S,l=login();if(!S||!l)return;const id=l.id,su=Lux.exBal(S,id,'spot','tUSDT'),fu=Lux.exBal(S,id,'fut','tUSDT'),sb=Lux.exBal(S,id,'spot','tBTC');
+ $('c-usdt').textContent=Lux.fmt('tUSDT',su+fu)+' 시험 USDT';$('c-usdt2').textContent=`현물 ${Lux.fmt('tUSDT',su)} / 선물 ${Lux.fmt('tUSDT',fu)}`;$('c-btc').textContent=Lux.fmt('tBTC',sb)+' 시험 BTC';
+ $('hold').textContent=`보유: ${fa('LUX',Lux.bal(S,id))} · ${fa('tUSDT',su)} · ${fa('tBTC',sb)} (현물 계정)`;
+ if(!$('cf').options.length){optsOf('cf',Lux.ASSETS);fillTo()}
+ const cs=S.ex.conv.filter(c=>c.who===id).sort((a,b)=>b.id-a.id);$('cnone').hidden=cs.length>0;
+ $('chist').innerHTML=cs.map(c=>`<tr><td>${E(c.at)}</td><td>${NM[c.from]} → ${NM[c.to]}</td><td class="num">${fa(c.from,c.inAmt)}</td><td class="num pl">${fa(c.to,c.outAmt)}</td><td class="num">${fa(c.feeAsset,c.fee)}</td><td class="mut">1 LUX = ${c.px.luxKrw}원 ≈ ${Lux.fmt('tUSDT',c.px.lux)} 시험 USDT${c.px.btc?` · 1 BTC = ${Lux.fmt('tUSDT',c.px.btc)}`:''}</td></tr>`).join('');
+ $('f-spot').textContent=fa('tUSDT',su);$('f-fut').textContent=fa('tUSDT',fu);
+ const xs=S.ex.led.filter(e=>e.kind==='xfer'&&e.who===id&&e.amt<0).sort((a,b)=>b.id-a.id);$('xnone').hidden=xs.length>0;
+ $('xhist').innerHTML=xs.map(e=>`<tr><td>${E(e.at)}</td><td>${e.acct==='spot'?'현물 → 선물':'선물 → 현물'}</td><td class="num">${Lux.fmt('tUSDT',-e.amt)}</td></tr>`).join('')}
+{const d0=draw;draw=function(){d0();drawEx()}}
+$('cmax').onclick=()=>{const S=app.S,id=login().id,f=$('cf').value;$('ca').value=f==='LUX'?Lux.bal(S,id):plain(f,Lux.exBal(S,id,'spot',f));clearQ()};
+async function getQuote(){clearQ();const id=login().id,f=$('cf').value,t=$('ct').value;let amt;try{amt=Lux.parse(f,$('ca').value)}catch(x){return toast(x.message)}
+ $('qb').disabled=true;try{const p=(f==='tBTC'||t==='tBTC')?await btcPx(app.S):{btc:null,src:null},q=Lux.quote(app.S,id,f,t,amt,{btc:p.btc,now:Date.now()});Q={q,src:p.src};showQ()}catch(x){toast(x.message)}finally{$('qb').disabled=false}}
+$('qf').onsubmit=e=>{e.preventDefault();getQuote()};$('qre').onclick=getQuote;
+function showQ(){const q=Q.q,P=q.px,rows=[['보낼 양',fa(q.from,q.inAmt)],['받을 양',fa(q.to,q.outAmt)],['수수료 (받는 자산으로 뗌)',fa(q.to,q.fee)],['LUX 가격',`1 LUX = ${P.luxKrw}원 ≈ ${Lux.fmt('tUSDT',P.lux)} 시험 USDT (환율 ${N(P.krwPerUsdt)}원/USDT, 총액을 먼저 계산한 뒤 한 번만 내림)`]];
+ if(P.btc)rows.push(['BTC 시세',`1 BTC = ${Lux.fmt('tUSDT',P.btc)} 시험 USDT (${Q.src})`]);rows.push(['원화 값',`${N(q.eqLux)} LUX 상당 = ${N(q.krw)}원`]);
+ $('qout').textContent=fa(q.to,q.outAmt);$('qrows').innerHTML=rows.map(r=>`<tr><th>${r[0]}</th><td>${E(r[1])}</td></tr>`).join('');$('qbox').hidden=false;tickQ()}
+function tickQ(){if(!Q)return;const rem=Math.ceil((Q.q.expAt-Date.now())/1000),live=rem>0;$('qsec').textContent=live?`${rem}초 남음`:'만료되었습니다. 다시 견적을 받으세요';$('qgo').disabled=!live;$('qbox').style.borderColor=live?'#2f4fd8':'#999'}
+setInterval(tickQ,250);
+$('qgo').onclick=()=>{if(!Q)return;const q=Q.q;$('cm').innerHTML=`<b>${E(fa(q.from,q.inAmt))}</b>를 <b>${E(fa(q.to,q.outAmt))}</b>로 바꿉니다.<br><span class="mut">수수료 ${E(fa(q.to,q.fee))} 포함 · 견적 그대로 확정합니다.</span>`;$('cd').showModal()};
+$('cn').onclick=()=>$('cd').close();
+$('cy').onclick=async()=>{$('cd').close();if(!Q)return;const id=login().id,q=Q.q;if(await app.run(s=>Lux.convert(s,id,q,Date.now()),'변환했습니다.')){clearQ();$('ca').value=''}};
+$('xmax').onclick=()=>{const S=app.S,id=login().id;$('xa').value=plain('tUSDT',Lux.exBal(S,id,$('xd').value==='s2f'?'spot':'fut','tUSDT'))};
+$('xf').onsubmit=async e=>{e.preventDefault();let a;try{a=Lux.parse('tUSDT',$('xa').value)}catch(x){return toast(x.message)}if(await app.run(s=>Lux.xfer(s,login().id,$('xd').value,a),'이체했습니다.'))$('xa').value=''};
 app.boot();setInterval(()=>app.sync(),5000);
 </script></body></html>
