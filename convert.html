@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 변환</title>
+<link rel="stylesheet" href="lux_ui.css"></head>
+<body hidden>
+<div id="hd"></div>
+<main class="wrap"><div class="sub" id="subhd"></div><div class="stack">
+<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+<div class="card"><div class="mut">LUX</div><div class="big" id="bal" style="font-size:22px"></div><div class="mut" id="krw"></div></div>
+<div class="card"><div class="mut">시험 USDT (현물)</div><div class="big" id="c-usdt" style="font-size:22px"></div><div class="mut" id="c-usdt2"></div></div>
+<div class="card"><div class="mut">시험 BTC (현물)</div><div class="big" id="c-btc" style="font-size:22px"></div><div class="mut">시험 USDT·BTC는 LUX로 되돌리기와 현물↔선물 이체로만 움직입니다.</div></div></div>
+<section class="card"><h2>현물 변환</h2><div class="mut" id="hold"></div>
+<form id="qf" autocomplete="off"><div class="row" style="margin-top:8px;flex-wrap:nowrap;align-items:flex-end"><div style="flex:1;min-width:0"><label for="cf">보내는 자산</label><select id="cf"></select></div><div style="flex:1;min-width:0"><label for="ct">받는 자산</label><select id="ct"></select></div></div>
+<label for="ca">보낼 양</label><div class="row" style="flex-wrap:nowrap"><input id="ca" inputmode="decimal" placeholder="0" required style="flex:1"><button type="button" class="g" id="cmax">최대</button></div>
+<button id="qb" class="full" style="margin-top:12px">견적 받기</button></form>
+<div id="qbox" class="qbox" hidden><div class="mut">견적 (<span id="qsec"></span>)</div><div class="big" id="qout" style="font-size:24px"></div>
+<table style="margin-top:6px"><tbody id="qrows"></tbody></table>
+<div class="row" style="margin-top:10px;flex-wrap:nowrap"><button id="qgo" type="button" style="flex:1">변환하기</button><button id="qre" type="button" class="g">다시 견적</button></div></div></section>
+<section class="card"><h2>내 변환 내역</h2><div id="chist"></div><div class="mut" id="cnone" hidden>아직 변환 내역이 없습니다.</div></section>
+</div></main>
+<dialog id="cd"><p id="cm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="cn" type="button">취소</button><button id="cy" type="button">변환하기</button></div></dialog>
+<div id="toast" hidden></div>
+<script src="lux_engine.js"></script><script src="lux_store.js"></script><script src="lux_ui.js"></script>
+<script>
+const{$,E,N,toast,fa,plain,NM}=LuxUI;
+const optsOf=(sel,list,keep)=>{$(sel).innerHTML=list.map(a=>`<option value="${a}">${NM[a]}</option>`).join('');if(keep&&list.includes(keep))$(sel).value=keep};
+let Q=null;const clearQ=()=>{Q=null;$('qbox').hidden=true};
+function fillTo(){const f=$('cf').value,t=$('ct').value;optsOf('ct',Lux.ASSETS.filter(a=>a!==f),t)}
+function draw(S,id){const su=Lux.exBal(S,id,'spot','tUSDT'),fu=Lux.exBal(S,id,'fut','tUSDT'),sb=Lux.exBal(S,id,'spot','tBTC'),b=Lux.bal(S,id);
+ $('bal').textContent=N(b)+' LUX';$('krw').textContent='약 '+N(b*S.ex.cfg.luxKrw)+'원';
+ $('c-usdt').textContent=Lux.fmt('tUSDT',su+fu)+' 시험 USDT';$('c-usdt2').textContent=`현물 ${Lux.fmt('tUSDT',su)} / 선물 ${Lux.fmt('tUSDT',fu)}`;$('c-btc').textContent=Lux.fmt('tBTC',sb)+' 시험 BTC';
+ $('hold').textContent=`보유: ${fa('LUX',b)} · ${fa('tUSDT',su)} · ${fa('tBTC',sb)} (현물 계정)`;
+ if(!$('cf').options.length){optsOf('cf',Lux.ASSETS);fillTo()}
+ const cs=S.ex.conv.filter(c=>c.who===id).sort((a,b)=>b.id-a.id);$('cnone').hidden=cs.length>0;
+ $('chist').innerHTML=cs.map(c=>`<div class="rec"><div class="dot">⇄</div><div class="m"><b>${NM[c.from]} → ${NM[c.to]}</b><small>${E(c.at)} · 1 LUX = ${c.px.luxKrw}원 ≈ ${Lux.fmt('tUSDT',c.px.lux)} 시험 USDT${c.px.btc?` · 1 BTC = ${Lux.fmt('tUSDT',c.px.btc)}`:''}</small></div><div class="a up">+${E(fa(c.to,c.outAmt))}<small>−${E(fa(c.from,c.inAmt))} · 수수료 ${E(fa(c.feeAsset,c.fee))}</small></div></div>`).join('')}
+const app=LuxUI.boot({title:'변환',draw});
+$('cf').onchange=()=>{fillTo();clearQ()};$('ct').onchange=clearQ;$('ca').oninput=clearQ;
+$('cmax').onclick=()=>{const S=app.S,id=LuxUI.login().id,f=$('cf').value;$('ca').value=f==='LUX'?Lux.bal(S,id):plain(f,Lux.exBal(S,id,'spot',f));clearQ()};
+async function getQuote(){clearQ();const id=LuxUI.login().id,f=$('cf').value,t=$('ct').value;let amt;try{amt=Lux.parse(f,$('ca').value)}catch(x){return toast(x.message)}
+ $('qb').disabled=true;try{const p=(f==='tBTC'||t==='tBTC')?await LuxUI.btcForQuote(app.S):{btc:null,src:null},q=Lux.quote(app.S,id,f,t,amt,{btc:p.btc,now:Date.now()});Q={q,src:p.src};showQ()}catch(x){toast(x.message)}finally{$('qb').disabled=false}}
+$('qf').onsubmit=e=>{e.preventDefault();getQuote()};$('qre').onclick=getQuote;
+function showQ(){const q=Q.q,P=q.px,rows=[['보낼 양',fa(q.from,q.inAmt)],['받을 양',fa(q.to,q.outAmt)],['수수료 (받는 자산으로 뗌)',fa(q.to,q.fee)],['LUX 가격',`1 LUX = ${P.luxKrw}원 ≈ ${Lux.fmt('tUSDT',P.lux)} 시험 USDT (환율 ${N(P.krwPerUsdt)}원/USDT, 총액을 먼저 계산한 뒤 한 번만 내림)`]];
+ if(P.btc)rows.push(['BTC 시세',`1 BTC = ${Lux.fmt('tUSDT',P.btc)} 시험 USDT (${Q.src})`]);rows.push(['원화 값',`${N(q.eqLux)} LUX 상당 = ${N(q.krw)}원`]);
+ $('qout').textContent=fa(q.to,q.outAmt);$('qrows').innerHTML=rows.map(r=>`<tr><th>${r[0]}</th><td>${E(r[1])}</td></tr>`).join('');$('qbox').hidden=false;tickQ()}
+function tickQ(){if(!Q)return;const rem=Math.ceil((Q.q.expAt-Date.now())/1000),live=rem>0;$('qsec').textContent=live?`${rem}초 남음`:'만료되었습니다. 다시 견적을 받으세요';$('qgo').disabled=!live;$('qbox').style.borderColor=live?'#4c8dff':'#5d6673'}
+setInterval(tickQ,250);
+$('qgo').onclick=()=>{if(!Q)return;const q=Q.q;$('cm').innerHTML=`<b>${E(fa(q.from,q.inAmt))}</b>를 <b>${E(fa(q.to,q.outAmt))}</b>로 바꿉니다.<br><span class="mut">수수료 ${E(fa(q.to,q.fee))} 포함 · 견적 그대로 확정합니다.</span>`;$('cd').showModal()};
+$('cn').onclick=()=>$('cd').close();
+$('cy').onclick=async()=>{$('cd').close();if(!Q)return;const id=LuxUI.login().id,q=Q.q;if(await app.run(s=>Lux.convert(s,id,q,Date.now()),'변환했습니다.')){clearQ();$('ca').value=''}};
+</script></body></html>

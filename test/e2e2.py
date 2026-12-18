@@ -28,10 +28,10 @@ with sync_playwright() as p:
     A.fill('#fq','1.123456789');A.click('#ff button');A.wait_for_timeout(300);ok('소수 8자리' in txt(A,'#toast') or '소수' in txt(A,'#toast'),'소수 자리 초과 거부: '+txt(A,'#toast'))
     A.select_option('#cm','1');A.fill('#cn','1000');A.click('#cf button');A.wait_for_function("document.querySelector('#ml tr td:nth-child(4)').innerText.replace(/\\D/g,'')=='11000'")
     cb0=int(re.sub(r'\D','',txt(A,'#cb').split(' ')[0]))
-    B=pg();B.goto(U+'login.html');B.fill('#c','L001');B.fill('#p','0000');B.click('#go');B.wait_for_url('**/main.html');B.wait_for_selector('#bal:not(:empty)')
+    B=pg();B.goto(U+'login.html');B.fill('#c','L001');B.fill('#p','0000');B.click('#go');B.wait_for_url('**/main.html');B.goto(U+'convert.html');B.wait_for_selector('#bal:not(:empty)')
     ok(txt(B,'#c-usdt').startswith('0.00')and txt(B,'#c-btc').startswith('0.00000000'),'시험 USDT·BTC 카드 0으로 시작: '+txt(B,'#c-usdt'))
     ok('시험' in txt(B,'.band'),'시험용 띠')
-    B.click('#m-spot');ok(not B.is_hidden('#spot') and B.is_hidden('#wallet'),'현물 변환 메뉴로 들어감')
+    ok(B.is_visible('#qf') and B.is_hidden('#sf') if B.query_selector('#sf') else B.is_visible('#qf'),'변환 페이지에는 보내기 폼이 없음')
     # LUX -> tUSDT 1000
     B.select_option('#cf','LUX');B.select_option('#ct','tUSDT');B.fill('#ca','1000');B.click('#qb');B.wait_for_selector('#qbox:not([hidden])')
     ok('21.364285' in txt(B,'#qout'),'견적 받을 양: '+txt(B,'#qout'));qt=txt(B,'#qrows');ok('0.064286' in qt,'견적 수수료 0.064286');ok('30,000원' in qt,'견적 원화 30,000원');ok('0.021428' in qt,'견적 적용 가격')
@@ -80,12 +80,11 @@ with sync_playwright() as p:
     sj=json.loads(after);bj=json.loads(before);ok(sj['ex']['conv']==bj['ex']['conv'] and sj['ex']['led']==bj['ex']['led'] and sj['lux']['tx']==bj['lux']['tx'],'거부된 변환은 장부를 안 바꿈')
     A.click('[data-off="1"]');A.wait_for_function("document.querySelector('[data-off=\"1\"]').innerText.includes('정지')");B.wait_for_timeout(5500)
     # 선물 이체
-    B.click('#m-fut');ok('아직 꺼져 있습니다' in txt(B,'#fut'),'선물 매매는 꺼짐 안내');s0=txt(B,'#f-spot');B.select_option('#xd','s2f');B.fill('#xa','5');B.click('#xf button:not(.g)');B.wait_for_function("document.querySelector('#f-fut').innerText.startsWith('5.00')");ok(True,'현물 → 선물 5')
+    B.goto(U+'transfer.html');B.wait_for_selector('#f-spot:not(:empty)');ok('아직 꺼져 있습니다' in txt(B,'main'),'선물 매매는 꺼짐 안내');s0=txt(B,'#f-spot');B.select_option('#xd','s2f');B.fill('#xa','5');B.click('#xf button:not(.g)');B.wait_for_function("document.querySelector('#f-fut').innerText.startsWith('5.00')");ok(True,'현물 → 선물 5')
     B.fill('#xa','999');B.click('#xf button:not(.g)');B.wait_for_function("document.querySelector('#toast').innerText.includes('부족')");ok(True,'선물 잔액 초과 이체 거부: '+txt(B,'#toast'))
     B.select_option('#xd','f2s');B.click('#xmax');B.click('#xf button:not(.g)');B.wait_for_function("document.querySelector('#f-fut').innerText.startsWith('0.00')");ok(txt(B,'#f-spot')==s0,'선물 → 현물 왕복 뒤 현물 잔고 같음: '+txt(B,'#f-spot'));ok('현물 → 선물' in txt(B,'#xhist')and '선물 → 현물' in txt(B,'#xhist'),'이체 내역 2건')
     # 단순 입금은 변환이 아님
-    B.click('#m-wallet');cu=txt(B,'#c-usdt');B.fill('#to',txt(A,'#ca'));B.fill('#amt','50');B.click('#sf button:not(.g)');B.click('#dy');B.wait_for_function("document.querySelector('#toast').innerText.includes('보냈습니다')");ok(txt(B,'#c-usdt')==cu,'회사 지갑으로 LUX를 그냥 보내면 시험 USDT는 안 생김')
-    ok(B.evaluate("document.querySelector('#sf').innerText.includes('시험 USDT')")==False,'보내기 화면에는 시험 USDT·BTC를 보낼 칸이 없음')
+    B.goto(U+'convert.html');B.wait_for_selector('#c-usdt:not(:empty)');cu=txt(B,'#c-usdt');B.goto(U+'wallet.html');B.wait_for_selector('#bal:not(:empty)');B.fill('#to',txt(A,'#ca'));B.fill('#amt','50');B.click('#sf button:not(.g)');B.click('#dy');B.wait_for_function("document.querySelector('#toast').innerText.includes('보냈습니다')");ok(B.evaluate("document.querySelector('#sf').innerText.includes('시험 USDT')")==False,'보내기 화면에는 시험 USDT·BTC를 보낼 칸이 없음');B.goto(U+'convert.html');B.wait_for_selector('#c-usdt:not(:empty)');ok(txt(B,'#c-usdt')==cu,'회사 지갑으로 LUX를 그냥 보내면 시험 USDT는 안 생김')
     # 저장 키
     keys=A.evaluate("Object.keys(localStorage)");ok(all(k.startswith('lux_') for k in keys),'localStorage 키: '+', '.join(keys))
     # 합계: LUX 총량, 시험 자산 총량

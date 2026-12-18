@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 현물↔선물 이동</title>
+<link rel="stylesheet" href="lux_ui.css"></head>
+<body hidden>
+<div id="hd"></div>
+<main class="wrap"><div class="sub" id="subhd"></div><div class="stack">
+<section class="card"><h2>선물 계정 (시험 USDT)</h2><div class="row" style="gap:12px"><div style="flex:1;min-width:140px"><div class="mut">현물 계정</div><div class="big" id="f-spot" style="font-size:22px"></div></div><div style="flex:1;min-width:140px"><div class="mut">선물 계정</div><div class="big" id="f-fut" style="font-size:22px"></div></div></div>
+<div class="mut" style="margin-top:8px">모의 선물 매매는 아직 꺼져 있습니다. 지금은 현물 계정과 선물 계정 사이로 시험 USDT를 옮기는 이체만 됩니다.</div></section>
+<form class="card" id="xf" autocomplete="off"><h2>이체</h2><label for="xd">방향</label><select id="xd"><option value="s2f">현물 → 선물</option><option value="f2s">선물 → 현물</option></select>
+<label for="xa">시험 USDT (소수 6자리까지)</label><div class="row" style="flex-wrap:nowrap"><input id="xa" inputmode="decimal" placeholder="0" required style="flex:1"><button type="button" class="g" id="xmax">최대</button></div><button class="full" style="margin-top:12px">이체하기</button></form>
+<section class="card"><h2>이체 내역</h2><div id="xhist"></div><div class="mut" id="xnone" hidden>아직 이체 내역이 없습니다.</div></section>
+</div></main>
+<div id="toast" hidden></div>
+<script src="lux_engine.js"></script><script src="lux_store.js"></script><script src="lux_ui.js"></script>
+<script>
+const{$,E,toast,plain}=LuxUI;
+function draw(S,id){const su=Lux.exBal(S,id,'spot','tUSDT'),fu=Lux.exBal(S,id,'fut','tUSDT');
+ $('f-spot').textContent=Lux.fmt('tUSDT',su)+' 시험 USDT';$('f-fut').textContent=Lux.fmt('tUSDT',fu)+' 시험 USDT';
+ const xs=S.ex.led.filter(e=>e.kind==='xfer'&&e.who===id&&e.amt<0).sort((a,b)=>b.id-a.id);$('xnone').hidden=xs.length>0;
+ $('xhist').innerHTML=xs.map(e=>`<div class="rec"><div class="dot">⤓</div><div class="m"><b>${e.acct==='spot'?'현물 → 선물':'선물 → 현물'}</b><small>${E(e.at)}</small></div><div class="a">${Lux.fmt('tUSDT',-e.amt)} 시험 USDT</div></div>`).join('')}
+const app=LuxUI.boot({title:'현물↔선물 이동',draw});
+$('xmax').onclick=()=>{const S=app.S,id=LuxUI.login().id;$('xa').value=plain('tUSDT',Lux.exBal(S,id,$('xd').value==='s2f'?'spot':'fut','tUSDT'))};
+$('xf').onsubmit=async e=>{e.preventDefault();let a;try{a=Lux.parse('tUSDT',$('xa').value)}catch(x){return toast(x.message)}if(await app.run(s=>Lux.xfer(s,LuxUI.login().id,$('xd').value,a),'이체했습니다.'))$('xa').value=''};
+</script></body></html>

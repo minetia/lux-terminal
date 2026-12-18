@@ -29,8 +29,7 @@ with sync_playwright() as p:
     B.fill('#c','L001');B.fill('#p','1111');B.click('#go');B.wait_for_function("document.querySelector('#err').innerText.length>0")
     ok('맞지 않습니다' in B.inner_text('#err'),'틀린 비밀번호 거부');ok('login.html' in B.url,'로그인 화면에 머묾')
     B.fill('#c','L999');B.fill('#p','0000');B.click('#go');B.wait_for_timeout(300);ok('login.html' in B.url,'없는 회원 코드 거부')
-    B.fill('#c','l001');B.fill('#p','0000');B.click('#go');B.wait_for_url('**/main.html')
-    B.wait_for_selector('#bal:not(:empty)')
+    B.fill('#c','l001');B.fill('#p','0000');B.click('#go');B.wait_for_url('**/main.html');B.goto(U+'wallet.html');B.wait_for_selector('#bal:not(:empty)')
     ok(num(B.inner_text('#bal'))==11000,'L001 LUX 11,000 (탭 B 내 지갑)')
     ok('330,000' in B.inner_text('#krw').replace(' ','') or '330,000' in B.inner_text('#krw'),'원화 환산 330,000원: '+B.inner_text('#krw'))
     ok(B.inner_text('#addr').startswith('0x') and len(B.inner_text('#addr'))==42,'내 주소 42자리')
@@ -67,13 +66,13 @@ with sync_playwright() as p:
     # 시험 비밀번호 바꾸기
     A.select_option('#pm','2');A.fill('#pp','4321');A.click('#pf button');A.wait_for_function("document.querySelector('#toast').innerText.includes('저장')")
     C=cx.new_page();C.goto(U+'login.html');C.fill('#c','L002');C.fill('#p','0000');C.click('#go');C.wait_for_function("document.querySelector('#err').innerText.length>0");ok('login.html' in C.url,'L002 옛 비밀번호(0000) 거부')
-    C.fill('#c','L002');C.fill('#p','4321');C.click('#go');C.wait_for_url('**/main.html');C.wait_for_selector('#bal:not(:empty)');ok(num(C.inner_text('#bal'))==10300,'L002 새 비밀번호로 로그인, 10,300')
+    C.fill('#c','L002');C.fill('#p','4321');C.click('#go');C.wait_for_url('**/main.html');C.goto(U+'wallet.html');C.wait_for_selector('#bal:not(:empty)');ok(num(C.inner_text('#bal'))==10300,'L002 새 비밀번호로 로그인, 10,300')
     # 로그아웃 후 뒤로
     B.click('#out');B.wait_for_url('**/login.html');B.go_back();B.wait_for_timeout(700);ok('main.html' not in B.url,'로그아웃 후 뒤로 가기: 메인으로 못 돌아감 ('+B.url+')')
-    E=cx.new_page();E.goto(U+'login.html');E.fill('#c','L004');E.fill('#p','0000');E.click('#go');E.wait_for_url('**/main.html');E.wait_for_selector('#bal:not(:empty)')
+    E=cx.new_page();E.goto(U+'login.html');E.fill('#c','L004');E.fill('#p','0000');E.click('#go');E.wait_for_url('**/main.html');E.goto(U+'wallet.html');E.wait_for_selector('#bal:not(:empty)')
     E.goto(U+'admin.html');E.evaluate("sessionStorage.removeItem('lux_login')");E.go_back();E.wait_for_timeout(1200);ok('login.html' in E.url,'메인을 거친 뒤 로그아웃 상태로 뒤로 가기 → 로그인으로 보냄 ('+E.url+')')
     # 두 창 동시 저장: B 로그인 상태 만들고 낡은 상태 저장 시도
-    D=cx.new_page();D.goto(U+'login.html');D.fill('#c','L003');D.fill('#p','0000');D.click('#go');D.wait_for_url('**/main.html');D.wait_for_selector('#bal:not(:empty)')
+    D=cx.new_page();D.goto(U+'login.html');D.fill('#c','L003');D.fill('#p','0000');D.click('#go');D.wait_for_url('**/main.html');D.goto(U+'wallet.html');D.wait_for_selector('#bal:not(:empty)')
     D.evaluate("window._s=app.sync");D.evaluate("window.removeEventListener('focus',()=>{})")
     D.evaluate("app.sync=async()=>{};clearInterval(0)")  # 자동 새로고침 막기 위해 호출 대상만 바꿈은 효과 없음 → 아래는 서버 쪽만 확인
     # 저장소 내용 확인
@@ -82,9 +81,9 @@ with sync_playwright() as p:
     ok(A.evaluate("typeof indexedDB.databases==='function'") ,'indexedDB 있음')
     dbs=A.evaluate("indexedDB.databases().then(d=>d.map(x=>x.name))");ok(dbs==['lux_terminal'],'IndexedDB 이름: '+str(dbs))
     # 모바일 폭
-    m=cx.new_page();m.set_viewport_size({'width':390,'height':800});m.goto(U+'login.html');m.fill('#c','L001');m.fill('#p','0000');m.click('#go');m.wait_for_url('**/main.html');m.wait_for_selector('#bal:not(:empty)')
+    m=cx.new_page();m.set_viewport_size({'width':390,'height':800});m.goto(U+'login.html');m.fill('#c','L001');m.fill('#p','0000');m.click('#go');m.wait_for_url('**/main.html');m.goto(U+'wallet.html');m.wait_for_selector('#bal:not(:empty)')
     ok(m.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"),'휴대폰 폭 가로 스크롤 없음');m.screenshot(path='/tmp/shots/main_mobile.png',full_page=True)
-    B2=cx.new_page();B2.goto(U+'login.html');B2.fill('#c','L001');B2.fill('#p','0000');B2.click('#go');B2.wait_for_url('**/main.html');B2.wait_for_selector('#bal:not(:empty)');B2.screenshot(path='/tmp/shots/main_2.png',full_page=True)
+    B2=cx.new_page();B2.goto(U+'login.html');B2.fill('#c','L001');B2.fill('#p','0000');B2.click('#go');B2.wait_for_url('**/main.html');B2.goto(U+'wallet.html');B2.wait_for_selector('#bal:not(:empty)');B2.screenshot(path='/tmp/shots/main_2.png',full_page=True)
     # 시험 장부 초기화
     A.reload();A.wait_for_selector('#ml tr');A.evaluate("localStorage.setItem('other-site-key','남의 자료')")
     ok(num(A.inner_text('#cb'))!=999_950_000,'초기화 전: 장부가 바뀐 상태')

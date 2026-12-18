@@ -1,0 +1,63 @@
+/* lux-terminal 회원 화면 공통 코드: 머리글, 로그인 확인, 시세 표시, 내역 목록. 자료(엔진·저장)는 바꾸지 않고 읽기만 한다.
+   외부로 부르는 주소는 Bybit 공개 시세(현재가 조회) 하나뿐이다. */
+const LuxUI=(()=>{
+const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>Number(n).toLocaleString('ko-KR');
+let tt;const toast=m=>{const t=$('toast');if(!t)return;t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,4500)};
+const login=()=>LuxStore.login.get();
+const NM={LUX:'LUX',tUSDT:'시험 USDT',tBTC:'시험 BTC'},fa=(a,v)=>Lux.fmt(a,v)+' '+NM[a],plain=(a,v)=>Lux.fmt(a,v).replace(/,/g,'');
+const party=(S,x)=>x===null?'외부':x===Lux.CORP?'회사 지갑':`${Lux.code(x)} ${E(Lux.get(S,x)?.name||'')}`;
+/* ---- Bybit 공개 시세 (BTCUSDT 현재가). 30초 넘게 못 받으면 "가격 없음" ---- */
+const BYBIT='https://api.bybit.com/v5/market/tickers?category=spot&symbol=BTCUSDT';
+const usd6=v=>{const m=/^(\d+)(?:\.(\d+))?$/.exec(String(v??'').trim());if(!m)return 0;const n=Number(m[1]+(m[2]||'').slice(0,6).padEnd(6,'0'));return Number.isSafeInteger(n)?n:0};
+let PX={btc:null,at:0,tried:0};
+async function fetchBybit(){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),5000),r=await fetch(BYBIT,{signal:c.signal,cache:'no-store'});clearTimeout(t);const j=await r.json(),px=usd6(j?.result?.list?.[0]?.lastPrice);PX.tried=Date.now();if(px>0){const it=j.result.list[0],n=v=>{const x=Number(v);return isFinite(x)?x:null};PX.btc=px;PX.at=Date.now();PX.t={chg:n(it.price24hPcnt),hi:n(it.highPrice24h),lo:n(it.lowPrice24h)};return px}}catch{PX.tried=Date.now()}return null}
+const price=()=>PX.btc&&Date.now()-PX.at<=30000?PX.btc:null;
+const ticker=()=>PX.at&&Date.now()-PX.at<=30000?PX.t:null;
+
+/* ---- 화면 표시 전용 시세(여러 코인). 거래·변환에는 쓰지 않음. 주소는 Bybit 공개 시세(tickers)뿐, 심볼만 다름 ---- */
+const COINS=[['ETH','이더리움'],['SOL','솔라나'],['XRP','리플 XRP'],['ZRX','0x ZRX'],['ONDO','온도 ONDO'],['SUI','수이 SUI']];
+const TK={};
+async function fetchCoin(sym){const c=new AbortController(),t=setTimeout(()=>c.abort(),5000);try{const r=await fetch('https://api.bybit.com/v5/market/tickers?category=spot&symbol='+sym+'USDT',{signal:c.signal,cache:'no-store'}),j=await r.json(),it=j?.result?.list?.[0],p=Number(it?.lastPrice);TK[sym]=p>0?{p,chg:Number(it.price24hPcnt),at:Date.now()}:{p:null,at:Date.now(),none:true}}catch{if(TK[sym])TK[sym].err=true}finally{clearTimeout(t)}}
+const fetchCoins=()=>Promise.all(COINS.map(c=>fetchCoin(c[0])));
+const coinNone=sym=>!!(TK[sym]&&TK[sym].none);
+const coin=sym=>{const x=TK[sym];return x&&x.p&&Date.now()-x.at<=30000?x:null};
+const fmtP=x=>x>=1000?x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):x>=1?x.toLocaleString('en-US',{minimumFractionDigits:4,maximumFractionDigits:4}):x.toLocaleString('en-US',{minimumFractionDigits:6,maximumFractionDigits:6});
+const priceAge=()=>PX.at?Math.max(0,Math.round((Date.now()-PX.at)/1000)):null;
+/* 변환 견적용: Bybit, 못 받으면 관리자 수동가, 그것도 없으면 null (BTC 쌍은 막힌다) */
+async function btcForQuote(S){const cf=S.ex.cfg;
+ if(cf.btcSrc==='bybit'){const p=await fetchBybit();if(p)return{btc:p,src:'Bybit 공개 시세'}}
+ if(cf.btcManual>0)return{btc:cf.btcManual,src:cf.btcSrc==='bybit'?'관리자 수동가 (Bybit 시세를 받지 못해 대신 씀)':'관리자 수동가'};
+ return{btc:null,src:null}}
+/* ---- 자산 평가 (BigInt, 마지막에 한 번만 내림). btc는 마이크로 USDT/BTC 또는 null ---- */
+function value(S,id,btc){const cf=S.ex.cfg,K=BigInt(cf.krwPerUsdt),M=1000000n,lux=Lux.bal(S,id),su=Lux.exBal(S,id,'spot','tUSDT'),fu=Lux.exBal(S,id,'fut','tUSDT'),sb=Lux.exBal(S,id,'spot','tBTC');
+ const luxU=BigInt(lux)*BigInt(cf.luxKrw)*M/K,btcU=btc?BigInt(sb)*BigInt(btc)/100000000n:0n,spotU=luxU+BigInt(su)+btcU,futU=BigInt(fu),krw=u=>Number(u*K/M),luxK=lux*cf.luxKrw;
+ return{lux,su,fu,sb,luxU:Number(luxU),btcU:Number(btcU),spotU:Number(spotU),futU:Number(futU),totU:Number(spotU+futU),spotK:luxK+krw(BigInt(su)+btcU),futK:krw(futU),totK:luxK+krw(BigInt(su)+btcU)+krw(futU),luxK,usdK:krw(BigInt(su+fu)),btcK:krw(btcU),btcPx:btc,hasBtc:!!btc}}
+/* ---- 내역: LUX 이동(변환에 딸린 swap은 빼고), 변환, 현물↔선물 이체를 한 목록으로. 시각 내림차순 ---- */
+function history(S,id){const o=[];
+ for(const t of S.lux.tx){if(t.kind==='swap'||(t.from!==id&&t.to!==id))continue;o.push({at:t.at,k:'lux',t,sid:t.id})}
+ for(const c of S.ex.conv)if(c.who===id)o.push({at:c.at,k:'conv',c,sid:c.id});
+ for(const e of S.ex.led)if(e.kind==='xfer'&&e.who===id&&e.amt<0)o.push({at:e.at,k:'xfer',e,sid:e.id});
+ return o.sort((a,b)=>a.at<b.at?1:a.at>b.at?-1:b.sid-a.sid)}
+/* 한 줄 모양: {ic, title, sub, amt, cls, sub2} */
+function rowOf(S,id,h){
+ if(h.k==='conv'){const c=h.c;return{ic:'⇄',title:`변환 ${NM[c.from]} → ${NM[c.to]}`,sub:E(c.at),amt:'+'+fa(c.to,c.outAmt),cls:'up',sub2:'−'+fa(c.from,c.inAmt)}}
+ if(h.k==='xfer'){const e=h.e,s2f=e.acct==='spot';return{ic:'⤓',title:`이체 ${s2f?'현물 → 선물':'선물 → 현물'}`,sub:E(e.at),amt:Lux.fmt('tUSDT',-e.amt)+' 시험 USDT',cls:'',sub2:''}}
+ const t=h.t,mine=t.from===id,st=t.st==='wait'?'승인 대기':t.st==='no'?'거절(돌려받음)':'';
+ if(t.kind==='out')return{ic:'↗',title:'외부 출금'+(st?` · ${st}`:t.st==='done'?' · 승인 완료':''),sub:E(t.at)+(t.memo?' · '+E(t.memo):''),amt:'−'+N(t.amt)+' LUX',cls:t.st==='no'?'gr':'dn',sub2:E(t.addr.slice(0,10))+'…'}
+ if(t.kind==='in')return{ic:'↘',title:'받음 · '+party(S,t.from),sub:E(t.at)+(t.memo?' · '+E(t.memo):''),amt:'+'+N(t.amt)+' LUX',cls:'up',sub2:''}
+ return{ic:mine?'↗':'↘',title:(mine?'보냄 · ':'받음 · ')+party(S,mine?t.to:t.from),sub:E(t.at)+(t.memo?' · '+E(t.memo):''),amt:(mine?'−':'+')+N(t.amt)+' LUX',cls:mine?'dn':'up',sub2:''}}
+const recHtml=(S,id,h)=>{const r=rowOf(S,id,h);return`<div class="rec"><div class="dot">${r.ic}</div><div class="m"><b>${r.title}</b><small>${r.sub}</small></div><div class="a ${r.cls}">${E(r.amt)}${r.sub2?`<small>${r.sub2}</small>`:''}</div></div>`};
+/* ---- 머리글 ---- */
+const LOGO='<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#f0b90b"/><path d="M9 7h4v14h10v4H9z" fill="#181a20"/></svg>';
+function mount(title){const h=$('hd');if(!h)return;
+ h.innerHTML=`<div class="band">시험용 · 실제 자산이 아닙니다</div><header class="hd"><a class="logo" href="main.html" aria-label="LUX Terminal 메인으로">${LOGO}<span>LUX <b>Terminal</b></span></a><div class="hr"><span class="chip" id="who"></span><button class="g" id="out" type="button">로그아웃</button></div></header>`;
+ if(title){const s=$('subhd');if(s)s.innerHTML=`<a href="main.html">← 메인</a><h1>${E(title)}</h1>`}
+ $('out').onclick=leave}
+function leave(){LuxStore.login.clear();location.replace('login.html')}
+/* 페이지 시작: 로그인 확인 → 머리글 → 저장 불러오기 → 그리기. draw(S,id,member) */
+function boot(o){if(!login()){location.replace('login.html');return null}
+ mount(o.title);addEventListener('pageshow',()=>{if(!login())location.replace('login.html')});
+ let app;app=LuxStore.app(()=>{const S=app.S,l=login();if(!S||!l)return;const m=Lux.get(S,l.id);if(!m){leave();return}
+  const w=$('who');if(w)w.innerHTML=`${E(m.code)}<small>${E(m.name)}${m.off?' · 정지':''}</small>`;document.body.hidden=false;o.draw(S,l.id,m)},toast);
+ app.boot();setInterval(()=>app.sync(),o.sync||5000);return app}
+return{$,E,N,toast,login,NM,fa,plain,party,fetchBybit,price,priceAge,ticker,COINS,fetchCoins,coin,coinNone,fmtP,btcForQuote,value,history,rowOf,recHtml,mount,leave,boot,usd6}})();
