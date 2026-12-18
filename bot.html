@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 모의 자동매매</title>
+<link rel="stylesheet" href="lux_ui.css"></head>
+<body hidden>
+<div id="hd"></div>
+<main class="wrap"><div class="sub" id="subhd"></div><div class="stack">
+<section class="card" id="runbar" aria-label="실행 상태"><div class="rb"><div><span class="live off" id="rdot"></span><b id="runst" data-state="">—</b></div><div class="mut" id="rpx">—</div></div>
+<div class="mut rb2" id="radm"></div><div class="mut" style="margin-top:6px">시험 체결은 현재가 기준이며 실제와 다를 수 있습니다. 이 화면(또는 메인)이 열려 있는 탭에서만 돌고, 탭을 닫으면 멈춥니다. 닫혀 있던 동안은 채우지 않습니다.</div></section>
+<div id="home" class="stack">
+<section class="card" id="listcard"><h2>내 봇</h2><div id="list"></div><div class="mut" id="none" hidden>아직 만든 봇이 없습니다. 아래에서 만들어 보세요.</div></section>
+<form class="card" id="nf" autocomplete="off"><h2>새 봇 만들기</h2>
+<div class="mut" id="off-note" hidden>관리자가 자동매매를 멈춰 두었습니다. 지금은 새 봇을 만들거나 켤 수 없습니다.</div>
+<div id="nbody"><label for="nb-type">전략</label><select id="nb-type"><option value="dca">분할매수 (정해진 간격마다 일정 금액 매수)</option><option value="grid">그리드 (가격 범위를 칸으로 나눠 사고팔기)</option></select>
+<label for="nb-name">이름 (선택, 20자까지)</label><input id="nb-name" maxlength="20">
+<label for="nb-budget">총 예산 (시험 USDT)</label><input id="nb-budget" inputmode="decimal" placeholder="예: 500">
+<div id="f-dca"><label for="nb-iv">간격 (분)</label><input id="nb-iv" inputmode="numeric" placeholder="" ><label for="nb-per">1회 금액 (시험 USDT)</label><input id="nb-per" inputmode="decimal" placeholder="예: 50">
+<label for="nb-tp">익절률 % (비우면 없음)</label><input id="nb-tp" inputmode="decimal" placeholder="예: 5"><label for="nb-first">첫 매수</label><select id="nb-first"><option value="1">켠 즉시</option><option value="0">다음 간격부터</option></select></div>
+<div id="f-grid" hidden><label for="nb-low">하한 가격 (USDT)</label><input id="nb-low" inputmode="decimal" placeholder="예: 80000"><label for="nb-high">상한 가격 (USDT)</label><input id="nb-high" inputmode="decimal" placeholder="예: 100000">
+<label for="nb-cells">칸 수 (2~50)</label><input id="nb-cells" inputmode="numeric"><label for="nb-cell">칸당 금액 (시험 USDT)</label><input id="nb-cell" inputmode="decimal" placeholder="예: 50"><label for="nb-stop">손절가 (USDT, 비우면 없음)</label><input id="nb-stop" inputmode="decimal" placeholder="하한보다 낮게"></div>
+<div class="qbox" id="nb-prev" style="margin-top:12px" hidden></div>
+<div class="mut" style="margin-top:8px" id="nb-limit"></div><button class="full" style="margin-top:12px" id="nb-go">만들기</button></div></form>
+</div>
+<div id="detail" class="stack" hidden></div>
+</div></main>
+<dialog id="dlg"><p id="dm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="dn" type="button">취소</button><button id="dy" type="button">확인</button></div></dialog>
+<div id="toast" hidden></div>
+<script src="lux_engine.js"></script><script src="lux_store.js"></script><script src="lux_ui.js"></script><script src="lux_bot_run.js"></script>
+<script>
+const{$,E,N,toast}=LuxUI;
+const U=v=>Lux.fmt('tUSDT',v),B=v=>Lux.fmt('tBTC',v),sg=v=>(v>0?'+':v<0?'−':'')+U(Math.abs(v)),cls=v=>v>0?'up':v<0?'dn':'';
+const pct=bp=>(bp>0?'+':bp<0?'−':'')+(Math.abs(bp)/100).toFixed(2)+'%';
+const ST={off:['꺼짐',''],on:['켜짐','on'],noprice:['가격 없음','dn'],fin:['끝남 · 정산 대기',''],closed:['정산 완료','']};
+let cur=null,openId=null;
+const krw=v=>{const K=BigInt(cur[0].ex.cfg.krwPerUsdt);return Number(BigInt(v)*K/1000000n)};
+const pxNow=()=>LuxUI.price();
+const myBots=()=>(cur[0].ex.bots||[]).filter(b=>b.who===cur[1]);
+/* 한 봇의 숫자. 시세가 없고 BTC를 들고 있으면 평가는 모른다(—) */
+function figs(S,b){const px=pxNow(),v=Lux.botView(S,b.id,px),needPx=v.held>0&&!px;return{v,px,unk:needPx}}
+function summary(b){const c=b.cfg;if(b.type==='dca')return `분할매수 · ${c.intervalMin}분마다 ${U(c.perUsdt)} USDT`+(c.tpBp?` · 익절 +${(c.tpBp/100).toFixed(2)}%`:'');
+ return `그리드 · ${U(c.low)}~${U(c.high)} USDT · ${c.cells}칸 · 칸당 ${U(c.perCell)}`+(c.stopPx?` · 손절 ${U(c.stopPx)}`:'')}
+function reasons(S,b){const o=[];if(b.st!=='on'||b.note)o.push(`<div class="why ${b.st==='noprice'?'dn':''}">${E(b.why)}</div>`);if(b.note)o.push(`<div class="why dn">⚠ ${E(b.note)}</div>`);if(b.missed>0)o.push(`<div class="why">놓침 ${b.missed}회 (탭이 닫혀 있던 동안은 채우지 않았습니다)</div>`);
+ if(b.st==='on'&&!S.ex.cfg.botOn)o.push('<div class="why dn">관리자가 자동매매를 멈췄습니다. 풀릴 때까지 체결하지 않습니다.</div>');return o.join('')}
+function card(S,b){const{v,unk}=figs(S,b),k=ST[b.st],sw=S.ex.cfg.botOn;
+ const tot=unk?'—':sg(v.total),totc=unk?'':cls(v.total),ret=unk?'':` (${pct(v.retBp)})`;
+ const btn=[];if(b.st==='on')btn.push(`<button class="g" data-act="off" data-id="${b.id}">끄기</button>`);else if(b.st==='off'||b.st==='noprice')btn.push(`<button data-act="on" data-id="${b.id}"${sw?'':' disabled'}>켜기</button>`);
+ btn.push(`<button class="g" data-act="detail" data-id="${b.id}">상세</button>`);if(b.st!=='closed')btn.push(`<button class="r" data-act="close" data-id="${b.id}">종료·정산</button>`);
+ return `<div class="bot st-${b.st}" id="bot-${b.id}" data-st="${b.st}"><div class="bh"><div><b>${E(b.name)}</b><span class="badge ${k[1]}">${k[0]}</span><small>${E(summary(b))}</small></div><div class="r2"><small>총 손익</small><b class="${totc}">${tot}</b><small class="${totc}">${unk?'시세 없음':'시험 USDT'+ret}</small></div></div>
+ <div class="bm"><div><small>예산</small>${U(b.budget)}</div><div><small>현금</small>${U(v.cash)}</div><div><small>보유 BTC</small>${B(v.held)}</div><div><small>확정손익</small><span class="${cls(v.realized)}">${sg(v.realized)}</span></div><div><small>평가손익</small>${unk?'—':`<span class="${cls(v.unreal)}">${sg(v.unreal)}</span>`}</div><div><small>체결</small>${v.fills}건</div></div>
+ ${reasons(S,b)}<div class="row bb">${btn.join('')}</div></div>`}
+function renderList(){if(!cur)return;const[S]=cur,bs=myBots().sort((a,c)=>(a.st==='closed')-(c.st==='closed')||c.id-a.id);
+ $('list').innerHTML=bs.map(b=>card(S,b)).join('');$('none').hidden=bs.length>0;
+ const sw=S.ex.cfg.botOn;$('off-note').hidden=sw;$('nbody').hidden=!sw;
+ const used=bs.filter(b=>b.st!=='closed').length,mx=S.ex.cfg.botMax??5,mi=S.ex.cfg.botMinMin??15;$('nb-limit').textContent=`봇 ${used}/${mx}개 사용 중 · 분할매수 최소 간격 ${mi}분 · 봇 수수료 ${((S.ex.cfg.botFeeBp??10)/100).toFixed(2)}% · 예산은 현물 계정 시험 USDT에서 봇 계정으로 옮겨집니다.`;$('nb-iv').placeholder=`${mi} 이상`}
+function renderBar(){if(!cur)return;const[S]=cur,st=BotRun.status(S),px=pxNow(),age=LuxUI.priceAge();
+ const T={'switch-off':'관리자가 자동매매를 멈췄습니다',mine:'이 탭에서 실행 중','mine-idle':'이 탭이 실행 담당 (켜진 봇 없음)',other:'다른 탭에서 실행 중'}[st.state];
+ $('runst').textContent=T;$('runst').dataset.state=st.state;$('rdot').className='live'+(st.state==='mine'?'':' off');
+ $('rpx').innerHTML=px?`BTC/USDT <b>${Lux.fmt('tUSDT',px)}</b> · ${age}초 전`:'<span class="dn">BTC 가격 없음</span> · 시세를 받지 못했습니다';
+ const bs=(S.ex.bots||[]),on=bs.filter(b=>b.st==='on').length;$('radm').textContent=`전체 스위치 ${S.ex.cfg.botOn?'켜짐':'꺼짐'} · 켜진 봇 ${on}개 (전체 회원)`}
+/* 상세 */
+function renderDetail(){if(!cur||openId==null)return;const[S]=cur,b=myBots().find(x=>x.id===openId);if(!b){location.hash='';return}
+ const{v,unk}=figs(S,b),k=ST[b.st],c=b.cfg,F=(S.ex.bt||[]).filter(f=>f.bot===b.id).sort((a,d)=>d.id-a.id).slice(0,60);
+ let setx;if(b.type==='dca'){const nx=b.state.nextAt&&b.st==='on'?new Date(b.state.nextAt).toLocaleTimeString('ko-KR'):'—';setx=`간격 ${c.intervalMin}분 · 1회 ${U(c.perUsdt)} · 익절 ${c.tpBp?'+'+(c.tpBp/100).toFixed(2)+'%':'없음'} · 첫 매수 ${c.firstNow?'켠 즉시':'다음 간격부터'} · 다음 매수 ${nx} · 남은 횟수 ${Math.floor(v.cash/c.perUsdt)}회 · 평균단가 ${b.state.heldSat>0?U(Math.floor(b.state.costU*1e8/b.state.heldSat)):'—'}`}
+ else{const hc=b.state.cells.filter(x=>x.held).length;setx=`범위 ${U(c.low)}~${U(c.high)} · ${c.cells}칸 · 칸당 ${U(c.perCell)} · 손절 ${c.stopPx?U(c.stopPx):'없음'} · 보유 칸 ${hc}/${c.cells}`}
+ const rows=F.map(f=>`<tr><td>${E(f.at)}</td><td class="${f.side==='buy'?'up':'dn'}">${f.side==='buy'?'매수':'매도'}</td><td>${B(f.sat)}</td><td>${Lux.fmt('tUSDT',f.px)}</td><td>${U(f.usdt)}</td><td>${f.feeAsset==='tBTC'?B(f.fee)+' BTC':U(f.fee)}</td><td>${E(f.reason)}${f.cell!=null?` · 칸${f.cell+1}`:''}</td><td>${f.slip==null?'—':sg(f.slip)}</td></tr>`).join('');
+ const btn=[];if(b.st==='on')btn.push(`<button class="g" data-act="off" data-id="${b.id}">끄기</button>`);else if(b.st==='off'||b.st==='noprice')btn.push(`<button data-act="on" data-id="${b.id}"${S.ex.cfg.botOn?'':' disabled'}>켜기</button>`);if(b.st!=='closed')btn.push(`<button class="r" data-act="close" data-id="${b.id}">종료·정산</button>`);
+ $('detail').innerHTML=`<div class="sub"><a href="#" id="back">← 내 봇 목록</a><h1>${E(b.name)} <span class="badge ${k[1]}">${k[0]}</span></h1></div>
+ <section class="card"><div class="mut">총 수익률</div><div class="big ${unk?'':cls(v.total)}" id="d-ret">${unk?'—':pct(v.retBp)}</div><div class="${unk?'':cls(v.total)}" id="d-tot">${unk?'시세가 없어 평가할 수 없습니다':sg(v.total)+' 시험 USDT · ≈ '+(v.total<0?'−':'')+N(Math.abs(krw(v.total)))+'원'}</div>
+ <div class="split"><div><small>확정손익 (판 것)</small><b class="${cls(v.realized)}" id="d-real">${sg(v.realized)}</b></div><div><small>평가손익 (들고 있는 것)</small><b class="${unk?'':cls(v.unreal)}" id="d-unr">${unk?'—':sg(v.unreal)}</b></div><div><small>수수료 합계 (참고)</small><b>${unk?'—':U(v.fees)}</b></div></div>
+ <div class="mut" style="margin-top:8px">총 손익 = 평가액 − 배정 예산. 판단은 총 수익률로 하고, 판 ${v.sells}건 중 이익 ${v.wins}건은 참고용입니다.</div></section>
+ <section class="card"><h2>설정과 상태</h2><div class="mut">${E(setx)}</div><div class="bm" style="margin-top:10px"><div><small>예산</small>${U(b.budget)}</div><div><small>현금</small>${U(v.cash)}</div><div><small>보유 BTC</small>${B(v.held)}</div></div>${reasons(S,b)}<div class="row bb">${btn.join('')}</div></section>
+ <section class="card"><h2>체결 내역 <span class="mut">(최근 ${F.length}건)</span></h2><div class="tw"><table id="d-fills"><thead><tr><th>시각</th><th>방향</th><th>수량 BTC</th><th>체결가</th><th>금액</th><th>수수료</th><th>사유</th><th>칸 가격 차이</th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="mut">아직 체결이 없습니다.</td></tr>'}</tbody></table></div>
+ <div class="mut" style="margin-top:8px">체결가는 그 순간 받은 현재가입니다. 칸 가격 차이 = 체결가 − 칸 경계 가격(그리드만). 매수 금액은 쓴 시험 USDT, 매도 금액은 수수료를 뺀 받은 시험 USDT입니다.</div></section>`}
+function show(){const d=openId!=null;$('home').hidden=d;$('detail').hidden=!d;if(d)renderDetail();else renderList()}
+function route(){const m=/^#b(\d+)$/.exec(location.hash);openId=m?+m[1]:null;show();scrollTo(0,0)}
+addEventListener('hashchange',route);
+function render(){renderBar();if(openId!=null)renderDetail();else renderList()}
+/* 확인 창 */
+function ask(html,yes='확인'){return new Promise(res=>{$('dm').innerHTML=html;$('dy').textContent=yes;const d=$('dlg');const done=v=>{d.close();$('dy').onclick=$('dn').onclick=null;res(v)};$('dy').onclick=()=>done(true);$('dn').onclick=()=>done(false);d.oncancel=()=>res(false);d.showModal()})}
+const tkNow=()=>{const p=LuxUI.priceInfo();return p.px&&p.at?{now:Date.now(),px:p.px,at:p.at}:null};
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t||!cur)return;const id=+t.dataset.id,act=t.dataset.act,S=cur[0],me=cur[1],b=myBots().find(x=>x.id===id);if(!b)return;
+ if(act==='detail'){location.hash='#b'+id;return}
+ if(act==='on'){await app.run(s=>Lux.botOn(s,me,id,Date.now()),'켰습니다. 이 탭이 열려 있는 동안 실행됩니다.');render();return}
+ if(act==='off'){await app.run(s=>Lux.botOff(s,me,id,Date.now()),'껐습니다. 보유분은 그대로 둡니다.');render();return}
+ if(act==='close'){const{v,px}=figs(S,b),held=v.held>0;
+  if(held&&!px){toast('BTC 시세를 받지 못해 지금은 정산할 수 없습니다. 시세가 들어온 뒤 다시 해 주세요.');return}
+  const ok=await ask(`<b>${E(b.name)}</b>을(를) 종료·정산합니다.<br>${held?`보유 시험 BTC <b>${B(v.held)}</b>를 현재가 <b>${Lux.fmt('tUSDT',px)}</b> USDT에 전량 매도하고, `:''}봇 계정의 시험 USDT를 현물 계정으로 돌려보냅니다.<br><span class="dn">되돌릴 수 없고, 종료한 봇은 다시 켤 수 없습니다.</span>`,'종료·정산');
+  if(!ok)return;await app.run(s=>Lux.botClose(s,me,id,held?tkNow():null),'정산했습니다. 시험 USDT가 현물 계정으로 돌아왔습니다.');render()}});
+document.addEventListener('click',e=>{if(e.target.id==='back'){e.preventDefault();location.hash=''}});
+/* 만들기 */
+const pU=(id,l)=>{const v=$(id).value.trim();if(!v)throw new Error(l+'을(를) 입력하세요.');return Lux.parse('tUSDT',v)};
+const pI=(id,l)=>{const v=$(id).value.trim();if(!/^\d+$/.test(v))throw new Error(l+': 숫자(정수)로 입력하세요.');return Number(v)};
+function spec(){const type=$('nb-type').value,name=$('nb-name').value,budget=pU('nb-budget','총 예산');
+ if(type==='dca'){const tpS=$('nb-tp').value.trim();let tp=0;if(tpS){if(!/^\d+(\.\d{1,2})?$/.test(tpS))throw new Error('익절률은 소수 둘째 자리까지 입력하세요.');tp=Math.round(Number(tpS)*100)}
+  return{type,name,budget,intervalMin:pI('nb-iv','간격'),perUsdt:pU('nb-per','1회 금액'),tpBp:tp,firstNow:$('nb-first').value==='1'}}
+ const st=$('nb-stop').value.trim();return{type,name,budget,low:pU('nb-low','하한 가격'),high:pU('nb-high','상한 가격'),cells:pI('nb-cells','칸 수'),perCell:pU('nb-cell','칸당 금액'),stopPx:st?Lux.parse('tUSDT',st):0}}
+function describe(s){const fee=((cur[0].ex.cfg.botFeeBp??10)/100).toFixed(2);if(s.type==='dca'){const n=Math.floor(s.budget/s.perUsdt);return `${s.intervalMin}분마다 ${U(s.perUsdt)} 시험 USDT씩 시험 BTC를 사서, 최대 ${n}회, 총 ${U(s.budget)} 시험 USDT를 씁니다. 첫 매수는 ${s.firstNow?'켠 즉시':'다음 간격부터'}. ${s.tpBp?`평균단가 대비 +${(s.tpBp/100).toFixed(2)}%에 도달하면 전량 매도 후 종료합니다.`:'파는 규칙은 없습니다(직접 종료·정산).'} 수수료 ${fee}%.`}
+ const w=Math.floor((s.high-s.low)/s.cells);return `${U(s.low)}~${U(s.high)} USDT를 ${s.cells}칸(칸 폭 약 ${U(w)})으로 나눕니다. 가격이 칸 아래 경계로 내려오면 칸당 ${U(s.perCell)} 시험 USDT씩 사고, 위 경계로 올라오면 그 칸에서 산 만큼 팝니다. 동시에 최대 ${Math.floor(s.budget/s.perCell)}칸까지 삽니다. ${s.stopPx?`손절가 ${U(s.stopPx)} 이하가 되면 전량 매도 후 종료합니다.`:'손절은 없습니다.'} 수수료 ${fee}%.`}
+function prev(){const p=$('nb-prev');try{const s=spec();p.hidden=false;p.textContent=describe(s)}catch{p.hidden=true}}
+$('nb-type').onchange=()=>{$('f-dca').hidden=$('nb-type').value!=='dca';$('f-grid').hidden=$('nb-type').value!=='grid';prev()};
+$('nf').addEventListener('input',prev);
+$('nf').onsubmit=async e=>{e.preventDefault();let s;try{s=spec()}catch(x){return toast(x.message)}
+ const ok=await ask(`<b>${E(s.name.trim()||(s.type==='dca'?'분할매수 봇':'그리드 봇'))}</b> 만들기<br>${E(describe(s))}<br><span class="mut">만들면 <b>꺼진 상태</b>로 생기고, 예산 ${U(s.budget)} 시험 USDT가 현물 계정에서 봇 계정으로 옮겨집니다. 켜는 건 따로 합니다.</span>`,'만들기');if(!ok)return;
+ if(await app.run(c=>Lux.botCreate(c,cur[1],s,Date.now()),'봇을 만들었습니다. 꺼진 상태입니다. 켜 주세요.')){for(const i of['nb-name','nb-budget','nb-iv','nb-per','nb-tp','nb-cells','nb-cell','nb-low','nb-high','nb-stop'])$(i).value='';$('nb-prev').hidden=true;render()}};
+const app=LuxUI.boot({title:'모의 자동매매',draw:(S,id)=>{cur=[S,id];render()}});
+if(app){BotRun.start(app);const poll=async()=>{await LuxUI.fetchBybit();await BotRun.step();render()};poll();setInterval(poll,BotRun.TICK);setInterval(renderBar,1000);route()}
+</script></body></html>

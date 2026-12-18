@@ -6,14 +6,14 @@
 <main class="wrap"><div class="grid">
 <section class="card g-total" aria-label="총 자산"><h2>총 자산 <span class="mut">(시험 · 원화와 시험 USDT 환산)</span></h2>
 <div class="big tot-krw" id="tk">—</div><div class="tot-usd" id="tu">—</div>
-<div class="split"><div><small>현물 계정</small><b id="sk">—</b><span id="su">—</span></div><div><small>선물 계정</small><b id="fk">—</b><span id="fu">—</span></div></div>
+<div class="split"><div><small>현물 계정</small><b id="sk">—</b><span id="su">—</span></div><div><small>선물 계정</small><b id="fk">—</b><span id="fu">—</span></div><div id="bx"><small>봇 계정</small><b id="bk">—</b><span id="bu">—</span></div></div>
 <div class="mix" id="mix" hidden></div><div class="mixl" id="mixl"></div>
 <div class="note" id="tnote" hidden></div></section>
 <section class="card g-tiles" aria-label="메뉴"><h2>메뉴</h2><div class="tiles">
 <a class="tile" href="wallet.html" id="t-wallet"><div class="ic">▣</div><b>지갑</b><small>보내기 · 받기 · 내역</small></a>
 <a class="tile" href="convert.html" id="t-convert"><div class="ic">⇄</div><b>변환</b><small>LUX ↔ 시험 USDT·BTC</small></a>
 <a class="tile" href="transfer.html" id="t-transfer"><div class="ic">⤓</div><b>현물↔선물 이동</b><small>시험 USDT 이체</small></a>
-<div class="tile off" id="t-bot" aria-disabled="true" role="img" aria-label="모의 자동매매 준비 중"><div class="ic">◔</div><b>모의 자동매매<span class="badge">준비 중</span></b><small>아직 쓸 수 없습니다</small></div>
+<a class="tile" href="bot.html" id="t-bot"><div class="ic">◔</div><b>모의 자동매매</b><small id="t-bot-s">분할매수 · 그리드</small></a>
 </div></section>
 <section class="card g-px" aria-label="실시간 시세"><h2><span class="live off" id="lv"></span>실시간 시세 <span class="mut">(Bybit 공개 시세)</span></h2>
 <div class="px-main"><div><div class="mut">BTC / USDT</div><div class="big" id="px-usd">—</div><div class="mut" id="px-krw"></div></div><div class="big" id="px-chg" style="font-size:20px"></div></div>
@@ -24,7 +24,7 @@
 <section class="card g-recent" aria-label="최근 내역"><h2>최근 내역</h2><div id="recent"></div><div class="mut" id="rnone" hidden>아직 내역이 없습니다.</div><a class="more" href="history.html" id="all">전체 보기 →</a></section>
 </div></main>
 <div id="toast" hidden></div>
-<script src="lux_engine.js"></script><script src="lux_store.js"></script><script src="lux_ui.js"></script>
+<script src="lux_engine.js"></script><script src="lux_store.js"></script><script src="lux_ui.js"></script><script src="lux_bot_run.js"></script>
 <script>
 const{$,E,N,fa}=LuxUI;
 const usd2=u=>(Math.floor(u/10000)/100).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -40,14 +40,17 @@ function renderPx(){renderCoins();const b=LuxUI.price(),t=LuxUI.ticker(),a=LuxUI
 function render(){if(!cur)return;const[S,id]=cur,cf=S.ex.cfg,btc=LuxUI.price(),v=LuxUI.value(S,id,btc);
  $('tk').textContent='≈ '+N(v.totK)+'원';$('tu').textContent='≈ '+usd2(v.totU)+' 시험 USDT';
  $('sk').textContent=N(v.spotK)+'원';$('su').textContent=usd2(v.spotU)+' 시험 USDT · LUX·USDT·BTC';$('fk').textContent=N(v.futK)+'원';$('fu').textContent=usd2(v.futU)+' 시험 USDT · USDT만';
- const nt=$('tnote');nt.hidden=!(!btc&&v.sb>0);nt.textContent=`BTC 가격 없음: 시험 BTC ${Lux.fmt('tBTC',v.sb)}가 총 자산에서 빠져 있습니다.`;
+ const nt=$('tnote'),lostSat=v.sb+v.botS;nt.hidden=!(!btc&&lostSat>0);nt.textContent=`BTC 가격 없음: 시험 BTC ${Lux.fmt('tBTC',lostSat)}가 총 자산에서 빠져 있습니다.`;
+ $('bk').textContent=N(v.botK)+'원';$('bu').textContent=Lux.fmt('tUSDT',v.botC)+' 시험 USDT'+(v.botS>0?' · BTC '+Lux.fmt('tBTC',v.botS):'')+` · 봇 ${v.botN}개`;
+ $('t-bot-s').textContent=(S.ex.bots||[]).some(b=>b.who===id&&b.st==='on')?`켜진 봇 ${(S.ex.bots||[]).filter(b=>b.who===id&&b.st==='on').length}개`:'분할매수 · 그리드';
  const age=LuxUI.priceAge(),px=btc?`${Lux.fmt('tUSDT',btc)} USDT`:'<span class="dn">가격 없음</span>';
  $('assets').innerHTML=
   `<div class="coin"><div class="sym"><div class="dot">L</div><div><b>LUX</b><small>수량 <span id="a-lux">${N(v.lux)}</span> LUX</small></div></div><div class="r2"><b>≈ ${N(v.luxK)}원</b><small>현재가 ${cf.luxKrw}원 (고정)</small></div></div>`+
   `<div class="coin"><div class="sym"><div class="dot">$</div><div><b>시험 USDT</b><small>수량 <span id="a-usdt">${Lux.fmt('tUSDT',v.su+v.fu)}</span></small><small>현물 ${Lux.fmt('tUSDT',v.su)} · 선물 ${Lux.fmt('tUSDT',v.fu)}</small></div></div><div class="r2"><b>≈ ${N(v.usdK)}원</b><small>현재가 1 USDT = ${N(cf.krwPerUsdt)}원</small></div></div>`+
-  `<div class="coin"><div class="sym"><div class="dot">₿</div><div><b>시험 BTC</b><small>수량 <span id="a-btc">${Lux.fmt('tBTC',v.sb)}</span> (현물)</small></div></div><div class="r2"><b>${btc?'≈ '+N(v.btcK)+'원':'—'}</b><small id="a-btcpx">현재가 ${px}</small></div></div>`;
+  `<div class="coin"><div class="sym"><div class="dot">₿</div><div><b>시험 BTC</b><small>수량 <span id="a-btc">${Lux.fmt('tBTC',v.sb)}</span> (현물)</small></div></div><div class="r2"><b>${btc?'≈ '+N(v.btcK)+'원':'—'}</b><small id="a-btcpx">현재가 ${px}</small></div></div>`+
+  `<div class="coin" id="a-bot"><div class="sym"><div class="dot">◔</div><div><b>봇 계정</b><small>시험 USDT ${Lux.fmt('tUSDT',v.botC)}</small><small>시험 BTC ${Lux.fmt('tBTC',v.botS)} · 봇 ${v.botN}개</small></div></div><div class="r2"><b>${v.botS>0&&!btc?'BTC 제외':'≈ '+N(v.botK)+'원'}</b><small>자동매매용으로 옮겨 둔 돈</small></div></div>`;
  renderPx();
- const mx=[['LUX',v.luxU,'#f0b90b'],['시험 USDT',v.su+v.fu,'#0ecb81'],['시험 BTC',v.btcU,'#4c8dff']],tt=mx.reduce((a,x)=>a+x[1],0);
+ const mx=[['LUX',v.luxU,'#f0b90b'],['시험 USDT',v.su+v.fu,'#0ecb81'],['시험 BTC',v.btcU,'#4c8dff'],['봇 계정',v.botU,'#b57bff']],tt=mx.reduce((a,x)=>a+x[1],0);
  $('mix').hidden=!(tt>0);$('mix').innerHTML=tt>0?mx.map(x=>`<i style="width:${x[1]/tt*100}%;background:${x[2]}"></i>`).join(''):'';
  $('mixl').innerHTML=tt>0?mx.map(x=>`<span><em style="background:${x[2]}"></em>${x[0]} <b>${(x[1]/tt*100).toFixed(1)}%</b></span>`).join(''):'<span>보유 자산이 없습니다.</span>';
  const day=Lux.today(),tc=S.ex.conv.filter(c=>c.who===id&&c.day===day),used=tc.reduce((a,c)=>a+(c.eqLux||0),0),mxd=cf.dayMaxLux;
@@ -55,5 +58,5 @@ function render(){if(!cur)return;const[S,id]=cur,cf=S.ex.cfg,btc=LuxUI.price(),v
  $('pxline').textContent=btc?`BTC 현재가: Bybit 공개 시세 · ${age}초 전`:'BTC 현재가: Bybit 시세를 받지 못했습니다 (가격 없음)';
  const rows=LuxUI.history(S,id).slice(0,5);$('recent').innerHTML=rows.map(h=>LuxUI.recHtml(S,id,h)).join('');$('rnone').hidden=rows.length>0}
 const app=LuxUI.boot({title:null,draw:(S,id)=>{cur=[S,id];render()}});
-if(app){const poll=async()=>{await Promise.all([LuxUI.fetchBybit(),LuxUI.fetchCoins()]);render()};poll();setInterval(poll,5000);setInterval(render,1000)}
+if(app){BotRun.start(app);const poll=async()=>{await Promise.all([LuxUI.fetchBybit(),LuxUI.fetchCoins()]);await BotRun.step();render()};poll();setInterval(poll,BotRun.TICK);setInterval(render,1000)}
 </script></body></html>

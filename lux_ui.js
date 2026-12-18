@@ -2,7 +2,7 @@
    외부로 부르는 주소는 Bybit 공개 시세(현재가 조회) 하나뿐이다. */
 const LuxUI=(()=>{
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>Number(n).toLocaleString('ko-KR');
-let tt;const toast=m=>{const t=$('toast');if(!t)return;t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,4500)};
+let tt,quiet=0;const toast=m=>{const t=$('toast');if(!t||quiet||!m)return;t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,4500)};
 const login=()=>LuxStore.login.get();
 const NM={LUX:'LUX',tUSDT:'시험 USDT',tBTC:'시험 BTC'},fa=(a,v)=>Lux.fmt(a,v)+' '+NM[a],plain=(a,v)=>Lux.fmt(a,v).replace(/,/g,'');
 const party=(S,x)=>x===null?'외부':x===Lux.CORP?'회사 지갑':`${Lux.code(x)} ${E(Lux.get(S,x)?.name||'')}`;
@@ -22,6 +22,7 @@ const fetchCoins=()=>Promise.all(COINS.map(c=>fetchCoin(c[0])));
 const coinNone=sym=>!!(TK[sym]&&TK[sym].none);
 const coin=sym=>{const x=TK[sym];return x&&x.p&&Date.now()-x.at<=30000?x:null};
 const fmtP=x=>x>=1000?x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):x>=1?x.toLocaleString('en-US',{minimumFractionDigits:4,maximumFractionDigits:4}):x.toLocaleString('en-US',{minimumFractionDigits:6,maximumFractionDigits:6});
+const priceInfo=()=>({px:PX.btc||null,at:PX.at||null});
 const priceAge=()=>PX.at?Math.max(0,Math.round((Date.now()-PX.at)/1000)):null;
 /* 변환 견적용: Bybit, 못 받으면 관리자 수동가, 그것도 없으면 null (BTC 쌍은 막힌다) */
 async function btcForQuote(S){const cf=S.ex.cfg;
@@ -29,9 +30,9 @@ async function btcForQuote(S){const cf=S.ex.cfg;
  if(cf.btcManual>0)return{btc:cf.btcManual,src:cf.btcSrc==='bybit'?'관리자 수동가 (Bybit 시세를 받지 못해 대신 씀)':'관리자 수동가'};
  return{btc:null,src:null}}
 /* ---- 자산 평가 (BigInt, 마지막에 한 번만 내림). btc는 마이크로 USDT/BTC 또는 null ---- */
-function value(S,id,btc){const cf=S.ex.cfg,K=BigInt(cf.krwPerUsdt),M=1000000n,lux=Lux.bal(S,id),su=Lux.exBal(S,id,'spot','tUSDT'),fu=Lux.exBal(S,id,'fut','tUSDT'),sb=Lux.exBal(S,id,'spot','tBTC');
- const luxU=BigInt(lux)*BigInt(cf.luxKrw)*M/K,btcU=btc?BigInt(sb)*BigInt(btc)/100000000n:0n,spotU=luxU+BigInt(su)+btcU,futU=BigInt(fu),krw=u=>Number(u*K/M),luxK=lux*cf.luxKrw;
- return{lux,su,fu,sb,luxU:Number(luxU),btcU:Number(btcU),spotU:Number(spotU),futU:Number(futU),totU:Number(spotU+futU),spotK:luxK+krw(BigInt(su)+btcU),futK:krw(futU),totK:luxK+krw(BigInt(su)+btcU)+krw(futU),luxK,usdK:krw(BigInt(su+fu)),btcK:krw(btcU),btcPx:btc,hasBtc:!!btc}}
+function value(S,id,btc){const cf=S.ex.cfg,K=BigInt(cf.krwPerUsdt),M=1000000n,lux=Lux.bal(S,id),su=Lux.exBal(S,id,'spot','tUSDT'),fu=Lux.exBal(S,id,'fut','tUSDT'),sb=Lux.exBal(S,id,'spot','tBTC'),bots=(S.ex.bots||[]).filter(b=>b.who===id&&b.st!=='closed'),bc=bots.reduce((a,b)=>a+Lux.botBal(S,b.id,'tUSDT'),0),bs=bots.reduce((a,b)=>a+Lux.botBal(S,b.id,'tBTC'),0);
+ const luxU=BigInt(lux)*BigInt(cf.luxKrw)*M/K,btcU=btc?BigInt(sb)*BigInt(btc)/100000000n:0n,spotU=luxU+BigInt(su)+btcU,futU=BigInt(fu),botBtcU=btc?BigInt(bs)*BigInt(btc)/100000000n:0n,botU=BigInt(bc)+botBtcU,krw=u=>Number(u*K/M),luxK=lux*cf.luxKrw;
+ return{lux,su,fu,sb,luxU:Number(luxU),btcU:Number(btcU),spotU:Number(spotU),futU:Number(futU),botU:Number(botU),totU:Number(spotU+futU+botU),botC:bc,botS:bs,botN:bots.length,spotK:luxK+krw(BigInt(su)+btcU),futK:krw(futU),botK:krw(botU),totK:luxK+krw(BigInt(su)+btcU)+krw(futU)+krw(botU),luxK,usdK:krw(BigInt(su+fu)),btcK:krw(btcU),btcPx:btc,hasBtc:!!btc}}
 /* ---- 내역: LUX 이동(변환에 딸린 swap은 빼고), 변환, 현물↔선물 이체를 한 목록으로. 시각 내림차순 ---- */
 function history(S,id){const o=[];
  for(const t of S.lux.tx){if(t.kind==='swap'||(t.from!==id&&t.to!==id))continue;o.push({at:t.at,k:'lux',t,sid:t.id})}
@@ -60,4 +61,5 @@ function boot(o){if(!login()){location.replace('login.html');return null}
  let app;app=LuxStore.app(()=>{const S=app.S,l=login();if(!S||!l)return;const m=Lux.get(S,l.id);if(!m){leave();return}
   const w=$('who');if(w)w.innerHTML=`${E(m.code)}<small>${E(m.name)}${m.off?' · 정지':''}</small>`;document.body.hidden=false;o.draw(S,l.id,m)},toast);
  app.boot();setInterval(()=>app.sync(),o.sync||5000);return app}
-return{$,E,N,toast,login,NM,fa,plain,party,fetchBybit,price,priceAge,ticker,COINS,fetchCoins,coin,coinNone,fmtP,btcForQuote,value,history,rowOf,recHtml,mount,leave,boot,usd6}})();
+const silent=async f=>{quiet++;try{return await f()}finally{quiet--}};
+return{silent,$,E,N,toast,login,NM,fa,plain,party,fetchBybit,price,priceAge,priceInfo,ticker,COINS,fetchCoins,coin,coinNone,fmtP,btcForQuote,value,history,rowOf,recHtml,mount,leave,boot,usd6}})();

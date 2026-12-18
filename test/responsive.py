@@ -12,7 +12,7 @@ with sync_playwright() as p:
         cx=b.new_context(viewport={'width':w,'height':h});cx.route('https://api.bybit.com/**',bybit)
         P=cx.new_page();P.goto(U+'login.html');P.fill('#c','L001');P.fill('#p','0000');P.click('#go');P.wait_for_url('**/main.html');P.wait_for_timeout(1500)
         r=[]
-        for f in ['main','wallet','convert','transfer','history','login']:
+        for f in ['main','wallet','convert','transfer','history','bot','login']:
             if f=='login':
                 P.evaluate("sessionStorage.removeItem('lux_login')")
             P.goto(U+f+'.html');P.wait_for_timeout(600)

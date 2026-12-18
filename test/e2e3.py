@@ -71,14 +71,14 @@ with sync_playwright() as p:
     PRICE['v']='91234.5'
     M.wait_for_function("document.querySelector('#px-usd').innerText.includes('91,234.50')",timeout=12000);ok(True,'가격이 바뀌면 새로고침 없이 자동 갱신')
     PRICE['v']='90000.5'
-    ok(M.is_visible('#mix') and M.evaluate("document.querySelectorAll('#mix i').length")==3 and '%' in txt(M,'#mixl'),'자산 비중 막대: '+txt(M,'#mixl').replace('\n',' '))
+    ok(M.is_visible('#mix') and M.evaluate("document.querySelectorAll('#mix i').length")==4 and '%' in txt(M,'#mixl'),'자산 비중 막대: '+txt(M,'#mixl').replace('\n',' '))
     pct=[float(x) for x in re.findall(r'([\d.]+)%',txt(M,'#mixl'))];ok(abs(sum(pct)-100)<0.2,'비중 합계 100%%: %s'%pct)
     ok(txt(M,'#td-n')=='2' and txt(M,'#td-u')!='0','오늘 변환 2건·변환량 표시: '+txt(M,'.g-today').replace('\n',' '))
     ok('LUX' in txt(M,'#td-r') and '996,000' in txt(M,'#td-r'),'남은 한도 표시: '+txt(M,'#td-r'))
     # 타일
     ok(M.is_visible('#t-wallet') and M.is_visible('#t-convert') and M.is_visible('#t-transfer') and M.is_visible('#t-bot'),'메뉴 타일 4개')
-    ok('준비 중' in txt(M,'#t-bot') and M.evaluate("document.querySelector('#t-bot').tagName")=='DIV','모의 자동매매: 준비 중, 링크 아님')
-    M.click('#t-bot');M.wait_for_timeout(300);ok('main.html' in M.url,'모의 자동매매 눌러도 이동 없음')
+    ok('준비 중' not in txt(M,'#t-bot') and M.evaluate("document.querySelector('#t-bot').tagName")=='A' and M.get_attribute('#t-bot','href')=='bot.html','모의 자동매매 타일: 켜짐, bot.html 로 연결')
+    ok(M.is_visible('#bx') and '봇 계정' in txt(M,'#bx'),'총 자산에 봇 계정 항목'); ok('봇 계정' in txt(M,'#a-bot'),'자산 목록에 봇 계정 행')
     # 최근 내역 5건
     ok(len(M.query_selector_all('#recent .rec'))==5,'최근 내역 5건: '+str(len(M.query_selector_all('#recent .rec'))))
     ok(M.is_visible('#all'),'전체 보기 링크')

@@ -39,6 +39,12 @@ dialog{border:0;border-radius:12px;padding:18px;max-width:420px;box-shadow:0 8px
 <form id="lf" class="row" style="margin-top:10px;align-items:end"><div style="flex:1;min-width:130px"><label for="lmin">1회 최소 변환 (LUX 상당)</label><input id="lmin" inputmode="numeric" required></div><div style="flex:1;min-width:130px"><label for="lmax">하루 최대 변환 (LUX 상당, 0 = 한도 없음)</label><input id="lmax" inputmode="numeric" required></div><button>한도 저장</button></form>
 <form id="ff" class="row" style="margin-top:10px;align-items:end"><div style="flex:1;min-width:130px"><label for="fs">시험 자산 채우기</label><select id="fs"><option value="tUSDT">시험 USDT</option><option value="tBTC">시험 BTC</option></select></div><div style="flex:1;min-width:130px"><label for="fq">양</label><input id="fq" inputmode="decimal" required></div><button>채우기</button></form>
 <h2 style="margin-top:16px;font-size:15px">변환 내역</h2><div class="tw"><table><thead><tr><th>시각</th><th>회원</th><th>변환</th><th class="num">낸 양</th><th class="num">받은 양</th><th class="num">수수료</th></tr></thead><tbody id="e-hist"></tbody></table></div><div class="mut" id="e-none" hidden>아직 변환 내역이 없습니다.</div></div>
+<div class="card" id="botc"><h2>모의 자동매매 (전체 스위치 · 봇 목록 · 설정)</h2>
+<div class="row" style="justify-content:space-between;gap:10px;align-items:center"><div><div class="mut">전체 스위치 (꺼져 있으면 모든 봇이 멈추고, 새 봇도 못 만듭니다)</div><div class="big" id="b-sw" style="font-size:22px">—</div><div class="mut" id="b-line"></div></div><button id="b-swb" type="button">—</button></div>
+<form id="bcf" class="row" style="margin-top:10px;align-items:end"><div style="flex:1;min-width:130px"><label for="bfee">봇 수수료 (%, 소수 둘째 자리까지)</label><input id="bfee" inputmode="decimal" required></div><div style="flex:1;min-width:130px"><label for="bmax">회원당 최대 봇 수</label><input id="bmax" inputmode="numeric" required></div><div style="flex:1;min-width:130px"><label for="bmin">분할매수 최소 간격 (분)</label><input id="bmin" inputmode="numeric" required></div><button>설정 저장</button></form>
+<div class="mut" style="margin-top:6px">수수료는 그 뒤의 새 체결부터 적용됩니다. 이미 만든 봇의 기록은 바뀌지 않습니다. 이 화면은 봇을 돌리지 않고 읽기만 합니다(실행은 회원 화면이 열린 탭).</div>
+<h2 style="margin-top:16px;font-size:15px">전체 봇 목록 <span class="mut" id="b-cnt"></span></h2><div class="tw"><table><thead><tr><th>번호</th><th>회원</th><th>이름 · 전략</th><th>상태</th><th class="num">예산</th><th class="num">현금</th><th class="num">보유 BTC</th><th class="num">확정손익</th><th class="num">체결</th><th>이유</th><th></th></tr></thead><tbody id="bl"></tbody></table></div><div class="mut" id="b-none" hidden>아직 봇이 없습니다.</div></div>
+<dialog id="bsd"><p>자동매매 전체 스위치를 <b>끕니다</b>.<br>켜져 있는 모든 봇이 새 체결을 멈춥니다(보유분은 그대로, 상태는 켜짐 그대로). 다시 켜면 이어서 진행합니다.</p><div class="row" style="justify-content:flex-end"><button class="g" id="bsn" type="button">취소</button><button class="r" id="bsy" type="button">끄기</button></div></dialog>
 <div class="card"><h2>외부 출금 승인</h2><div class="tw"><table><thead><tr><th>시각</th><th>회원</th><th>주소</th><th class="num">LUX</th><th></th></tr></thead><tbody id="wl"></tbody></table></div><div class="mut" id="wn" hidden>대기 중인 요청이 없습니다.</div></div>
 <div class="card"><h2>LUX 이동 내역</h2><div class="tw"><table><thead><tr><th>시각</th><th>종류</th><th>보낸 쪽</th><th>받은 쪽</th><th class="num">LUX</th><th>상태·메모</th></tr></thead><tbody id="hl"></tbody></table></div><div class="mut" id="hn"></div></div>
 <div class="card"><h2>백업</h2><button class="g" id="bk">백업 파일 받기</button> <span class="mut">지금 장부 전체를 파일로 저장합니다.</span></div>
@@ -108,5 +114,22 @@ $('kf').onsubmit=e=>{e.preventDefault();const v=Number($('kr').value);app.run(s=
 $('bf').onsubmit=e=>{e.preventDefault();let m;try{m=$('bm').value.trim()?Lux.parse('tUSDT',$('bm').value):0}catch(x){return toast(x.message)}app.run(s=>Lux.setCfg(s,{btcSrc:$('bs').value,btcManual:m}),'BTC 시세 설정을 저장했습니다.')};
 $('lf').onsubmit=e=>{e.preventDefault();const a=Number($('lmin').value),b=Number($('lmax').value);app.run(s=>Lux.setCfg(s,{minLux:a,dayMaxLux:b}),b===0?'최소 금액을 저장했습니다. 하루 한도는 없음으로 바꿨습니다.':'변환 한도를 저장했습니다.')};
 $('ff').onsubmit=async e=>{e.preventDefault();const a=$('fs').value;let q;try{q=Lux.parse(a,$('fq').value)}catch(x){return toast(x.message)}if(await app.run(s=>Lux.fund(s,a,q),'회사 지갑에 채웠습니다.'))$('fq').value=''};
+/* ---- 모의 자동매매 (3-3): 전체 스위치, 전체 봇 목록(읽기), 강제 끄기, 설정 ---- */
+const BST={off:'꺼짐',on:'켜짐',noprice:'가격 없음',fin:'끝남(정산 대기)',closed:'정산 완료'},BTY={dca:'분할매수',grid:'그리드'};
+const sgn=v=>(v>0?'+':v<0?'−':'')+Lux.fmt('tUSDT',Math.abs(v));
+function drawBot(){const S=app.S;if(!S)return;const cf=S.ex.cfg,bs=(S.ex.bots||[]).slice().sort((a,b)=>b.id-a.id),on=bs.filter(b=>b.st==='on').length;
+ $('b-sw').textContent=cf.botOn?'켜짐':'꺼짐';$('b-sw').style.color=cf.botOn?'#0ecb81':'#f6465d';$('b-swb').textContent=cf.botOn?'끄기':'켜기';$('b-swb').className=cf.botOn?'r':'';
+ $('b-line').textContent=`봇 수수료 ${((cf.botFeeBp??10)/100).toFixed(2)}% · 회원당 최대 ${cf.botMax??5}개 · 분할매수 최소 ${cf.botMinMin??15}분 · 봇 ${bs.length}개 중 켜짐 ${on}개`;
+ if(!botInit||!['bfee','bmax','bmin'].includes(document.activeElement.id)){$('bfee').value=((cf.botFeeBp??10)/100).toFixed(2);$('bmax').value=cf.botMax??5;$('bmin').value=cf.botMinMin??15}botInit=true;
+ $('b-cnt').textContent=`(전체 ${bs.length}개${bs.length>100?', 최근 100개만 보임':''})`;$('b-none').hidden=bs.length>0;
+ const hh=bs.slice(0,100).map(b=>{const v=Lux.botView(S,b.id,null);return `<tr data-bot="${b.id}" data-st="${b.st}"><td>B#${b.id}</td><td>${party(S,b.who)}</td><td>${E(b.name)} <span class="mut">· ${BTY[b.type]}</span></td><td>${BST[b.st]}</td><td class="num">${Lux.fmt('tUSDT',b.budget)}</td><td class="num">${Lux.fmt('tUSDT',v.cash)}</td><td class="num">${Lux.fmt('tBTC',v.held)}</td><td class="num ${v.realized>0?'pl':v.realized<0?'mi':''}">${sgn(v.realized)}</td><td class="num">${v.fills}</td><td class="mut">${E(b.note||b.why)}</td><td>${b.st==='on'?`<button class="r" data-boff="${b.id}" style="padding:3px 8px">강제 끄기</button>`:''}</td></tr>`}).join('');if(hh!==botHtml){botHtml=hh;$('bl').innerHTML=hh}}
+let botInit=false,botHtml='';
+{const d2=draw;draw=function(){d2();drawBot()}}
+$('b-swb').onclick=()=>{if(app.S.ex.cfg.botOn)$('bsd').showModal();else app.run(s=>Lux.botSwitch(s,true),'자동매매 전체 스위치를 켰습니다.')};
+$('bsn').onclick=()=>$('bsd').close();
+$('bsy').onclick=()=>{$('bsd').close();app.run(s=>Lux.botSwitch(s,false),'자동매매 전체 스위치를 껐습니다. 모든 봇이 멈춥니다.')};
+$('bcf').onsubmit=e=>{e.preventDefault();const f=$('bfee').value.trim();if(!/^\d+(\.\d{1,2})?$/.test(f))return toast('수수료는 숫자로, 소수 둘째 자리까지 입력하세요. 예: 0.10');
+ const bp=Math.round(Number(f)*100),mx=Number($('bmax').value),mi=Number($('bmin').value);app.run(s=>Lux.setCfg(s,{botFeeBp:bp,botMax:mx,botMinMin:mi}),'자동매매 설정을 저장했습니다. 그 뒤의 새 체결부터 적용됩니다.')};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!b.dataset.boff)return;const id=+b.dataset.boff;app.run(s=>Lux.botForceOff(s,id,Date.now()),`봇 B#${id}를 껐습니다. 회원이 직접 다시 켤 수 있습니다.`)});
 app.boot();setInterval(()=>{app.sync();drawGf()},3000);
 </script></body></html>
