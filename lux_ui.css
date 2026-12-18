@@ -123,3 +123,14 @@ button,.tile,select,input{min-height:44px}
 .tp .sec{border-top:1px solid var(--bd);padding-top:10px;margin-top:10px}.tp .dh{font-size:15px}
 .tp .tw{overflow-x:auto}
 @media(max-width:900px){.tgrid{grid-template-columns:minmax(0,1fr)}.pxbig{font-size:22px}.tb1 #ncd{margin-left:0!important}}
+
+/* 봇 화면 전체 폭 (btc-pon 터미널처럼). 다른 화면의 .wrap은 그대로 */
+.wrap.tm{max-width:none;width:100%;padding:12px clamp(10px,1.2vw,16px)}
+.tgrid{grid-template-columns:minmax(0,1fr) clamp(360px,22vw,400px)}
+.tp .bb{flex-wrap:nowrap;gap:6px}.tp .bb button{flex:1 1 0;min-width:0;white-space:nowrap;padding-left:6px;padding-right:6px}
+@media(min-width:901px){
+ /* 창 높이에 맞춤: 위 띠·차트 머리·아래 안내를 뺀 만큼을 캔들(70%)과 K·D·RSI(30%)로 나눈다 */
+ .tleft #lxmain{height:clamp(200px,calc((100vh - 490px) * .7),1500px)}
+ .tleft #lxsub{height:clamp(90px,calc((100vh - 490px) * .3),650px)}
+}
+@media(max-width:900px){.wrap.tm{padding:10px}.tgrid{grid-template-columns:minmax(0,1fr)}}
