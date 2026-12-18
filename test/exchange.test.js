@@ -35,6 +35,15 @@ const same=(S,f)=>{const b=JSON.stringify(S);let e=false;try{f()}catch{e=true}re
  T(same(mid,()=>conv(mid,1,'tUSDT','LUX',Lux.exBal(mid,1,'spot','tUSDT'))),'회사 LUX 모자라면 tUSDT→LUX 거부');
  T(same(S,()=>Lux.fund(S,'tETH',5)),'모르는 자산 채우기 거부');T(same(S,()=>Lux.setCfg(S,{feeBp:5000})),'범위 밖 설정 거부');T(same(S,()=>Lux.setCfg(S,{foo:1})),'모르는 설정 거부');T(same(S,()=>Lux.setCfg(S,{luxKrw:1,krwPerUsdt:5e6})),'LUX 가격이 0이 되는 환율 거부')}
 
+/* 2-2. 한도 설정: 기본값 그대로, 0 = 하루 한도 없음, 최소 금액도 설정으로 */
+{const S=Lux.seed();T(S.ex.cfg.minLux===100&&S.ex.cfg.dayMaxLux===1000000,'기본값 그대로: 최소 100, 하루 1,000,000');
+ Lux.setCfg(S,{dayMaxLux:1500});conv(S,1,'LUX','tUSDT',1000);T(same(S,()=>conv(S,1,'LUX','tUSDT',600)),'하루 1,500 한도: 초과 거부');
+ Lux.setCfg(S,{dayMaxLux:0});T(S.ex.cfg.dayMaxLux===0&&Lux.check(S),'0 저장되고 check 통과');conv(S,1,'LUX','tUSDT',600);conv(S,1,'LUX','tUSDT',2000);conv(S,1,'LUX','tUSDT',3000);T(S.ex.conv.length===4&&Lux.check(S),'0이면 하루 한도 없이 계속 변환');
+ T(same(S,()=>Lux.setCfg(S,{dayMaxLux:-1})),'음수 거부');T(same(S,()=>Lux.setCfg(S,{dayMaxLux:1.5})),'소수 거부');T(same(S,()=>Lux.setCfg(S,{dayMaxLux:1e9+1})),'너무 큰 값 거부');
+ T(same(S,()=>conv(S,1,'LUX','tUSDT',99)),'최소 100 미만 거부(기본)');Lux.setCfg(S,{minLux:10});conv(S,2,'LUX','tUSDT',50);T(S.ex.conv.length===5,'최소를 10으로 낮추면 50 LUX도 됨');
+ Lux.setCfg(S,{minLux:500});T(same(S,()=>conv(S,2,'LUX','tUSDT',400)),'최소를 500으로 올리면 400 거부');T(same(S,()=>Lux.setCfg(S,{minLux:0})),'최소 0 거부');
+ const q=Lux.quote(S,3,'LUX','tUSDT',500,{btc:BTC,now:1});T(q.eqLux===500,'최소 경계 500은 통과');Lux.setCfg(S,{dayMaxLux:1e6,minLux:100});T(S.ex.cfg.dayMaxLux===1000000&&S.ex.cfg.minLux===100,'기본값으로 되돌림')}
+
 /* 3. 반올림: 극단값에서 받는 양 ≤ 이론값, 차이 < 1 최소 단위 (독립 계산) */
 {const M=1000000n,E=100000000n,rat={'LUX>tUSDT':(a,l,K)=>[a*l*M,K],'LUX>tBTC':(a,l,K,X)=>[a*l*M*E,K*X],'tUSDT>LUX':(a,l,K)=>[a*K,l*M],'tBTC>LUX':(a,l,K,X)=>[a*X*K,E*l*M],'tUSDT>tBTC':(a,l,K,X)=>[a*E,X],'tBTC>tUSDT':(a,l,K,X)=>[a*X,E]};
  const cases=[];for(const k of Object.keys(rat))for(const a of[1,2,3,100,12345,999999,10**7])for(const lk of[1,30,31,1000])for(const K of[7,1300,1400,1403,999999,1000000])for(const X of[1,7,BTC,123456789012])for(const bp of[0,1,30,999,1000])cases.push([k,a,lk,K,X,bp]);
@@ -62,7 +71,7 @@ const same=(S,f)=>{const b=JSON.stringify(S);let e=false;try{f()}catch{e=true}re
    fn=s=>{const t0=NOW(),q=Lux.quote(s,w,f,t,amt,{btc,now:t0});return Lux.convert(s,w,q,t0+(late?16000:1000))}}
   else if(r<.62){name='xfer';const w=mem(),d=pick(['s2f','f2s','x']),b=Lux.exBal(S,w,d==='f2s'?'fut':'spot','tUSDT'),amt=rnd()<.8&&b>0?ri(1,b):pick([0,b+1,-3]);fn=s=>Lux.xfer(s,w,d,amt)}
   else if(r<.68){name='fund';const a=pick(['tUSDT','tBTC','x']),amt=a==='tBTC'?ri(1,5e9):ri(1,5e11);fn=s=>Lux.fund(s,a,rnd()<.9?amt:-1)}
-  else if(r<.73){name='cfg';const p=pick([{krwPerUsdt:ri(900,2500)},{feeBp:ri(0,60)},{dayMaxLux:pick([500,5000,1e6])},{minLux:pick([1,50,100])},{krwPerUsdt:0},{feeBp:-1}]);fn=s=>Lux.setCfg(s,p)}
+  else if(r<.73){name='cfg';const p=pick([{krwPerUsdt:ri(900,2500)},{feeBp:ri(0,60)},{dayMaxLux:pick([0,500,5000,1e6])},{minLux:pick([1,50,100])},{krwPerUsdt:0},{feeBp:-1}]);fn=s=>Lux.setCfg(s,p)}
   else if(r<.83){name='send';const f=mem(),b=Lux.bal(S,f);fn=s=>Lux.send(s,f,pick([Lux.addr(mem()),Lux.corpAddr,ext()]),rnd()<.8&&b>0?ri(1,b):b+1,'t')}
   else if(r<.88){name='corpSend';fn=s=>Lux.corpSend(s,pick([Lux.addr(mem()),ext()]),ri(1,3000),'c')}
   else if(r<.95){name='decide';const w=S.lux.tx.filter(t=>t.kind==='out'&&t.st==='wait'),id=w.length?pick(w).id:99999,y=rnd()<.5;fn=s=>Lux.decide(s,id,y)}

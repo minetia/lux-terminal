@@ -43,6 +43,12 @@ with sync_playwright() as p:
     A.wait_for_function(f"document.querySelector('#cb').innerText.replace(/\\D/g,'')=='{cb0+1000}'",timeout=9000);ok(True,'관리자: 회사 LUX +1,000')
     A.wait_for_function("document.querySelector('#e-usdt').innerText.startsWith('999,988.635715')",timeout=9000);ok(True,'관리자: 회사 시험 USDT 999,988.635715 (회원 수령분만큼 줄고 수수료는 회사에 남음)')
     ok('시험 회원 1' in txt(A,'#e-hist') and 'LUX → 시험 USDT' in txt(A,'#e-hist'),'관리자 변환 내역 1건')
+    # 한도 설정 (관리자)
+    ok('1,000,000 LUX 상당' in txt(A,'#e-line') and A.input_value('#lmin')=='100' and A.input_value('#lmax')=='1000000','한도 칸에 현재 기본값: 최소 100, 하루 1,000,000')
+    A.fill('#lmax','0');A.click('#lf button');A.wait_for_function("document.querySelector('#e-line').innerText.includes('한도 없음')");ok(True,'0 → 하루 한도 없음으로 표시')
+    A.evaluate("document.getElementById('toast').hidden=true;document.getElementById('toast').textContent=''")
+    A.fill('#lmin','-5');A.click('#lf button');A.wait_for_function("document.querySelector('#toast').innerText.includes('사이의 정수')");ok(A.evaluate("app.S.ex.cfg.minLux")==100 and A.evaluate("app.S.ex.cfg.dayMaxLux")==0,'잘못된 최소(-5) 거부, 설정은 그대로: '+txt(A,'#toast'))
+    A.fill('#lmin','100');A.fill('#lmax','1000000');A.click('#lf button');A.wait_for_function("document.querySelector('#e-line').innerText.includes('1,000,000 LUX 상당')");ok(True,'기본값으로 되돌림')
     # 환율 1300
     A.fill('#kr','1300');A.click('#kf button');A.wait_for_function("document.querySelector('#kline').innerText.includes('0.023076')")
     B.fill('#ca','100');B.click('#qb');B.wait_for_selector('#qbox:not([hidden])');ok('0.023076' in txt(B,'#qrows'),'환율 1,300원 → 새 견적 1 LUX = 0.023076')

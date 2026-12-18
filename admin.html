@@ -36,6 +36,7 @@ dialog{border:0;border-radius:12px;padding:18px;max-width:420px;box-shadow:0 8px
 <form id="kf" class="row" style="margin-top:10px;align-items:end"><div style="flex:2;min-width:160px"><label for="kr">원/USDT 환율 (원, 정수) — 현재 환율로 직접 넣으세요</label><input id="kr" inputmode="numeric" required></div><button>환율 저장</button></form>
 <div class="mut" id="kline"></div>
 <form id="bf" class="row" style="margin-top:10px;align-items:end"><div style="flex:1;min-width:130px"><label for="bs">BTC 시세 출처</label><select id="bs"><option value="bybit">Bybit 공개 시세 (실패하면 수동가)</option><option value="manual">수동가만</option></select></div><div style="flex:1;min-width:130px"><label for="bm">BTC 수동가 (USDT, 비우면 없음)</label><input id="bm" inputmode="decimal" placeholder="예: 90000"></div><button>저장</button></form>
+<form id="lf" class="row" style="margin-top:10px;align-items:end"><div style="flex:1;min-width:130px"><label for="lmin">1회 최소 변환 (LUX 상당)</label><input id="lmin" inputmode="numeric" required></div><div style="flex:1;min-width:130px"><label for="lmax">하루 최대 변환 (LUX 상당, 0 = 한도 없음)</label><input id="lmax" inputmode="numeric" required></div><button>한도 저장</button></form>
 <form id="ff" class="row" style="margin-top:10px;align-items:end"><div style="flex:1;min-width:130px"><label for="fs">시험 자산 채우기</label><select id="fs"><option value="tUSDT">시험 USDT</option><option value="tBTC">시험 BTC</option></select></div><div style="flex:1;min-width:130px"><label for="fq">양</label><input id="fq" inputmode="decimal" required></div><button>채우기</button></form>
 <h2 style="margin-top:16px;font-size:15px">변환 내역</h2><div class="tw"><table><thead><tr><th>시각</th><th>회원</th><th>변환</th><th class="num">낸 양</th><th class="num">받은 양</th><th class="num">수수료</th></tr></thead><tbody id="e-hist"></tbody></table></div><div class="mut" id="e-none" hidden>아직 변환 내역이 없습니다.</div></div>
 <div class="card"><h2>외부 출금 승인</h2><div class="tw"><table><thead><tr><th>시각</th><th>회원</th><th>주소</th><th class="num">LUX</th><th></th></tr></thead><tbody id="wl"></tbody></table></div><div class="mut" id="wn" hidden>대기 중인 요청이 없습니다.</div></div>
@@ -95,15 +96,17 @@ const NM={LUX:'LUX',tUSDT:'시험 USDT',tBTC:'시험 BTC'},fa=(a,v)=>Lux.fmt(a,v
 let exInit=false;
 function drawEx(){const S=app.S;if(!S)return;const cf=S.ex.cfg,st=Lux.stats(S);
  $('e-usdt').textContent=fa('tUSDT',st.corp.tUSDT);$('e-btc').textContent=fa('tBTC',st.corp.tBTC);
- $('e-line').textContent=`LUX 1개 = ${cf.luxKrw}원 · 수수료 ${(cf.feeBp/100).toFixed(2)}% · 견적 ${cf.quoteSec}초 · 1회 최소 ${N(cf.minLux)} LUX · 하루 최대 ${N(cf.dayMaxLux)} LUX 상당 · 변환 ${st.conv}건`;
+ $('e-line').textContent=`LUX 1개 = ${cf.luxKrw}원 · 수수료 ${(cf.feeBp/100).toFixed(2)}% · 견적 ${cf.quoteSec}초 · 1회 최소 ${N(cf.minLux)} LUX 상당 · 하루 최대 ${cf.dayMaxLux?N(cf.dayMaxLux)+' LUX 상당':'한도 없음'} · 변환 ${st.conv}건`;
  $('kline').textContent=`지금 설정: ${N(cf.krwPerUsdt)}원/USDT → 1 LUX ≈ ${Lux.fmt('tUSDT',st.luxPx)} 시험 USDT (변환 계산은 이 값을 쓰지 않고 총액을 먼저 계산합니다). 환율을 바꾸면 그 뒤의 견적부터 새 가격을 씁니다(지난 변환 기록은 그때 가격 그대로).`;
  if(!exInit||document.activeElement!==$('kr'))$('kr').value=cf.krwPerUsdt;
  if(!exInit||(document.activeElement!==$('bm')&&document.activeElement!==$('bs'))){$('bs').value=cf.btcSrc;$('bm').value=cf.btcManual?Lux.fmt('tUSDT',cf.btcManual).replace(/,/g,''):''}
+ if(!exInit||(document.activeElement!==$('lmin')&&document.activeElement!==$('lmax'))){$('lmin').value=cf.minLux;$('lmax').value=cf.dayMaxLux}
  exInit=true;const cs=S.ex.conv.slice().sort((a,b)=>b.id-a.id);$('e-none').hidden=cs.length>0;
  $('e-hist').innerHTML=cs.slice(0,50).map(c=>`<tr><td>${E(c.at)}</td><td>${party(S,c.who)}</td><td>${NM[c.from]} → ${NM[c.to]}</td><td class="num">${fa(c.from,c.inAmt)}</td><td class="num">${fa(c.to,c.outAmt)}</td><td class="num">${fa(c.feeAsset,c.fee)}</td></tr>`).join('')}
 {const d1=draw;draw=function(){d1();drawEx()}}
 $('kf').onsubmit=e=>{e.preventDefault();const v=Number($('kr').value);app.run(s=>Lux.setCfg(s,{krwPerUsdt:v}),'환율을 저장했습니다.')};
 $('bf').onsubmit=e=>{e.preventDefault();let m;try{m=$('bm').value.trim()?Lux.parse('tUSDT',$('bm').value):0}catch(x){return toast(x.message)}app.run(s=>Lux.setCfg(s,{btcSrc:$('bs').value,btcManual:m}),'BTC 시세 설정을 저장했습니다.')};
+$('lf').onsubmit=e=>{e.preventDefault();const a=Number($('lmin').value),b=Number($('lmax').value);app.run(s=>Lux.setCfg(s,{minLux:a,dayMaxLux:b}),b===0?'최소 금액을 저장했습니다. 하루 한도는 없음으로 바꿨습니다.':'변환 한도를 저장했습니다.')};
 $('ff').onsubmit=async e=>{e.preventDefault();const a=$('fs').value;let q;try{q=Lux.parse(a,$('fq').value)}catch(x){return toast(x.message)}if(await app.run(s=>Lux.fund(s,a,q),'회사 지갑에 채웠습니다.'))$('fq').value=''};
 app.boot();setInterval(()=>{app.sync();drawGf()},3000);
 </script></body></html>

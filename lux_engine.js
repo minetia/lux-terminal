@@ -74,7 +74,7 @@ function plan(S,who,from,to,amt,P){const m=get(S,who);if(!m)fail('회원을 찾�
  if(r.out<1)fail('받을 양이 너무 적습니다.');
  if(r.eq<cf.minLux)fail(`1회 최소 변환은 ${cf.minLux.toLocaleString()} LUX 상당입니다.`);
  const day=today();let used=0;for(const c of S.ex.conv)if(c.who===who&&c.day===day)used+=c.eqLux||0;
- if(used+r.eq>cf.dayMaxLux)fail(`하루 변환 한도(${cf.dayMaxLux.toLocaleString()} LUX 상당)를 넘습니다.`);
+ if(cf.dayMaxLux>0&&used+r.eq>cf.dayMaxLux)fail(`하루 변환 한도(${cf.dayMaxLux.toLocaleString()} LUX 상당)를 넘습니다.`);
  const have=from==='LUX'?bal(S,who):exBal(S,who,'spot',from);if(amt>have)fail(`${from==='LUX'?'LUX':'시험 '+from.slice(1)} 잔액이 부족합니다.`);
  const corp=to==='LUX'?corpBal(S):exBal(S,CORP,'spot',to);if(r.out>corp)fail('회사 보유분이 모자라 변환할 수 없습니다.');
  return r}
@@ -106,8 +106,8 @@ function xfer(S,who,dir,amt){const m=get(S,who);if(!m)fail('회원을 찾을 수
 function fund(S,asset,amt){if(asset!=='tUSDT'&&asset!=='tBTC')fail('시험 USDT 또는 시험 BTC를 고르세요.');whole(amt,'채울 양',1,asset==='tUSDT'?1e14:1e11);
  let t=0;for(const e of S.ex.led)if(e.asset===asset)t+=e.amt;if(t+amt>1e15)fail('시험 자산이 너무 많아졌습니다.');
  ledAdd(S,{who:CORP,asset,amt,kind:'seed',ref:null});log(S,`시험 자산 채우기: 회사 현물 ${fmt(asset,amt)} 시험 ${asset.slice(1)}`)}
-/* 관리자 설정. 범위를 어기면 아무것도 바꾸지 않는다 */
-const CFGR={luxKrw:[1,1e6],krwPerUsdt:[1,1e7],feeBp:[0,1000],quoteSec:[1,120],minLux:[1,1e6],dayMaxLux:[1,1e9],btcManual:[0,1e13]};
+/* 관리자 설정. 범위를 어기면 아무것도 바꾸지 않는다. dayMaxLux 0 = 하루 한도 없음 */
+const CFGR={luxKrw:[1,1e6],krwPerUsdt:[1,1e7],feeBp:[0,1000],quoteSec:[1,120],minLux:[1,1e6],dayMaxLux:[0,1e9],btcManual:[0,1e13]};
 function setCfg(S,patch){const cf=S.ex.cfg,keys=Object.keys(patch||{});if(!keys.length)fail('바꿀 값이 없습니다.');const nx={};
  for(const k of keys){if(k==='btcSrc'){if(patch[k]!=='bybit'&&patch[k]!=='manual')fail('BTC 시세 출처는 Bybit 또는 수동입니다.');nx[k]=patch[k]}
   else if(CFGR[k])nx[k]=whole(patch[k],{luxKrw:'LUX 원화 가격',krwPerUsdt:'원/USDT 환율',feeBp:'수수료(bp)',quoteSec:'견적 유효 초',minLux:'최소 LUX',dayMaxLux:'하루 최대 LUX',btcManual:'BTC 수동가'}[k],...CFGR[k]);
@@ -128,7 +128,7 @@ function check(S){try{
   else{A(t.kind==='out'&&(ids.has(t.from)||t.from===CORP)&&t.to===null);if(t.st!=='no')ext+=t.amt}}
  let mem=0;for(const a of S.members){const b=bal(S,a.id);A(b>=0);mem+=b}const cb=corpBal(S);A(cb>=0);A(mem+cb+ext===SUPPLY);
  /* 시험 장부 */
- const X=S.ex,cf=X.cfg;A(cf&&I(cf.luxKrw)&&cf.luxKrw>0&&I(cf.krwPerUsdt)&&cf.krwPerUsdt>0&&I(cf.feeBp)&&cf.feeBp>=0&&cf.feeBp<=1000&&I(cf.quoteSec)&&cf.quoteSec>=1&&cf.quoteSec<=120&&I(cf.minLux)&&cf.minLux>=1&&I(cf.dayMaxLux)&&cf.dayMaxLux>=1&&['bybit','manual'].includes(cf.btcSrc)&&I(cf.btcManual)&&cf.btcManual>=0);
+ const X=S.ex,cf=X.cfg;A(cf&&I(cf.luxKrw)&&cf.luxKrw>0&&I(cf.krwPerUsdt)&&cf.krwPerUsdt>0&&I(cf.feeBp)&&cf.feeBp>=0&&cf.feeBp<=1000&&I(cf.quoteSec)&&cf.quoteSec>=1&&cf.quoteSec<=120&&I(cf.minLux)&&cf.minLux>=1&&I(cf.dayMaxLux)&&cf.dayMaxLux>=0&&['bybit','manual'].includes(cf.btcSrc)&&I(cf.btcManual)&&cf.btcManual>=0);
  uniq(X.led);const tot={tUSDT:0,tBTC:0},seedSum={tUSDT:0,tBTC:0},xf={tUSDT:0,tBTC:0},by={},byRef=new Map();
  for(const e of X.led){A(I(e.id)&&I(e.amt)&&(e.who===CORP||ids.has(e.who))&&['spot','fut'].includes(e.acct)&&['tUSDT','tBTC'].includes(e.asset)&&['conv','fee','xfer','pnl','margin','seed'].includes(e.kind));tot[e.asset]+=e.amt;if(e.kind==='seed')seedSum[e.asset]+=e.amt;if(e.kind==='xfer')xf[e.asset]+=e.amt;const k=e.who+'|'+e.acct+'|'+e.asset;by[k]=(by[k]||0)+e.amt;
   if(e.kind==='conv'||e.kind==='fee'){A(I(e.ref));let r=byRef.get(e.ref);if(!r)byRef.set(e.ref,r=[]);r.push(e)}}
