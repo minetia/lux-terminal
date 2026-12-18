@@ -134,3 +134,19 @@ button,.tile,select,input{min-height:44px}
  .tleft #lxsub{height:clamp(90px,calc((100vh - 490px) * .3),650px)}
 }
 @media(max-width:900px){.wrap.tm{padding:10px}.tgrid{grid-template-columns:minmax(0,1fr)}}
+
+/* 체결 내역: 차트 아래 전체 폭, 가로 스크롤 없이 */
+.lxedge{position:absolute;top:0;bottom:0;right:64px;pointer-events:none;z-index:3;width:0}
+.lxe{position:absolute;right:0;white-space:nowrap;font-size:11px;line-height:17px;padding:0 6px;border-radius:3px;color:#0b0e14;font-weight:600;opacity:.95}
+.fillbox{margin:12px 0 0;padding:10px 12px}.fillbox h2{margin:0 0 8px;font-size:15px}
+.fillbox #d-fills{width:100%;table-layout:auto;font-size:13px}
+.fillbox #d-fills th,.fillbox #d-fills td{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-align:right;padding:7px 6px}
+.fillbox #d-fills th:first-child,.fillbox #d-fills td:first-child,.fillbox #d-fills td:nth-child(7),.fillbox #d-fills th:nth-child(7){text-align:left}
+.fillbox #d-fills td.up{color:var(--up)}.fillbox #d-fills td.dn{color:var(--dn)}
+@media(max-width:900px){
+ .fillbox #d-fills thead{display:none}.fillbox #d-fills,.fillbox #d-fills tbody{display:block}
+ .fillbox #d-fills tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;padding:8px 0;border-bottom:1px solid var(--bd)}
+ .fillbox #d-fills td{display:flex;justify-content:space-between;gap:8px;border:0;padding:2px 0;text-align:right!important}
+ .fillbox #d-fills td::before{content:attr(data-l);color:var(--mu);font-size:12px;text-align:left;flex:none}
+ .fillbox #d-fills tr.none td{grid-column:1/-1;display:block;text-align:left!important}.fillbox #d-fills tr.none td::before{content:none}
+}

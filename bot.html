@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 모의 자동매매</title>
-<link rel="stylesheet" href="lux_ui.css"></head>
+<link rel="stylesheet" href="lux_ui.css"><style>.band{display:none}</style></head>
 <body hidden>
 <div id="hd"></div>
 <main class="wrap tm"><div class="sub" id="subhd"></div>
 <section class="tbar" id="runbar" aria-label="실행 상태"><div class="tb1"><span class="sym">BTC/USDT</span><span class="mut">Bybit</span><span class="pxbig" id="px">—</span><span id="chg"></span><span class="mut">24h 변동</span><span class="tsep"></span>
 <span><span class="live off" id="rdot"></span><b id="runst" data-state="">—</b></span><span class="mut" id="radm"></span><span class="mut" id="rpx">—</span><span class="mut" id="ncd" style="margin-left:auto"></span></div>
 <div class="mut tb2">시험 체결은 현재가 기준이며 실제와 다를 수 있습니다. 이 화면(또는 메인)이 열려 있는 탭에서만 돌고, 탭을 닫으면 멈춥니다. 닫혀 있던 동안은 채우지 않습니다.</div></section>
-<div class="tgrid"><div class="tleft"><div id="chslot"></div></div>
+<div class="tgrid"><div class="tleft"><div id="chslot"></div><section class="card fillbox" id="fillbox" hidden></section></div>
 <aside class="tright">
 <section class="card hold" id="hold" aria-label="보유 BTC·현금"></section>
 <section class="card tp"><div class="tabs" id="tabs" role="tablist"><button type="button" data-tab="list" role="tab">내 봇</button><button type="button" data-tab="new" role="tab">만들기</button><button type="button" data-tab="detail" role="tab">상세</button></div>
@@ -72,15 +72,20 @@ function renderDetail(){const[S]=cur,b=myBots().find(x=>x.id===sel);if(!b){$('de
  const{v,unk}=figs(S,b),k=ST[b.st],c=b.cfg,F=(S.ex.bt||[]).filter(f=>f.bot===b.id).sort((a,d)=>d.id-a.id).slice(0,60);
  let setx;if(b.type==='dca'){const nx=b.state.nextAt&&b.st==='on'?new Date(b.state.nextAt).toLocaleTimeString('ko-KR'):'—';setx=`간격 ${c.intervalMin}분 · 1회 ${U(c.perUsdt)} · 익절 ${c.tpBp?'+'+(c.tpBp/100).toFixed(2)+'%':'없음'} · 첫 매수 ${c.firstNow?'켠 즉시':'다음 간격부터'} · 다음 매수 ${nx} · 남은 횟수 ${Math.floor(v.cash/c.perUsdt)}회 · 평균단가 ${b.state.heldSat>0?U(Math.floor(b.state.costU*1e8/b.state.heldSat)):'—'}`}
  else{const hc=b.state.cells.filter(x=>x.held).length;setx=`범위 ${U(c.low)}~${U(c.high)} · ${c.cells}칸 · 칸당 ${U(c.perCell)} · 손절 ${c.stopPx?U(c.stopPx):'없음'} · 보유 칸 ${hc}/${c.cells}`}
- const rows=F.map(f=>`<tr><td>${E(f.at)}</td><td class="${f.side==='buy'?'up':'dn'}">${f.side==='buy'?'매수':'매도'}</td><td>${B(f.sat)}</td><td>${Lux.fmt('tUSDT',f.px)}</td><td>${U(f.usdt)}</td><td>${f.feeAsset==='tBTC'?B(f.fee)+' BTC':U(f.fee)}</td><td>${E(f.reason)}${f.cell!=null?` · 칸${f.cell+1}`:''}</td><td>${f.slip==null?'—':sg(f.slip)}</td></tr>`).join('');
  const btn=[];if(b.st==='on')btn.push(`<button class="g" data-act="off" data-id="${b.id}">끄기</button>`);else if(b.st==='off'||b.st==='noprice')btn.push(`<button data-act="on" data-id="${b.id}"${S.ex.cfg.botOn?'':' disabled'}>켜기</button>`);if(b.st!=='closed')btn.push(`<button class="r" data-act="close" data-id="${b.id}">종료·정산</button>`);
  $('detail').innerHTML=`<div class="dh"><b>${E(b.name)}</b> <span class="badge ${k[1]}">${k[0]}</span></div>
  <section class="sec"><div class="mut">총 수익률</div><div class="big ${unk?'':cls(v.total)}" id="d-ret">${unk?'—':pct(v.retBp)}</div><div class="${unk?'':cls(v.total)}" id="d-tot">${unk?'시세가 없어 평가할 수 없습니다':sg(v.total)+' 시험 USDT · ≈ '+(v.total<0?'−':'')+N(Math.abs(krw(v.total)))+'원'}</div>
  <div class="split"><div><small>확정손익 (판 것)</small><b class="${cls(v.realized)}" id="d-real">${sg(v.realized)}</b></div><div><small>평가손익 (들고 있는 것)</small><b class="${unk?'':cls(v.unreal)}" id="d-unr">${unk?'—':sg(v.unreal)}</b></div><div><small>수수료 합계 (참고)</small><b>${unk?'—':U(v.fees)}</b></div></div>
  <div class="mut" style="margin-top:8px">총 손익 = 평가액 − 배정 예산. 판단은 총 수익률로 하고, 판 ${v.sells}건 중 이익 ${v.wins}건은 참고용입니다.</div></section>
- <section class="sec"><h2>설정과 상태</h2><div class="mut">${E(setx)}</div><div class="bm" style="margin-top:10px"><div><small>예산</small>${U(b.budget)}</div><div><small>현금</small>${U(v.cash)}</div><div><small>보유 BTC</small>${B(v.held)}</div></div>${reasons(S,b)}<div class="row bb">${btn.join('')}</div></section>
- <section class="sec"><h2>체결 내역 <span class="mut">(최근 ${F.length}건)</span></h2><div class="tw"><table id="d-fills"><thead><tr><th>시각</th><th>방향</th><th>수량 BTC</th><th>체결가</th><th>금액</th><th>수수료</th><th>사유</th><th>칸 가격 차이</th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="mut">아직 체결이 없습니다.</td></tr>'}</tbody></table></div>
- <div class="mut" style="margin-top:8px">체결가는 그 순간 받은 현재가입니다. 칸 가격 차이 = 체결가 − 칸 경계 가격(그리드만). 매수 금액은 쓴 시험 USDT, 매도 금액은 수수료를 뺀 받은 시험 USDT입니다.</div></section>`}
+ <section class="sec"><h2>설정과 상태</h2><div class="mut">${E(setx)}</div><div class="bm" style="margin-top:10px"><div><small>예산</small>${U(b.budget)}</div><div><small>현금</small>${U(v.cash)}</div><div><small>보유 BTC</small>${B(v.held)}</div></div>${reasons(S,b)}<div class="row bb">${btn.join('')}</div></section>`}
+/* 체결 내역: 차트 바로 아래, 선택한 봇 기준 */
+function renderFills(){const[S]=cur,b=myBots().find(x=>x.id===sel),box=$('fillbox');if(!b){box.hidden=true;box.innerHTML='';return}
+ const F=(S.ex.bt||[]).filter(f=>f.bot===b.id).sort((a,d)=>d.id-a.id).slice(0,60),L=['시각','방향','수량 BTC','체결가','금액','수수료','사유','칸 가격 차이'];
+ const rows=F.map(f=>{const c=[E(f.at),f.side==='buy'?'매수':'매도',B(f.sat),Lux.fmt('tUSDT',f.px),U(f.usdt),f.feeAsset==='tBTC'?B(f.fee)+' BTC':U(f.fee),E(f.reason)+(f.cell!=null?` · 칸${f.cell+1}`:''),f.slip==null?'—':sg(f.slip)];
+  return `<tr>${c.map((x,i)=>`<td data-l="${L[i]}"${i===1?` class="${f.side==='buy'?'up':'dn'}"`:''}>${x}</td>`).join('')}</tr>`}).join('');
+ const h=`<h2>체결 내역 <span class="mut">· ${E(b.name)} (최근 ${F.length}건)</span></h2><table id="d-fills"><thead><tr>${L.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows||'<tr class="none"><td colspan="8" class="mut">아직 체결이 없습니다.</td></tr>'}</tbody></table>
+ <div class="mut" style="margin-top:8px">체결가는 그 순간 받은 현재가입니다. 칸 가격 차이 = 체결가 − 칸 경계 가격(그리드만). 매수 금액은 쓴 시험 USDT, 매도 금액은 수수료를 뺀 받은 시험 USDT입니다.</div>`;
+ box.hidden=false;if(box.dataset.h!==h){box.dataset.h=h;box.innerHTML=h}}
 /* 선택한 봇 · 탭 */
 function pickSel(){const bs=myBots();if(sel!=null&&bs.some(b=>b.id===sel))return;const on=bs.filter(b=>b.st==='on').sort((a,c)=>c.id-a.id)[0],lv=bs.filter(b=>b.st!=='closed').sort((a,c)=>c.id-a.id)[0];sel=(on||lv||bs[0]||{}).id??null}
 function setTab(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));['list','new','detail'].forEach(k=>$('pane-'+k).hidden=k!==t)}
@@ -88,7 +93,7 @@ function choose(id,toDetail){sel=id;if(toDetail){setTab('detail');try{history.re
 function route(){const m=/^#b(\d+)$/.exec(location.hash);if(m){sel=+m[1];setTab('detail')}else setTab(tab)}
 addEventListener('hashchange',()=>{route();if(cur)render()});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;setTab(b.dataset.tab);try{history.replaceState(null,'',b.dataset.tab==='detail'&&sel!=null?'#b'+sel:location.pathname+location.search)}catch(x){}});
-function render(){if(!cur)return;pickSel();renderBar();renderHold();renderList();renderNew();renderDetail();LuxChart.show($('chslot'),cur[0],myBots().find(x=>x.id===sel)||null,pxNow())}
+function render(){if(!cur)return;pickSel();renderBar();renderHold();renderList();renderNew();renderDetail();renderFills();LuxChart.show($('chslot'),cur[0],myBots().find(x=>x.id===sel)||null,pxNow())}
 /* 확인 창 */
 function ask(html,yes='확인'){return new Promise(res=>{$('dm').innerHTML=html;$('dy').textContent=yes;const d=$('dlg');const done=v=>{d.close();$('dy').onclick=$('dn').onclick=null;res(v)};$('dy').onclick=()=>done(true);$('dn').onclick=()=>done(false);d.oncancel=()=>res(false);d.showModal()})}
 const tkNow=()=>{const p=LuxUI.priceInfo();return p.px&&p.at?{now:Date.now(),px:p.px,at:p.at}:null};

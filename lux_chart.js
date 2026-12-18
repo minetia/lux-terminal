@@ -50,7 +50,7 @@ function build(){card=document.createElement('section');card.className='card cha
  card.innerHTML=`<div class="chh"><h2>가격 차트 <span class="mut">BTC/USDT · Bybit 공개 시세</span></h2><button type="button" id="ch-fs" title="차트와 보조지표만 화면 가득 보기 (다시 누르면 원래대로)">⛶ 차트 전체화면</button></div>
  <div class="tfs" id="ch-tfs" role="tablist">${TFS.map(t=>`<button type="button" data-tf="${t}" role="tab">${t}</button>`).join('')}<span class="mut chk">EMA <b style="color:#3b82f6">20</b> <b style="color:#f59e0b">50</b> <b style="color:#e879f9">200</b> · 박스=지지·저항</span></div>
  <div class="chleg"><span class="up">▲ 매수</span><span class="dn">▼ 매도</span><span class="mut">(이 봇의 체결)</span><span class="mut" id="ch-px"></span></div>
- <div class="chbox"><div id="lxmain"></div><div class="chmsg" id="ch-msg" hidden></div></div>
+ <div class="chbox"><div id="lxmain"></div><div class="lxedge" id="lxedge"></div><div class="chmsg" id="ch-msg" hidden></div></div>
  <div class="chbar mut"><span style="color:#22d3ee">━ K</span><span style="color:#f59e0b">━ D</span><span style="color:#a78bfa">━ RSI</span><span id="ch-ind"></span><span id="ch-hov"></span></div>
  <div class="chbox"><div id="lxsub"></div></div>
  <div class="chinfo" id="ch-info"></div>`;
@@ -60,20 +60,29 @@ function build(){card=document.createElement('section');card.className='card cha
   crosshair:{mode:0,vertLine:{style:2,width:1,color:'#9aa3b8aa',labelBackgroundColor:'#2b3245'},horzLine:{style:2,width:1,color:'#9aa3b8aa',labelBackgroundColor:'#2b3245'}},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},autoSize:true};
  main=LightweightCharts.createChart(card.querySelector('#lxmain'),base);sub=LightweightCharts.createChart(card.querySelector('#lxsub'),base);
  sub.priceScale('right').applyOptions({scaleMargins:{top:0.06,bottom:0.06}});main.applyOptions({timeScale:{visible:false}});
- cs=main.addCandlestickSeries({upColor:UP,downColor:DN,borderVisible:false,wickUpColor:UP,wickDownColor:DN,priceFormat:{type:'price',precision:2,minMove:0.01},
-  autoscaleInfoProvider:o=>{const r=o();if(!r||!extra||!extra.length)return r;let lo=r.priceRange.minValue,hi=r.priceRange.maxValue;for(const v of extra){if(v<lo)lo=v;if(v>hi)hi=v}return{priceRange:{minValue:lo,maxValue:hi},margins:r.margins}}});
+ cs=main.addCandlestickSeries({upColor:UP,downColor:DN,borderVisible:false,wickUpColor:UP,wickDownColor:DN,priceFormat:{type:'price',precision:2,minMove:0.01}});
  vol=main.addHistogramSeries({priceScaleId:'vol',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});main.priceScale('vol').applyOptions({scaleMargins:{top:.82,bottom:0}});
  e20=main.addLineSeries({color:'#3b82f6',lineWidth:1,priceLineVisible:false,lastValueVisible:false});e50=main.addLineSeries({color:'#f59e0b',lineWidth:1,priceLineVisible:false,lastValueVisible:false});e200=main.addLineSeries({color:'#e879f9',lineWidth:2,priceLineVisible:false,lastValueVisible:false});
  ks=sub.addLineSeries({color:'#22d3ee',lineWidth:2,priceLineVisible:true,priceLineStyle:2,autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})});ds=sub.addLineSeries({color:'#f59e0b',lineWidth:2,priceLineVisible:true,priceLineStyle:2,lastValueVisible:true});rs=sub.addLineSeries({color:'#a78bfa',lineWidth:1,priceLineVisible:false,lastValueVisible:false});
  zp=new ZonePrim();bp=new ZonePrim();try{cs.attachPrimitive(zp);ks.attachPrimitive(bp)}catch(e){console.warn('primitive',e)}
  ks.createPriceLine({price:P.os,color:'#7d8699',lineStyle:2,lineWidth:1,axisLabelVisible:true,title:''});ks.createPriceLine({price:P.ob,color:'#7d8699',lineStyle:2,lineWidth:1,axisLabelVisible:true,title:''});
  bp.set([{hi:100,lo:P.ob,fill:'rgba(255,90,95,.09)'},{hi:P.os,lo:0,fill:'rgba(32,227,160,.09)'}]);
+ main.timeScale().subscribeVisibleLogicalRangeChange(()=>requestAnimationFrame(edge));
  [[main,sub],[sub,main]].forEach(([a,b])=>a.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(syncing||!r)return;syncing=true;try{b.timeScale().setVisibleLogicalRange(r)}catch(e){}syncing=false}));
  /* 두 차트의 가격 눈금 폭을 같게 */
  const syncPW=()=>{try{const w=Math.max(main.priceScale('right').width(),sub.priceScale('right').width(),60);if(w!==pw){pw=w;main.priceScale('right').applyOptions({minimumWidth:w});sub.priceScale('right').applyOptions({minimumWidth:w})}}catch(e){}};pwT=setInterval(syncPW,1200);setTimeout(syncPW,300);
  let xs=false;const xsync=(from,p)=>{if(xs)return;xs=true;try{const i=p&&p.time?idx.get(p.time):null;if(i==null){(from==='main'?sub:main).clearCrosshairPosition()}else if(from==='main')sub.setCrosshairPosition(A.K[i]==null?0:A.K[i],p.time,ks);else main.setCrosshairPosition(candles[i].close,p.time,cs)}catch(e){}xs=false};
  main.subscribeCrosshairMove(p=>{hover(p.time);xsync('main',p)});sub.subscribeCrosshairMove(p=>{hover(p.time);xsync('sub',p)});
  mark()}
+/* 화면 밖에 있는 선(상한·하한·손절·평균단가·익절가)은 범위를 늘리지 않고, 가격축 위·아래 끝에 라벨만 보인다 */
+let edgeSig='';
+function edge(){if(!card||!cs)return;const box=card.querySelector('#lxedge'),el=card.querySelector('#lxmain');if(!box||!el)return;let h='';
+ try{const H=el.clientHeight,pt=cs.coordinateToPrice(0),pb=cs.coordinateToPrice(H);if(pt!=null&&pb!=null&&H>0){const up=[],dn=[];lastL.forEach(o=>{if(!o.title)return;if(o.price>pt)up.push(o);else if(o.price<pb)dn.push(o)});
+  up.sort((a,b)=>a.price-b.price);dn.sort((a,b)=>b.price-a.price);
+  const tag=(o,i,top)=>`<span class="lxe" style="background:${o.color};${top?'top':'bottom'}:${2+i*19}px" data-t="${top?'up':'dn'}">${top?'▲':'▼'} ${o.title} ${fmt(o.price,2)}</span>`;
+  h=up.map((o,i)=>tag(o,i,true)).join('')+dn.map((o,i)=>tag(o,i,false)).join('')}}catch(e){}
+ if(h!==edgeSig){edgeSig=h;box.innerHTML=h}
+ try{const w=main.priceScale('right').width();box.style.right=(w+4)+'px'}catch(e){}}
 function mark(){if(!card)return;card.querySelectorAll('#ch-tfs button').forEach(b=>b.classList.toggle('on',b.dataset.tf===tf))}
 function msg(t){const m=card.querySelector('#ch-msg');m.hidden=!t;m.textContent=t||''}
 /* 전체화면: 차트와 보조지표만 화면 가득 */
@@ -124,7 +133,7 @@ function paint(){if(!cur||state==='idle'||!candles.length)return;const{S,b}=cur;
  else if(b.type==='grid'){const c=b.cfg,lv=Lux.gridLv(c);lv.forEach((v,i)=>{if(i===0)add(v,BLU,'하한',0,2);else if(i===lv.length-1)add(v,BLU,'상한',0,2);else add(v,GR,'',2,1)});ex.push(usd(c.low),usd(c.high));if(c.stopPx)add(c.stopPx,DN,'손절',0,1)}
  else{const s=b.state;if(s.heldSat>0){const avg=Math.round(s.costU*1e8/s.heldSat);add(avg,FOUR,'평균단가',2,1);ex.push(usd(avg));const tp=b.cfg.tpBp;if(tp){const t=Math.round(avg*(1+tp/10000));add(t,UP,'익절가',0,1);ex.push(usd(t))}}}
  extra=ex;lastL=L;const ls=JSON.stringify(L)+bid;if(ls!==lsig){lsig=ls;lines.forEach(l=>cs.removePriceLine(l));lines=L.map(o=>cs.createPriceLine(o))}
- info()}
+ info();edge();requestAnimationFrame(edge)}
 function info(){if(!cur||!card)return;const{S,b}=cur,el=card.querySelector('#ch-info');let h='';
  if(!b)h='<span>오른쪽 [내 봇]에서 봇을 고르면 그 봇의 체결 ▲▼와 선이 차트에 나옵니다.</span>';
  else if(b.type==='grid'){const c=b.cfg,hc=b.state.cells.filter(x=>x.held).length,px=cur.px,lv=Lux.gridLv(c);let at='—';if(px){at=px<c.low?'범위 아래':px>c.high?'범위 위':`${lv.findIndex((v,i)=>i<lv.length-1&&px>=v&&px<lv[i+1])+1}번 칸`}
@@ -133,6 +142,7 @@ function info(){if(!cur||!card)return;const{S,b}=cur,el=card.querySelector('#ch-
   const avg=s.heldSat>0?Math.round(s.costU*1e8/s.heldSat):0;
   h=`<span>평균단가 <b>${avg?P2(avg):'—'}</b></span><span>익절가 <b class="up">${avg&&c.tpBp?P2(Math.round(avg*(1+c.tpBp/10000)))+` (+${(c.tpBp/100).toFixed(2)}%)`:avg?'없음':'—'}</b></span><span>다음 매수 <b>${nx}</b></span>`}
  if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}
+ edge();
  const px=cur.px;card.querySelector('#ch-px').textContent=px?`현재가 ${U(px)}`:'현재가 없음';
  if(A&&candles.length){const i=candles.length-1,K=A.K[i],z=K==null?'':K<=P.os?'과매도':K>=P.ob?'과매수':'중립';card.querySelector('#ch-ind').innerHTML=K==null?'':` &nbsp; K <b>${fmt(K,1)}</b> D <b>${fmt(A.D[i],1)}</b> RSI <b>${fmt(A.R[i],1)}</b> · ${z}`}}
 /* 바깥에서 부르는 곳: 상세 화면을 그릴 때마다 */
@@ -145,4 +155,4 @@ function show(slot,S,b,px){if(typeof LightweightCharts==='undefined'){slot.inner
 /* 전체화면 중: 화면은 그대로 두고 값만 갱신 */
 function refresh(S,b,px){if(!card)return;cur={S,b,px};if(state==='ok')live(px);paint()}
 function hide(){tok++;state='idle';bid=null;cur=null;if(tmr){clearInterval(tmr);tmr=null}if(card){if(card.classList.contains('fs')){card.classList.remove('fs');document.body.classList.remove('chfs');try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}if(card.parentNode)card.remove()}}
-return{show,hide,refresh,TFS,get iv(){return tf},get candles(){return candles},get state(){return state},get marks(){return lastMs},get hlines(){return lastL},get fs(){return !!(card&&card.classList.contains('fs'))},get zones(){return zoneN},get ind(){return A}}})();
+return{show,hide,refresh,TFS,get iv(){return tf},get candles(){return candles},get state(){return state},get marks(){return lastMs},get hlines(){return lastL},get fs(){return !!(card&&card.classList.contains('fs'))},get zones(){return zoneN},get edges(){return card?[...card.querySelectorAll('#lxedge .lxe')].map(x=>x.textContent):[]},get fill(){if(!cs||!candles.length||!main)return null;const r=main.timeScale().getVisibleLogicalRange();if(!r)return null;const a=Math.max(0,Math.ceil(r.from)),b=Math.min(candles.length-1,Math.floor(r.to));let hi=-1e18,lo=1e18;for(let i=a;i<=b;i++){hi=Math.max(hi,candles[i].high);lo=Math.min(lo,candles[i].low)}const y1=cs.priceToCoordinate(hi),y2=cs.priceToCoordinate(lo),H=card.querySelector('#lxmain').clientHeight;return y1==null||y2==null||!H?null:(y2-y1)/H},get ind(){return A}}})();
