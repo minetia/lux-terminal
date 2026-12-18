@@ -154,3 +154,22 @@ button,.tile,select,input{min-height:44px}
 /* 종료된 봇 접힌 칸 */
 .closedbox{margin-top:12px;border-top:1px solid var(--bd);padding-top:8px}.closedbox summary{cursor:pointer;color:var(--mu);font-size:14px;padding:8px 2px;list-style-position:inside}
 .closedbox[open] summary{color:var(--tx)}.bot.st-closed{opacity:.92}.bot .dates{font-size:12px;margin-top:6px}.bot .dates b{color:var(--tx);font-weight:600}
+
+/* 차트 아래 표: [체결 내역] [거래 이력] 탭 */
+.fhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.ftabs{margin:0;position:static}.ftabs button{flex:0 0 auto;min-width:104px}
+.tzbox{display:flex;align-items:center;gap:8px;color:var(--mu);font-size:13px}.tzbox select{width:auto;min-height:34px;padding:4px 8px}
+.fillbox #d-hist{width:100%;table-layout:auto;font-size:13px}
+.fillbox #d-hist th,.fillbox #d-hist td{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-align:right;padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}
+.fillbox #d-hist th:first-child,.fillbox #d-hist td:first-child,.fillbox #d-hist td:nth-child(6),.fillbox #d-hist th:nth-child(6),.fillbox #d-hist td:nth-child(7),.fillbox #d-hist th:nth-child(7){text-align:left}
+.fillbox #d-hist th{color:var(--mu);font-weight:600;font-size:12px}.fillbox #d-hist .prog{color:var(--ac)}.fillbox #d-hist tr.op{background:rgba(240,185,11,.04)}
+@media(max-width:900px){
+ .fillbox #d-hist thead{display:none}.fillbox #d-hist,.fillbox #d-hist tbody{display:block}
+ .fillbox #d-hist tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;padding:8px 0;border-bottom:1px solid var(--bd)}
+ .fillbox #d-hist td{display:flex;justify-content:space-between;gap:8px;border:0;padding:2px 0;text-align:right!important}
+ .fillbox #d-hist td::before{content:attr(data-l);color:var(--mu);font-size:12px;text-align:left;flex:none}
+ .fillbox #d-hist td:first-child{grid-column:1/-1}.fillbox #d-hist td:nth-child(6),.fillbox #d-hist td:nth-child(7){grid-column:1/-1}
+ .fillbox #d-hist tr.none td{grid-column:1/-1;display:block;text-align:left!important}.fillbox #d-hist tr.none td::before{content:none}
+ .ftabs button{min-width:0;flex:1}.fhead{align-items:stretch}.tzbox{width:100%;justify-content:space-between}
+}
+.tzbox[hidden]{display:none}

@@ -7,7 +7,7 @@ def ok(c,m):
     global bad
     print(('통과' if c else '실패')+': '+m,flush=True)
     if not c: bad+=1
-PRICE={'v':90000.5};REQ=[];KL=[];HOSTS=set();FAILKL={'v':False}
+PRICE={'v':90000.5};FLAT={'on':False,'b':45700.0};REQ=[];KL=[];HOSTS=set();FAILKL={'v':False}
 from datetime import datetime,timezone
 STEP={'1':60,'5':300,'15':900,'30':1800,'60':3600,'240':14400,'D':86400,'W':604800}
 def mkbars(iv,end_ms,limit):
@@ -22,6 +22,8 @@ def mkbars(iv,end_ms,limit):
         for k in range(limit): out.append((t-k*st,(t-k*st)//st))
     rows=[]
     for t,i in out:
+        if FLAT['on']:
+            B=FLAT['b'];c=B*(1+0.0012*math.sin(i/37)+0.0002*((i%7)-3)/3);o=c*(1+0.0003*math.cos(i));rows.append([str(t*1000),f'{o:.2f}',f'{max(o,c)+B*0.0002:.2f}',f'{min(o,c)-B*0.0002:.2f}',f'{c:.2f}',f'{10+i%7:.2f}','1']);continue
         c=90000+800*math.sin(i/9)+(i%50)*3;o=c-30*math.cos(i);rows.append([str(t*1000),f'{o:.2f}',f'{max(o,c)+40:.2f}',f'{min(o,c)-40:.2f}',f'{c:.2f}',f'{10+i%7:.2f}','1'])
     return rows
 def kline(route):
@@ -80,5 +82,25 @@ with sync_playwright() as p:
         out=[t for t,p in px if any(t in e for e in ed)]
         ok(len(out)==len(ed),f'{tf}: 범위 밖 선은 라벨로만 표시 {ed}')
     ok(M.evaluate("LuxChart.hlines.length")>=8,'그리드 선은 그대로 그려짐 (가격 선 8개 이상)')
+    # ---- 시세 45,700 · 익절가 54,813 · 1분봉 움직임 0.5% 안팎 (배포 화면에서 납작해 보인 경우)
+    # 52,203에서 매수해 평균단가 52,203·익절 +5%(54,813)인 봇을 만든 뒤, 시세가 45,700으로 내려온 상황
+    FLAT['on']=True;FLAT['b']=52203.0;PRICE['v']=52203.0
+    M.set_viewport_size({'width':1600,'height':1000});M.goto('about:blank');M.goto(U+'bot.html'+Q);M.wait_for_selector('#tabs');M.wait_for_function("LuxUI.price&&LuxUI.price()>0",timeout=15000)
+    M.click('[data-tab=new]');M.select_option('#nb-type','dca');M.fill('#nb-name','익절선 시험');M.fill('#nb-budget','300');M.fill('#nb-iv','15');M.fill('#nb-per','100');M.fill('#nb-tp','5');M.click('#nb-go');M.wait_for_selector('#dlg[open]');M.click('#dy');M.wait_for_function("app.S.ex.bots.some(b=>b.name==='익절선 시험')")
+    nid=M.evaluate("app.S.ex.bots.find(b=>b.name==='익절선 시험').id")
+    M.evaluate("document.querySelector('#bot-%d [data-act=on]').click()"%nid);M.wait_for_function("app.S.ex.bt.some(f=>f.bot==%d&&f.side==='buy')"%nid,timeout=20000)
+    M.evaluate("document.querySelector('#bot-%d [data-act=off]').click()"%nid);M.wait_for_function("app.S.ex.bots.find(b=>b.id==%d).st==='off'"%nid,timeout=15000)
+    FLAT['b']=45700.0;PRICE['v']=45700.0
+    M.goto('about:blank');M.goto(U+'bot.html'+Q+'#b%d'%nid);M.wait_for_function("LuxChart.state==='ok'&&LuxChart.candles.length>=2000",timeout=20000)
+    M.click('#ch-tfs [data-tf="1m"]');M.wait_for_function("LuxChart.iv=='1m'&&LuxChart.state=='ok'&&LuxChart.candles.length>100",timeout=20000);M.wait_for_timeout(1500)
+    M.locator('#chc').screenshot(path='/tmp/shots/flat_1m.png')
+    ln=M.evaluate("LuxChart.hlines.map(l=>[l.title,Math.round(l.price)])");ok(any(t=='익절가' and 54700<=p<=54950 for t,p in ln) and any(t=='평균단가' and 52100<=p<=52300 for t,p in ln),'평균단가 ≈52,203 · 익절가 ≈54,813 선이 만들어짐: %s'%ln)
+    fl=M.evaluate("LuxChart.fill");ok(fl is not None and fl>=0.5,'시세 45,700·익절가 54,813·1분봉 0.5%%: 캔들이 차트 높이의 %s%% 를 채움'%(None if fl is None else round(fl*100)))
+    rg=M.evaluate("(()=>{const e=document.querySelector('#lxmain');return [LuxChart.price(0),LuxChart.price(e.clientHeight)]})()")
+    ok(rg[0]<47000 and rg[1]>44500,'세로 범위가 캔들 근처: %.0f ~ %.0f (선 때문에 42,000~58,000으로 늘어나지 않음)'%(rg[1],rg[0]))
+    ed=M.evaluate("LuxChart.edges");ok(any('익절가' in e for e in ed),'익절가는 선이 아니라 범위 밖 라벨로 표시: %s'%ed)
+    FLAT['on']=False;PRICE['v']=90000.5
     b.close()
+import subprocess
+r=subprocess.run(['python3','test/stamp.py','--check'],capture_output=True,text=True);ok(r.returncode==0,'bot.html 의 js·css 주소 버전 표시가 파일 내용과 맞음: '+r.stdout.splitlines()[0]);
 print('실패 %d → %s'%(bad,'전체 통과' if bad==0 else '있음'))
