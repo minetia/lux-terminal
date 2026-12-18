@@ -1,0 +1,52 @@
+# lux-terminal 작업 규칙
+
+시험용 터미널이다. 실제 거래가 아니다.
+
+## 일 나누기
+
+| 일 | 도우미 | 모델 |
+|---|---|---|
+| 계획서, 엔진·돈 계산 (`lux_engine.js`, `lux_hist.js`의 정산·선물·수수료) | **planner** | opus |
+| 화면 (`*.html`, `lux_ui.css`, `lux_ui.js`, `lux_chart.js`), e2e 시험 | **ui-worker** | sonnet |
+| 파일·코드 찾기, grep 검색 | **finder** | haiku |
+
+- 큰 변경은 **planner로 계획부터** 세우고, 계획이 정해진 뒤에 고친다.
+- ui-worker는 `lux_engine.js`를 건드리지 않는다. 엔진이 필요하면 planner로 넘긴다.
+- finder는 아무것도 고치지 않는다.
+- **총괄**(주 세션)은 도우미가 낸 결과를 검토하고, 올리기 전에 **전체 시험을 직접 돌려 통과를 확인**한다.
+
+## 올리기
+
+- `git push`는 주군이 **"올려"라고 할 때만** 한다. 도우미는 올리지 않는다.
+- 올리기 전에: `git fetch` → `git status`로 목록을 보여 주고 → 주군이 말한 파일만 담아 **한 커밋** → `git -c push.negotiate=true push origin main` → `git ls-remote origin main`으로 원격 main이 같은지 확인해 알린다.
+- 목록에 없는 파일이 있으면 올리지 말고 물어본다. 계획서(`docs/plan-*.md`)는 커밋하지 않는다.
+
+## 전체 시험 (올리기 전 총괄이 확인)
+
+```
+node test/engine.test.js  store  bridge  exchange  bot  hist
+python3 test/e2e.py  e2e2 ~ e2e11  responsive.py
+python3 test/stamp.py --check
+```
+
+금지어 검사 두 개가 비어 있어야 한다.
+
+```
+grep -nE "localStorage\.clear|sessionStorage\.clear|X-BAPI|api_key|apiKey|order/create|/v5/order|/v5/position|secret|실거래" *.html *.js *.css
+grep -n "coingo" *.html *.js | grep -v "^lux_bridge.js"
+```
+
+시험용 서버는 `(python3 -m http.server 8765 >/dev/null 2>&1 & echo $! > /tmp/http.pid)`로 띄우고 그 pid만 끈다.
+
+## 바뀌지 않는 규칙
+
+- 브라우저 저장 키는 모두 `lux_`로 시작한다. 남의 키는 읽지도 지우지도 않는다. `localStorage.clear`·`sessionStorage.clear`는 쓰지 않는다.
+- 외부 주소는 `api.bybit.com`의 공개 시세(tickers·kline)뿐이다. 새 주소·CDN·websocket은 넣지 않는다.
+- 거래소 키·실제 주문·서명은 없다.
+- 시험 USDT·BTC는 밖으로 나갈 수 없다.
+- 화면에 "시험용 · 실제 자산이 아닙니다"를 적는다(`bot.html`만 주군 지시로 숨김). 화면에 "실거래"라는 낱말을 쓰지 않는다.
+- 봇 엔진의 **정산 계산은 그대로** 둔다.
+- 손대지 않는 것: `lux_bridge.js`, `admin.html`의 gofoint 칸(`#gfc`, `gfl/gfn/gfr`, `LuxBridge`), `docs/spec.md`(주군 문서), `test/bridge.test.js`, `kind:'out'` 기록 형식.
+- btc-pon 저장소와 그 Supabase는 **읽기만** 한다(`git fetch`/`git show`, SELECT만).
+- `lux_*.js`나 `lux_ui.css`를 고치면 `python3 test/stamp.py`로 html의 `?v=` 버전 표시를 다시 맞춘다.
+- 보고는 **바꾼 곳 / 백업 / 확인 결과 / 되돌리는 방법** 차례로 적는다. 확인하지 않은 것은 "미확인"이라고 적는다.
