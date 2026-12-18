@@ -15,5 +15,5 @@ let bad=0;const T=(c,m)=>{if(!c){bad++;console.log('실패:',m)}};
  const keys=[...localStorage.m.keys()];console.log('localStorage 키:',keys.join(', '));
  T(keys.filter(k=>!k.startsWith('lux_')&&k!=='coingo-plan-v1').length===0,'새로 생긴 키는 모두 lux_');
  T(localStorage.getItem('coingo-plan-v1')==='다른 사이트 자료','다른 사이트 자료는 그대로');
- Store.wipe();T(localStorage.getItem('coingo-plan-v1')==='다른 사이트 자료'&&[...localStorage.m.keys()].length===1,'초기화는 lux_ 키만 지움');
+ await Store.wipe();T(localStorage.getItem('coingo-plan-v1')==='다른 사이트 자료'&&[...localStorage.m.keys()].length===1,'초기화는 lux_ 키만 지움');
  console.log(bad?`실패 ${bad}건`:'전체 통과');process.exit(bad?1:0)})();

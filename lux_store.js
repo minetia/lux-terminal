@@ -19,12 +19,15 @@ function app(draw,toast){let S=null,last=0,busy=false;
  async function stale(){const{best}=await newest();if(age(best)<=last)return false;S=best;last=age(best);draw();toast('다른 창에서 바뀐 더 새로운 내용을 불러왔습니다. 확인한 뒤 다시 해 주세요.');return true}
  /* 복사본에서 실행하고 성공했을 때만 반영한다 */
  async function run(f,ok='저장했습니다.'){if(busy)return false;busy=true;try{if(await stale())return false;const c=structuredClone(S);try{f(c)}catch(e){toast(e.message);return false}if(!Lux.check(c)){toast('자료 검사에 걸려 반영하지 않았습니다.');return false}S=c;const done=await store();draw();toast(done?ok:'반영했지만 브라우저에 저장하지 못했습니다. 백업 파일을 받아 두세요.');return true}finally{busy=false}}
+ /* 시험 장부 초기화: lux_ 키를 지우고 처음 자료를 새로 저장한다(다른 창은 더 새로운 저장으로 보고 불러온다) */
+ async function reset(){if(busy)return false;busy=true;try{await wipe();S=Lux.seed();last=0;const ok=await store();draw();return ok}finally{busy=false}}
  const sync=async()=>{if(busy||!S)return;const{best}=await newest();if(age(best)>last){S=best;last=age(best);draw()}};
  if(typeof addEventListener!=='undefined'){addEventListener('storage',sync);addEventListener('focus',sync);if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})}
- return{boot,run,sync,get S(){return S}}}
+ return{boot,run,sync,reset,get S(){return S}}}
 /* 로그인 상태: 창을 닫으면 풀린다 */
 const login={get(){try{return JSON.parse(sessionStorage.getItem(LOGIN))}catch{return null}},set(id){try{sessionStorage.setItem(LOGIN,JSON.stringify({id,at:Date.now()}))}catch{}},clear(){try{sessionStorage.removeItem(LOGIN)}catch{}}};
-/* 초기화는 lux_ 키만 지운다 */
-function wipe(){try{for(const k of [KEY,KEY+'_before_v1',KEY+'_unreadable'])localStorage.removeItem(k)}catch{}try{sessionStorage.removeItem(LOGIN)}catch{}try{indexedDB.deleteDatabase(DB)}catch{}}
+/* 초기화는 lux_ 키만 지운다 (이름으로 정한 키 3개, sessionStorage lux_login, IndexedDB lux_terminal) */
+function wipe(){try{for(const k of [KEY,KEY+'_before_v1',KEY+'_unreadable'])localStorage.removeItem(k)}catch{}try{sessionStorage.removeItem(LOGIN)}catch{}
+ return new Promise(ok=>{try{const q=indexedDB.deleteDatabase(DB);q.onsuccess=q.onerror=q.onblocked=()=>ok();setTimeout(ok,1500)}catch{ok()}})}
 return{KEY,DB,OS,LOGIN,newest,app,login,wipe}})();
 if(typeof module!=='undefined')module.exports=LuxStore;

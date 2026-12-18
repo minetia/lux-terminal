@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LUX 시험 터미널 · 관리자</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,"Malgun Gothic",sans-serif;background:#f3f5f9;color:#1b2230}
+.band{background:#c62828;color:#fff;text-align:center;font-weight:700;padding:8px 10px;font-size:14px}
+.wrap{max-width:760px;margin:0 auto;padding:14px}.card{background:#fff;border-radius:12px;padding:16px;margin:12px 0;box-shadow:0 1px 3px #0001}
+h1{font-size:20px;margin:6px 0}h2{font-size:17px;margin:0 0 10px}.mut{color:#667;font-size:13px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+input,select,button{font:inherit;padding:10px 12px;border:1px solid #c5ccd8;border-radius:8px;background:#fff}input,select{width:100%}
+button{cursor:pointer;background:#2f4fd8;color:#fff;border-color:#2f4fd8;width:auto}button.g{background:#fff;color:#2f4fd8}button.r{background:#fff;color:#c62828;border-color:#c62828}button:disabled{opacity:.5;cursor:default}
+.big{font-size:30px;font-weight:700}.addr{font-family:ui-monospace,Consolas,monospace;word-break:break-all;background:#eef1f7;border-radius:8px;padding:10px;font-size:14px}
+.menu{display:flex;gap:8px;margin:12px 0}.menu button{flex:1;font-size:17px;padding:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid #e6e9f0;vertical-align:top}th{color:#667;font-weight:600}
+.pl{color:#1b7f3b;font-weight:700}.mi{color:#c62828;font-weight:700}.gr{color:#999}.num{text-align:right;white-space:nowrap}
+.tw{overflow-x:auto}label{display:block;font-size:13px;color:#556;margin:8px 0 4px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;max-width:92%;z-index:9}
+dialog{border:0;border-radius:12px;padding:18px;max-width:420px;box-shadow:0 8px 30px #0005}dialog::backdrop{background:#0006}
+@media(max-width:520px){.big{font-size:26px}.wrap{padding:10px}}
+</style></head>
+<body>
+<div class="band">시험용 · 실제 자산이 아닙니다</div>
+<div class="band" style="background:#6a1b9a">관리자 시험 화면 · 주소를 남에게 알리지 마세요</div>
+<div class="wrap">
+<h1>관리자 (시험)</h1>
+<div class="card"><h2>회사 지갑</h2><div class="mut">LUX를 받는 지갑 (발행량 <span id="sup"></span> LUX)</div><div class="big" id="cb"></div>
+<div class="addr" id="ca" style="margin-top:8px"></div><div class="row" style="margin-top:8px"><button class="g" id="cca">주소 복사</button></div>
+<div class="mut" id="sumline" style="margin-top:8px"></div>
+<form id="cf" autocomplete="off" class="row" style="margin-top:12px;align-items:end"><div style="flex:2;min-width:150px"><label for="cm">회원에게 LUX 보내기</label><select id="cm"></select></div><div style="flex:1;min-width:110px"><label for="cn">LUX</label><input id="cn" inputmode="numeric" required></div><button>보내기</button></form></div>
+<div class="card"><h2>시험 회원</h2><div class="tw"><table><thead><tr><th>코드</th><th>이름</th><th>주소</th><th class="num">LUX</th><th></th></tr></thead><tbody id="ml"></tbody></table></div>
+<form id="af" class="row" style="margin-top:10px"><input id="an" placeholder="새 시험 회원 이름" maxlength="20" style="flex:1"><button>회원 추가</button></form>
+<form id="pf" class="row" style="margin-top:10px;align-items:end"><div style="flex:2;min-width:150px"><label for="pm">시험 비밀번호 정하기</label><select id="pm"></select></div><div style="flex:1;min-width:110px"><label for="pp">숫자 4자리</label><input id="pp" type="password" inputmode="numeric" maxlength="4" required></div><button>저장</button></form></div>
+<div class="card"><h2>외부 출금 승인</h2><div class="tw"><table><thead><tr><th>시각</th><th>회원</th><th>주소</th><th class="num">LUX</th><th></th></tr></thead><tbody id="wl"></tbody></table></div><div class="mut" id="wn" hidden>대기 중인 요청이 없습니다.</div></div>
+<div class="card"><h2>LUX 이동 내역</h2><div class="tw"><table><thead><tr><th>시각</th><th>종류</th><th>보낸 쪽</th><th>받은 쪽</th><th class="num">LUX</th><th>상태·메모</th></tr></thead><tbody id="hl"></tbody></table></div><div class="mut" id="hn"></div></div>
+<div class="card"><h2>백업</h2><button class="g" id="bk">백업 파일 받기</button> <span class="mut">지금 장부 전체를 파일로 저장합니다.</span></div>
+<div class="card" style="border:2px solid #c62828"><h2>시험 장부 초기화 (처음 상태로)</h2><div class="mut">시험 회원 5명, 각 10,000 LUX, 회사 지갑 처음 잔액으로 되돌립니다. 이 화면의 모든 시험 기록과 시험 비밀번호가 사라지고, 이 브라우저의 lux_ 저장 자료만 지웁니다(다른 사이트 자료는 건드리지 않습니다).</div><button class="r" id="rs" style="margin-top:10px">초기화…</button></div>
+</div><dialog id="rd"><h2>시험 장부를 처음 상태로 되돌립니다</h2><p class="mut">1) 먼저 백업 파일을 받으세요. 받아야 다음 단계가 열립니다.<br>2) 아래 칸에 <b>초기화</b>라고 입력하세요.</p>
+<div class="row"><button class="g" id="rb" type="button">1) 백업 파일 받기</button></div>
+<input id="rt" placeholder="초기화" autocomplete="off" disabled style="margin-top:10px">
+<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="g" id="rn" type="button">취소</button><button class="r" id="ry" type="button" disabled>초기화 실행</button></div></dialog>
+<div id="toast" hidden></div>
+<script src="lux_engine.js"></script><script src="lux_store.js"></script>
+<script>
+const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>Number(n).toLocaleString('ko-KR');
+let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4500)};
+const app=LuxStore.app(()=>draw(),toast);
+const party=(S,x)=>x===null?'외부':x===Lux.CORP?'회사 지갑':`${Lux.code(x)} ${E(Lux.get(S,x)?.name||'')}`;
+const sh=a=>E(a.slice(0,8)+'…'+a.slice(-6));
+const copy=async a=>{try{await navigator.clipboard.writeText(a);toast('주소를 복사했습니다.')}catch{toast('복사하지 못했습니다. 주소를 직접 선택해 복사하세요.')}};
+function draw(){const S=app.S;if(!S)return;
+ $('sup').textContent=N(Lux.SUPPLY);$('cb').textContent=N(Lux.corpBal(S))+' LUX';$('ca').textContent=Lux.corpAddr;
+ const mem=Lux.sum(S.members.map(m=>Lux.bal(S,m.id))),out=Lux.sum(S.lux.tx.filter(t=>t.kind==='out'&&t.st!=='no').map(t=>t.amt));
+ $('sumline').textContent=`회원 지갑 합계 ${N(mem)} LUX · 외부로 나갔거나 승인 대기 ${N(out)} LUX · 합계 ${N(Lux.corpBal(S)+mem+out)} LUX`;
+ const sel=m=>S.members.map(x=>`<option value="${x.id}">${x.code} ${E(x.name)}</option>`).join('');const k1=$('cm').value,k2=$('pm').value;$('cm').innerHTML=sel();$('pm').innerHTML=sel();if(k1)$('cm').value=k1;if(k2)$('pm').value=k2;
+ $('ml').innerHTML=S.members.map(m=>`<tr><td>${m.code}</td><td>${E(m.name)}${m.off?' <span class="mi">(정지)</span>':''}</td><td><span class="mut">${sh(Lux.addr(m.id))}</span> <button class="g" data-cp="${m.id}" style="padding:3px 8px">복사</button></td><td class="num">${N(Lux.bal(S,m.id))}</td><td><button class="g" data-off="${m.id}" style="padding:3px 8px">${m.off?'재개':'정지'}</button></td></tr>`).join('');
+ const w=S.lux.tx.filter(t=>t.kind==='out'&&t.st==='wait');$('wn').hidden=w.length>0;
+ $('wl').innerHTML=w.map(t=>`<tr><td>${E(t.at)}</td><td>${party(S,t.from)}</td><td class="mut">${sh(t.addr)}</td><td class="num">${N(t.amt)}</td><td><button data-ok="${t.id}" style="padding:3px 8px">승인</button> <button class="r" data-no="${t.id}" style="padding:3px 8px">거절</button></td></tr>`).join('');
+ const rows=S.lux.tx.slice().sort((a,b)=>b.id-a.id),lim=100;$('hn').textContent=rows.length>lim?`최근 ${lim}건만 보입니다 (전체 ${rows.length}건).`:`전체 ${rows.length}건`;
+ const kn={in:'넣기',move:'이동',out:'외부 출금',swap:'변환'},sn={done:'완료',wait:'승인 대기',no:'거절'};
+ $('hl').innerHTML=rows.slice(0,lim).map(t=>`<tr><td>${E(t.at)}</td><td>${kn[t.kind]}</td><td>${party(S,t.from)}</td><td>${t.kind==='out'?'<span class="mut">'+sh(t.addr)+'</span>':party(S,t.to)}</td><td class="num">${N(t.amt)}</td><td>${sn[t.st]}${t.memo?' · '+E(t.memo):''}</td></tr>`).join('')}
+$('cca').onclick=()=>copy(Lux.corpAddr);
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.cp)copy(Lux.addr(+d.cp));
+ else if(d.off){const m=Lux.get(app.S,+d.off);app.run(s=>Lux.setOff(s,+d.off,!m.off),m.off?'활동을 재개했습니다.':'정지했습니다.')}
+ else if(d.ok)app.run(s=>Lux.decide(s,+d.ok,true),'승인했습니다.');
+ else if(d.no)app.run(s=>Lux.decide(s,+d.no,false),'거절했습니다. 회원에게 돌아갑니다.')});
+$('cf').onsubmit=async e=>{e.preventDefault();const id=+$('cm').value,n=Number($('cn').value);if(await app.run(s=>Lux.corpSend(s,Lux.addr(id),n,'회사 지갑에서 보냄'),`${N(n)} LUX를 보냈습니다.`))$('cn').value=''};
+$('af').onsubmit=async e=>{e.preventDefault();if(await app.run(s=>Lux.addMember(s,$('an').value),'시험 회원을 추가했습니다.'))$('an').value=''};
+$('pf').onsubmit=async e=>{e.preventDefault();const id=+$('pm').value,p=$('pp').value;if(!/^\d{4}$/.test(p))return toast('비밀번호는 숫자 4자리입니다.');const h=await Lux.hashPin(id,p);if(await app.run(s=>Lux.setPin(s,id,h),'시험 비밀번호를 저장했습니다.'))$('pp').value=''};
+const backup=()=>{const S=app.S,a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='lux-terminal-backup-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$('bk').onclick=backup;
+let bdone=false;const chk=()=>{$('ry').disabled=!(bdone&&$('rt').value.trim()==='초기화')};
+$('rs').onclick=()=>{bdone=false;$('rt').value='';$('rt').disabled=true;chk();$('rd').showModal()};
+$('rb').onclick=()=>{backup();bdone=true;$('rt').disabled=false;$('rt').focus();chk();toast('백업 파일을 받았습니다. 이제 확인 문구를 입력하세요.')};
+$('rt').oninput=chk;$('rn').onclick=()=>$('rd').close();
+$('ry').onclick=async()=>{if($('ry').disabled)return;$('rd').close();const ok=await app.reset();toast(ok?'시험 장부를 처음 상태로 되돌렸습니다.':'초기화했지만 브라우저에 저장하지 못했습니다.')};
+app.boot();setInterval(()=>app.sync(),3000);
+</script></body></html>

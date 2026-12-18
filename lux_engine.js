@@ -40,6 +40,12 @@ function setOff(S,id,off){const a=get(S,id);if(!a)fail('회원을 찾을 수 없
 function seed(){const S={v:1,saved:0,members:[],pin:{},lux:{tx:[]},ex:{cfg:CFG0(),led:[],conv:[],pos:[]},audit:[]};
  ledAdd(S,{who:CORP,asset:'tUSDT',amt:RES0.tUSDT,kind:'seed',ref:null});ledAdd(S,{who:CORP,asset:'tBTC',amt:RES0.tBTC,kind:'seed',ref:null});
  for(let i=1;i<=5;i++){const id=addMember(S,'시험 회원 '+i);credit(S,id,10000,'시험용 지급')}log(S,'처음 자료 만듦');return S}
+/* ---- 시험용 로그인. 보안이 없는 시험용이다. 비밀번호는 4자리 숫자, 저장은 SHA-256 값만. 정하지 않은 회원은 0000 ---- */
+const PINRE=/^\d{4}$/;
+async function hashPin(id,pin){const d=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode('lux:'+id+':'+pin));return[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function setPin(S,id,hash){if(!get(S,id))fail('회원을 찾을 수 없습니다.');if(!/^[0-9a-f]{64}$/.test(String(hash)))fail('비밀번호 값이 올바르지 않습니다.');S.pin[id]=hash;log(S,`시험 비밀번호 바꿈: ${code(id)}`)}
+async function login(S,c,pin){const m=S.members.find(x=>x.code===String(c??'').trim().toUpperCase());const bad='회원 코드 또는 비밀번호가 맞지 않습니다.';if(!m||!PINRE.test(String(pin)))fail(bad);
+ const h=S.pin[m.id],ok=h?h===await hashPin(m.id,String(pin)):String(pin)==='0000';if(!ok)fail(bad);return m.id}
 /* ---- 자료 검사. 맞으면 true ---- */
 function check(S){try{
  const I=Number.isInteger,T=x=>typeof x==='string',B=x=>typeof x==='boolean',D=x=>/^\d{4}-\d\d-\d\d$/.test(x),A=x=>{if(!x)throw 0},uniq=a=>A(new Set(a.map(x=>x.id)).size===a.length);
@@ -61,6 +67,7 @@ function check(S){try{
   if(c.from==='LUX'||c.to==='LUX'){const t=sw.get(c.luxTx);A(t&&t.amt===(c.from==='LUX'?c.inAmt:c.outAmt)&&(t.from===c.who||t.to===c.who))}else A(c.luxTx===null)}
  for(const t of sw.values())A(S.ex.conv.some(c=>c.luxTx===t.id));
  for(const a of S.audit)A(T(a.at)&&T(a.what));
+ for(const k in S.pin)A(ids.has(+k)&&/^[0-9a-f]{64}$/.test(S.pin[k]));
  return true}catch{return false}}
-return{SUPPLY,CORP,MAXLUX,corpAddr,hex,isAddr,addr,code,today,now,sum,whole,log,get,owner,bal,corpBal,txOf,credit,send,corpSend,decide,addMember,setOff,seed,check}})();
+return{SUPPLY,CORP,MAXLUX,corpAddr,hex,isAddr,addr,code,today,now,sum,whole,log,get,owner,bal,corpBal,txOf,credit,send,corpSend,decide,addMember,setOff,seed,check,hashPin,setPin,login}})();
 if(typeof module!=='undefined')module.exports=Lux;
