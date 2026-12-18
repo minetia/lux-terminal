@@ -7,6 +7,7 @@
 <section class="card g-total" aria-label="총 자산"><h2>총 자산 <span class="mut">(시험 · 원화와 시험 USDT 환산)</span></h2>
 <div class="big tot-krw" id="tk">—</div><div class="tot-usd" id="tu">—</div>
 <div class="split"><div><small>현물 계정</small><b id="sk">—</b><span id="su">—</span></div><div><small>선물 계정</small><b id="fk">—</b><span id="fu">—</span></div></div>
+<div class="mix" id="mix" hidden></div><div class="mixl" id="mixl"></div>
 <div class="note" id="tnote" hidden></div></section>
 <section class="card g-tiles" aria-label="메뉴"><h2>메뉴</h2><div class="tiles">
 <a class="tile" href="wallet.html" id="t-wallet"><div class="ic">▣</div><b>지갑</b><small>보내기 · 받기 · 내역</small></a>
@@ -19,6 +20,7 @@
 <div id="coins" class="coins"></div>
 <div class="px-st"><span>24시간 고가 <b id="px-hi">—</b></span><span>24시간 저가 <b id="px-lo">—</b></span><span id="px-age"></span></div></section>
 <section class="card g-assets" aria-label="자산 목록"><h2>자산 목록</h2><div id="assets"></div><div class="mut" id="pxline" style="margin-top:8px"></div></section>
+<section class="card g-today" aria-label="오늘 변환"><h2>오늘 변환 <span class="mut">(하루 한도 기준)</span></h2><div class="tl"><div><small class="mut">오늘 변환</small><div><b id="td-n">0</b>건</div></div><div><small class="mut">변환한 양 (LUX 상당)</small><div><b id="td-u">0</b> LUX</div></div><div><small class="mut">남은 한도</small><div><b id="td-r">—</b></div></div></div><div class="meter" id="td-m" hidden><i id="td-b" style="width:0"></i></div></section>
 <section class="card g-recent" aria-label="최근 내역"><h2>최근 내역</h2><div id="recent"></div><div class="mut" id="rnone" hidden>아직 내역이 없습니다.</div><a class="more" href="history.html" id="all">전체 보기 →</a></section>
 </div></main>
 <div id="toast" hidden></div>
@@ -28,8 +30,8 @@ const{$,E,N,fa}=LuxUI;
 const usd2=u=>(Math.floor(u/10000)/100).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
 let cur=null;
 const f2=u=>u==null?'—':(u/1e6).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-function renderCoins(){const K=cur?cur[0].ex.cfg.krwPerUsdt:0;$('coins').innerHTML=LuxUI.COINS.map(([s,n])=>{const x=LuxUI.coin(s),p=x?x.chg*100:0,none=!x&&LuxUI.coinNone(s);
- return `<div class="cp" id="pr-${s}"><div><b>${s}</b><small>${n}</small></div><div class="r2"><b>${x?LuxUI.fmtP(x.p)+' USDT':(none?'미상장·시세 없음':'가격 없음')}</b><small>${x&&K?'≈ '+N(Math.round(x.p*K))+'원':''}</small></div><div class="chg ${x?(p>=0?'up':'dn'):'mut'}">${x?(p>=0?'+':'')+p.toFixed(2)+'%':'—'}</div></div>`}).join('')}
+function renderCoins(){const K=cur?cur[0].ex.cfg.krwPerUsdt:0;$('coins').innerHTML=LuxUI.COINS.map(([s,n])=>{const x=LuxUI.coin(s),p=x&&isFinite(x.chg)?x.chg*100:null,none=!x&&LuxUI.coinNone(s);
+ return `<div class="cp" id="pr-${s}"><div><b>${s}</b><small>${n}</small></div><div class="r2"><b>${x?LuxUI.fmtP(x.p)+' USDT':(none?'미상장·시세 없음':'가격 없음')}</b><small>${x&&K?'≈ '+N(Math.round(x.p*K))+'원':''}</small></div><div class="chg ${p!==null?(p>=0?'up':'dn'):'mut'}">${p!==null?(p>=0?'+':'')+p.toFixed(2)+'%':'—'}</div></div>`}).join('')}
 function renderPx(){renderCoins();const b=LuxUI.price(),t=LuxUI.ticker(),a=LuxUI.priceAge(),K=cur?cur[0].ex.cfg.krwPerUsdt:0;$('lv').className='live'+(b?'':' off');
  $('px-usd').textContent=b?f2(b)+' USDT':'가격 없음';$('px-krw').textContent=b&&K?'≈ '+N(Number(BigInt(b)*BigInt(K)/1000000n))+'원 (1 USDT = '+N(K)+'원)':'시세를 받지 못했습니다';
  const c=$('px-chg');if(b&&t&&t.chg!=null){const p=t.chg*100;c.textContent=(p>=0?'+':'')+p.toFixed(2)+'% (24h)';c.className='big '+(p>=0?'up':'dn')}else{c.textContent='';c.className='big'}
@@ -45,6 +47,11 @@ function render(){if(!cur)return;const[S,id]=cur,cf=S.ex.cfg,btc=LuxUI.price(),v
   `<div class="coin"><div class="sym"><div class="dot">$</div><div><b>시험 USDT</b><small>수량 <span id="a-usdt">${Lux.fmt('tUSDT',v.su+v.fu)}</span></small><small>현물 ${Lux.fmt('tUSDT',v.su)} · 선물 ${Lux.fmt('tUSDT',v.fu)}</small></div></div><div class="r2"><b>≈ ${N(v.usdK)}원</b><small>현재가 1 USDT = ${N(cf.krwPerUsdt)}원</small></div></div>`+
   `<div class="coin"><div class="sym"><div class="dot">₿</div><div><b>시험 BTC</b><small>수량 <span id="a-btc">${Lux.fmt('tBTC',v.sb)}</span> (현물)</small></div></div><div class="r2"><b>${btc?'≈ '+N(v.btcK)+'원':'—'}</b><small id="a-btcpx">현재가 ${px}</small></div></div>`;
  renderPx();
+ const mx=[['LUX',v.luxU,'#f0b90b'],['시험 USDT',v.su+v.fu,'#0ecb81'],['시험 BTC',v.btcU,'#4c8dff']],tt=mx.reduce((a,x)=>a+x[1],0);
+ $('mix').hidden=!(tt>0);$('mix').innerHTML=tt>0?mx.map(x=>`<i style="width:${x[1]/tt*100}%;background:${x[2]}"></i>`).join(''):'';
+ $('mixl').innerHTML=tt>0?mx.map(x=>`<span><em style="background:${x[2]}"></em>${x[0]} <b>${(x[1]/tt*100).toFixed(1)}%</b></span>`).join(''):'<span>보유 자산이 없습니다.</span>';
+ const day=Lux.today(),tc=S.ex.conv.filter(c=>c.who===id&&c.day===day),used=tc.reduce((a,c)=>a+(c.eqLux||0),0),mxd=cf.dayMaxLux;
+ $('td-n').textContent=N(tc.length);$('td-u').textContent=N(used);$('td-r').textContent=mxd>0?N(Math.max(0,mxd-used))+' LUX':'한도 없음';$('td-m').hidden=!(mxd>0);$('td-b').style.width=mxd>0?Math.min(100,used/mxd*100)+'%':'0';
  $('pxline').textContent=btc?`BTC 현재가: Bybit 공개 시세 · ${age}초 전`:'BTC 현재가: Bybit 시세를 받지 못했습니다 (가격 없음)';
  const rows=LuxUI.history(S,id).slice(0,5);$('recent').innerHTML=rows.map(h=>LuxUI.recHtml(S,id,h)).join('');$('rnone').hidden=rows.length>0}
 const app=LuxUI.boot({title:null,draw:(S,id)=>{cur=[S,id];render()}});

@@ -26,9 +26,9 @@ button.g{background:transparent;color:var(--tx);border-color:var(--bd)}button.r{
 button:disabled{opacity:.45;cursor:default}button.full{width:100%}
 .tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--bd);vertical-align:top}th{color:var(--mu);font-weight:600;font-size:12px}
-.grid{display:grid;gap:14px;grid-template-areas:"total" "tiles" "px" "assets" "recent"}
+.grid{display:grid;gap:14px;grid-template-areas:"total" "tiles" "px" "assets" "today" "recent"}
 .g-total{grid-area:total}.g-tiles{grid-area:tiles}.g-assets{grid-area:assets}.g-recent{grid-area:recent}
-@media(min-width:900px){.grid{grid-template-columns:1.25fr 1fr;grid-template-areas:"total tiles" "px tiles" "assets recent";align-items:start}}
+@media(min-width:900px){.grid{grid-template-columns:1.25fr 1fr;grid-template-areas:"total tiles" "assets px" "today px" "recent px";align-items:start}}
 .tot-krw{font-size:34px}.tot-usd{font-size:18px;color:var(--mu);font-weight:600;margin-top:2px}
 .split{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .split div{background:var(--p2);border-radius:10px;padding:10px 12px;min-width:0}.split small{display:block;color:var(--mu);font-size:12px}
@@ -73,3 +73,11 @@ button,.tile,select,input{min-height:44px}
 .cp:last-child{border-bottom:0}
 .cp small{display:block;color:var(--mu);font-size:12px}
 .cp .r2{text-align:right}.cp .chg{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+
+.g-today{grid-area:today}
+.mix{display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--p2);margin-top:14px}
+.mix i{display:block;height:100%}
+.mixl{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--mu)}
+.mixl b{color:var(--tx);font-weight:600}.mixl em{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.meter{height:8px;border-radius:6px;background:var(--p2);overflow:hidden;margin-top:10px}.meter i{display:block;height:100%;background:var(--ac)}
+.tl{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
