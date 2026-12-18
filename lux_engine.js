@@ -33,7 +33,7 @@ function corpSend(S,to,amt,memo=''){to=String(to??'').trim().toLowerCase();if(!i
  const L=S.lux,id=next(L.tx);L.tx.push({id,day:today(),at:now(),kind:'out',from:CORP,to:null,addr:to,amt,st:'done',memo:String(memo??'').trim().slice(0,40)});log(S,`LUX 회사 지갑 외부 출금: ${amt.toLocaleString()} LUX → ${to.slice(0,10)}…`);return id}
 function decide(S,id,ok){const t=S.lux.tx.find(x=>x.id===id);if(!t||t.kind!=='out'||t.st!=='wait')fail('이미 처리했거나 없는 출금 요청입니다.');t.st=ok?'done':'no';t.done=now();log(S,`LUX 외부 출금 ${ok?'승인':'거절'}: ${code(t.from)} ${t.amt.toLocaleString()} LUX`)}
 /* ---- 처음 자료와 회원 ---- */
-const RES0={tUSDT:1000000000000,tBTC:2000000000},CFG0=()=>({luxKrw:30,krwPerUsdt:1400,feeBp:30,quoteSec:15,minLux:100,dayMaxLux:1000000,btcSrc:'bybit',btcManual:0,reserve:{...RES0},futOn:false,maxLev:20,botOn:false,botFeeBp:10,botMax:5,botMinMin:15,botMinDropBp:50});
+const RES0={tUSDT:1000000000000,tBTC:2000000000},CFG0=()=>({luxKrw:30,krwPerUsdt:1400,feeBp:30,quoteSec:15,minLux:100,dayMaxLux:1000000,btcSrc:'bybit',btcManual:0,reserve:{...RES0},futOn:false,maxLev:20,futFeeBp:55,botOn:false,botFeeBp:10,botMax:5,botMinMin:15,botMinDropBp:50});
 const ledAdd=(S,o)=>{const L=S.ex.led;L.push({id:next(L),at:now(),day:today(),acct:'spot',...o})};
 function addMember(S,name){name=String(name??'').trim().slice(0,20);if(!name)fail('이름을 입력하세요.');const id=next(S.members);S.members.push({id,code:code(id),name,off:false,joined:today()});log(S,`시험 회원 추가: ${code(id)} ${name}`);return id}
 function setOff(S,id,off){const a=get(S,id);if(!a)fail('회원을 찾을 수 없습니다.');a.off=!!off;log(S,`시험 회원 ${off?'정지':'활동 재개'}: ${code(id)} ${a.name}`)}
@@ -107,10 +107,11 @@ function fund(S,asset,amt){if(asset!=='tUSDT'&&asset!=='tBTC')fail('시험 USDT 
  let t=0;for(const e of S.ex.led)if(e.asset===asset)t+=e.amt;if(t+amt>1e15)fail('시험 자산이 너무 많아졌습니다.');
  ledAdd(S,{who:CORP,asset,amt,kind:'seed',ref:null});log(S,`시험 자산 채우기: 회사 현물 ${fmt(asset,amt)} 시험 ${asset.slice(1)}`)}
 /* 관리자 설정. 범위를 어기면 아무것도 바꾸지 않는다. dayMaxLux 0 = 하루 한도 없음 */
-const CFGR={luxKrw:[1,1e6],krwPerUsdt:[1,1e7],feeBp:[0,1000],quoteSec:[1,120],minLux:[1,1e6],dayMaxLux:[0,1e9],btcManual:[0,1e13],botFeeBp:[0,1000],botMax:[1,50],botMinMin:[1,1440],botMinDropBp:[1,5000]};
+/* futFeeBp는 0.001% 단위다(55 = 0.055%, 1000 = 1%). 변환 수수료 feeBp(1bp=0.01%)와 단위가 다르니 주의 */
+const CFGR={luxKrw:[1,1e6],krwPerUsdt:[1,1e7],feeBp:[0,1000],quoteSec:[1,120],minLux:[1,1e6],dayMaxLux:[0,1e9],btcManual:[0,1e13],maxLev:[1,100],futFeeBp:[0,1000],botFeeBp:[0,1000],botMax:[1,50],botMinMin:[1,1440],botMinDropBp:[1,5000]};
 function setCfg(S,patch){const cf=S.ex.cfg,keys=Object.keys(patch||{});if(!keys.length)fail('바꿀 값이 없습니다.');const nx={};
  for(const k of keys){if(k==='btcSrc'){if(patch[k]!=='bybit'&&patch[k]!=='manual')fail('BTC 시세 출처는 Bybit 또는 수동입니다.');nx[k]=patch[k]}
-  else if(CFGR[k])nx[k]=whole(patch[k],{luxKrw:'LUX 원화 가격',krwPerUsdt:'원/USDT 환율',feeBp:'수수료(bp)',quoteSec:'견적 유효 초',minLux:'최소 LUX',dayMaxLux:'하루 최대 LUX',btcManual:'BTC 수동가',botFeeBp:'봇 수수료(bp)',botMax:'회원당 최대 봇 수',botMinMin:'분할매수 최소 간격(분)',botMinDropBp:'분할매수 최소 하락률(bp)'}[k],...CFGR[k]);
+  else if(CFGR[k])nx[k]=whole(patch[k],{luxKrw:'LUX 원화 가격',krwPerUsdt:'원/USDT 환율',feeBp:'수수료(bp)',quoteSec:'견적 유효 초',minLux:'최소 LUX',dayMaxLux:'하루 최대 LUX',btcManual:'BTC 수동가',maxLev:'선물 최대 배율',futFeeBp:'선물 수수료(0.001% 단위, 55=0.055%)',botFeeBp:'봇 수수료(bp)',botMax:'회원당 최대 봇 수',botMinMin:'분할매수 최소 간격(분)',botMinDropBp:'분할매수 최소 하락률(bp)'}[k],...CFGR[k]);
   else fail('바꿀 수 없는 설정입니다: '+k)}
  const t={...cf,...nx};if(!(luxPx(t)>=1))fail('이 환율에서는 LUX 가격이 1 마이크로 USDT보다 낮아집니다.');
  const ch=keys.filter(k=>cf[k]!==nx[k]);Object.assign(cf,nx);if(ch.length)log(S,'변환 설정: '+ch.map(k=>`${k} ${nx[k]}`).join(', '))}
@@ -231,6 +232,162 @@ function botView(S,id,px){const b=gb(S,id),F=(S.ex.bt||[]).filter(f=>f.bot===id)
  for(const f of F){if(f.side==='sell'){realized+=f.usdt-f.cost;sells++;if(f.usdt>f.cost)wins++;if(f.feeAsset==='tUSDT')feeU+=f.fee}else feeSat+=f.fee}
  const refPx=px||(F.length?F[F.length-1].px:0),feeAll=feeU+(refPx?Number(BI(feeSat)*BI(refPx)/E8):0);
  return{id,st:b.st,budget:b.budget,cash,held,heldVal:hv,returned:ret,value,total,retBp:Number(BI(total)*10000n/BI(b.budget)),realized,unreal:total-realized,fees:feeAll,sells,wins,fills:F.length,missed:b.missed,hasPx:!!px}}
+/* ---- 4단계: 선물(모의) 엔진. 현물 봇 엔진과 완전히 따로 돈다 — 봇의 체결·정산 코드는 한 줄도 쓰지 않는다.
+   장부: 회원은 acct:'fut', 상대는 회사 현물 계정(acct:'spot', 변환·봇과 같다). kind는 margin·pnl·fee 세 가지.
+   증거금은 열 때 회원 선물 계정에서 빠져 회사로 묶이고(kind:'margin'), 청산할 때 그대로 돌아온다.
+   그래서 exBal(who,'fut')은 늘 "쓸 수 있는 돈"이고, 묶인 증거금은 S.ex.pos의 열린 포지션에 있다.
+   모든 선물 장부 줄에는 fut:<포지션 번호>를 적어 변환 쪽 묶음(byRef)과 섞이지 않게 한다.
+   단위: 금액 µUSDT, 수량 사토시, 가격 µUSDT/BTC. 가격·시각은 부르는 쪽이 tk={now,px,at}로 넘긴다.
+   신호 판정은 lux_sig.js(LuxSig)에 맡긴다. 브라우저에서는 전역, node에서는 require로 찾는다. ---- */
+const FUTMM=5,FUTDIV=100000,FUTSTALE=30000;   /* 유지증거금 0.5%(=5/1000), 수수료 단위 0.001%, 신호 매매 때 시세 멈춤 한도 30초 */
+let SIGC=null;
+const SIG=()=>{if(SIGC)return SIGC;
+ if(typeof LuxSig!=='undefined'&&LuxSig)return SIGC=LuxSig;
+ if(typeof globalThis!=='undefined'&&globalThis.LuxSig)return SIGC=globalThis.LuxSig;
+ try{if(typeof require==='function')return SIGC=require('./lux_sig.js')}catch(e){}
+ return null};
+const needSig=()=>SIG()||fail('신호 모듈(lux_sig.js)을 불러오지 못했습니다.');
+const fcf=S=>{const c=S.ex.cfg;return{on:!!c.futOn,max:c.maxLev??20,fee:c.futFeeBp??55}};
+const ensFut=S=>{if(!S.ex.pos)S.ex.pos=[]};
+const futBal=(S,who)=>exBal(S,who,'fut','tUSDT');
+const futPos=(S,who)=>(S.ex.pos||[]).find(p=>p.who===who&&p.st==='open')||null;
+const futLock=(S,who)=>{let m=0;for(const p of S.ex.pos||[])if(p.who===who&&p.st==='open')m+=p.margin;return m};
+/* 청산가 — 지시서(docs/spec.md 6.7) 그대로: liq = ep × (1 − side × (1/lev − 0.005)) */
+const futLiq=(ep,side,lev)=>{const L=BI(lev),T=1000n*L,M=BI(FUTMM)*L;return Number(BI(ep)*(side>0?T-1000n+M:T+1000n-M)/T)};
+const futQty=(margin,lev,ep)=>Number(BI(margin)*BI(lev)*E8/BI(ep));
+const futFeeOf=(qty,px,bp)=>Number(BI(qty)*BI(px)*BI(bp)/(E8*BI(FUTDIV)));
+const futUp=(p,px)=>(!p||!(px>0))?0:Number(BI(p.side)*BI(p.qty)*(BI(px)-BI(p.ep))/E8);
+const pct3=(v,l)=>{const x=Number(v==null?0:v);if(!isFinite(x)||x<0||x>100)fail(`${l}: 0~100% 사이로 입력하세요.`);return Math.round(x*1000)};
+const futTgt=(ep,sign,t3)=>t3?Number(BI(ep)*BI(100000+sign*t3)/100000n):0;
+/* 장부 한 쌍. 회원 선물 계정과 회사 현물 계정이 늘 0으로 맞는다 */
+const fled=(S,p,kind,amt)=>{if(!amt)return;
+ ledAdd(S,{who:p.who,acct:'fut',asset:'tUSDT',amt,kind,ref:p.id,fut:p.id});
+ ledAdd(S,{who:CORP,acct:'spot',asset:'tUSDT',amt:-amt,kind,ref:p.id,fut:p.id})};
+function futSwitch(S,on){S.ex.cfg.futOn=!!on;log(S,`선물(모의) 전체 스위치 ${on?'켬':'끔'}`)}
+/* 포지션 열기. o={margin,lev,tpPct,slPct,feeBp,auto,stk,tf,trOn,trBk}. 익절·손절은 가격 변동 %(레버리지 제외) */
+function futOpen(S,who,side,o,tk){
+ const m=get(S,who);if(!m)fail('회원을 찾을 수 없습니다.');if(m.off)fail('활동이 정지된 회원은 포지션을 열 수 없습니다.');
+ const k=fcf(S);if(!k.on)fail('관리자가 선물(모의)을 꺼 두었습니다.');
+ side=Number(side);if(side!==1&&side!==-1)fail('롱(1) 또는 숏(-1)을 고르세요.');
+ if(!priceOk(tk))fail('시세가 없습니다. 잠시 뒤 다시 해 보세요.');
+ o=o||{};const lev=o.lev;
+ if(!Number.isInteger(lev)||lev<1||lev>k.max)fail(`배율은 1~${k.max}배 사이의 정수로 입력하세요.`);
+ const margin=whole(o.margin,'증거금(시험 USDT, 100만분의 1 단위)',1,1e15);
+ const bp=o.feeBp===undefined||o.feeBp===null?k.fee:whole(o.feeBp,'수수료(0.001% 단위)',0,1000);
+ const tp3=pct3(o.tpPct,'익절 %'),sl3=pct3(o.slPct,'손절 %');
+ ensFut(S);if(futPos(S,who))fail('이미 포지션이 있습니다. 먼저 청산하세요.');
+ const b=futBal(S,who);if(margin>b)fail(`선물 계정 시험 USDT가 부족합니다. 쓸 수 있는 금액은 ${fmt('tUSDT',b)} 시험 USDT입니다.`);
+ const ep=tk.px,qty=futQty(margin,lev,ep);if(qty<1)fail('증거금이 너무 작아 수량이 0이 됩니다.');
+ const fee=futFeeOf(qty,ep,bp);if(margin+fee>b)fail(`증거금과 수수료를 합쳐 ${fmt('tUSDT',margin+fee)} 시험 USDT가 있어야 합니다. 지금은 ${fmt('tUSDT',b)}입니다.`);
+ const id=next(S.ex.pos),pos={id,who,side,ep,qty,margin,lev,
+  tp:futTgt(ep,side,tp3),sl:futTgt(ep,-side,sl3),tp3,sl3,liq:futLiq(ep,side,lev),
+  feeBp:bp,feeIn:fee,st:'open',at:now(),day:today(),t:Math.floor(tk.now/1000),atMs:tk.now,tickAt:tk.at,ext:null,live:false,
+  auto:o.auto?1:0,stk:(o.stk===undefined||o.stk===null)?null:o.stk,tf:o.tf||null,
+  trOn:Number(o.trOn)||0,trBk:Number(o.trBk)||0,
+  cf:{stk:!!o.cfStk,stkx:o.cfStkx===undefined?true:!!o.cfStkx,xe:!!o.cfXe}};
+ S.ex.pos.push(pos);fled(S,pos,'margin',-margin);fled(S,pos,'fee',-fee);
+ log(S,`선물 진입 F#${id}: ${code(who)} ${side>0?'롱':'숏'} ${lev}배 증거금 ${fmt('tUSDT',margin)} 진입가 ${ep}`);
+ return id}
+/* 청산. px는 체결 가격(µUSDT). 손실은 증거금까지만, 수수료는 남은 잔고까지만 받는다(장부가 음수로 가지 않게) */
+function futClose(S,who,why,px,tk){
+ const m=get(S,who);if(!m)fail('회원을 찾을 수 없습니다.');
+ ensFut(S);const p=futPos(S,who);if(!p)fail('열린 포지션이 없습니다.');
+ let q=px==null?(tk&&tk.px):px;q=Math.round(Number(q));
+ if(!Number.isInteger(q)||q<=0)fail('청산 가격이 올바르지 않습니다.');
+ why=String(why==null?'청산':why).trim().slice(0,20)||'청산';
+ let pnl=futUp(p,q);if(pnl<-p.margin)pnl=-p.margin;
+ fled(S,p,'margin',p.margin);fled(S,p,'pnl',pnl);
+ let fee=futFeeOf(p.qty,q,p.feeBp);const av=futBal(S,who);if(fee>av)fee=av;fled(S,p,'fee',-fee);
+ Object.assign(p,{st:'closed',why,cpx:q,pnl,feeOut:fee,closed:now(),closedDay:today(),
+  closedAt:(tk&&Number.isInteger(tk.now))?tk.now:null,closedTickAt:(tk&&Number.isInteger(tk.at))?tk.at:null});
+ log(S,`선물 청산 F#${p.id}: ${code(who)} ${why} 가격 ${q} 손익 ${fmt('tUSDT',pnl)}`);
+ return{id:p.id,who,why,px:q,pnl,fee,side:p.side,ep:p.ep,qty:p.qty,margin:p.margin}}
+/* 시세마다 하는 판정 — LuxSig.exitAt 차례 그대로(강제청산 → SL → TP → 추적). 추적은 pos.ext를 갱신한다 */
+function futTick(S,tk,cfg){const sg=needSig();const out={closed:[],noPrice:false};
+ ensFut(S);if(!priceOk(tk)){out.noPrice=true;return out}
+ for(const p of (S.ex.pos||[]).slice()){if(p.st!=='open')continue;
+  const c=cfg||{trOn:p.trOn||0,trBk:p.trBk||0};p.tickAt=tk.at;
+  const r=sg.exitAt(p,tk.px,c);
+  if(r)out.closed.push(futClose(S,p.who,r.why,r.px,tk))}
+ return out}
+/* 확정 봉에서 하는 판정 — 배열 변경 청산·EMA 교차 청산(LuxSig.exitBar).
+   자동매매로 연 포지션만 본다: pos.auto·pos.stk·pos.tf 가운데 하나라도 없으면 청산이 나지 않는다(계획서 8.1 나) */
+function futBar(S,arr,tf,tk){const sg=needSig();const out={closed:[],noPrice:false};
+ ensFut(S);if(!Array.isArray(arr)||arr.length<3)return out;
+ if(!priceOk(tk)){out.noPrice=true;return out}
+ for(const p of (S.ex.pos||[]).slice()){if(p.st!=='open')continue;
+  if(!p.auto)continue;                      /* 손으로 연 포지션은 봉 판정을 하지 않는다 */
+  if(!p.tf||p.tf!==tf)continue;             /* 매매 기준 봉이 아니면 판정하지 않는다 */
+  const c={stk:!!(p.cf&&p.cf.stk),stkx:!(p.cf&&p.cf.stkx===false),xe:!!(p.cf&&p.cf.xe),auto:!!p.auto};
+  const r=sg.exitBar(p,arr,tf,c);
+  if(r)out.closed.push(futClose(S,p.who,r.why,r.px==null?tk.px:r.px,tk))}
+ return out}
+/* 신호 한 판. cfg는 LuxSig 프리셋에 주문값을 얹은 것:
+   {…preset, who, margin(µUSDT) 또는 mg(USDT), lev, tp, sl, fee(%) 또는 feeBp, tf, late, ib, ibm, xm, arbm}
+   st={bar,side,since,done,sig}는 부르는 쪽이 들고 있는다. 시각은 인자 now(ms)만 쓴다 — Date.now()를 부르지 않는다.
+   차례: build → late 문턱(8.1 다) → 배열 필터 → decide(8.1 라) → 반대 포지션(xm) → futOpen. cfg.ib면 preSide+ibArm으로 봉 중간 진입(8.1 가) */
+function futSig(S,arr,cfg,tk,st,nowMs){
+ const sg=needSig();cfg=cfg||{};
+ if(!Number.isInteger(nowMs))fail('시각이 없습니다.');
+ const who=cfg.who;if(!get(S,who))fail('회원 번호(cfg.who)가 없습니다.');
+ ensFut(S);
+ const r={act:'none',side:0,src:null,why:'',i:null,mg:0,blk:null,age:null,el:null,pos:null,closed:null,pre:null,err:null};
+ if(!Array.isArray(arr)||arr.length<3){r.why='봉이 모자랍니다.';return r}
+ const n=arr.length,span=sg.TFSEC[cfg.tf]||0,late=cfg.late==null?2:cfg.late;
+ const margin=Number.isInteger(cfg.margin)?cfg.margin:Math.round((cfg.mg==null?1000:cfg.mg)*1e6);
+ const bp=cfg.feeBp!==undefined?cfg.feeBp:(cfg.fee!==undefined?Math.round(cfg.fee*1000):fcf(S).fee);
+ const oo=sd=>({margin,lev:cfg.lev,tpPct:cfg.tp,slPct:cfg.sl,feeBp:bp,auto:1,stk:b.stk,tf:cfg.tf,
+  trOn:cfg.trOn,trBk:cfg.trBk,cfStk:cfg.stk,cfStkx:cfg.stkx,cfXe:cfg.xe,side:sd});
+ const b=sg.build(arr,cfg);
+ const open=sd=>{try{r.pos=futOpen(S,who,sd,oo(sd),tk);r.act='enter';r.side=sd;r.why=r.src==='ib'?'봉 진행 중 진입':'확정 봉 신호 진입'}
+  catch(e){r.act='skip';r.why=r.err=e.message}};
+ const stale=tk&&Number.isInteger(tk.now)&&Number.isInteger(tk.at)&&tk.now-tk.at>FUTSTALE;
+ /* ---- 1) 확정 봉 신호: 가장 최근 것 하나 ---- */
+ const all=b.sig.concat(b.blk).sort((x,y)=>x.i-y.i),last=all.length?all[all.length-1]:null;
+ if(last){
+  const i=last.i,age=(n-2)-i,el=Math.round(nowMs/1000-(arr[i].time+span)),lim2=Math.max(300,late*span);
+  r.i=i;r.age=age;r.el=el;r.mg=last.mg;r.blk=last.why||null;
+  if(age>late||el>lim2){r.act='skip';r.why=`신호가 너무 묵었어요 (${age}봉 전, 확정 뒤 ${el}초 — 한도 ${late}봉·${lim2}초)`}
+  else if(st&&st.sig===arr[i].time){r.act='skip';r.why='이미 처리한 신호예요'}
+  else{
+   if(st)st.sig=arr[i].time;
+   const side=last.side,g=sg.gate(side,b,cfg),act=sg.decide(side,r.blk,cfg),p=futPos(S,who);
+   r.side=side;r.src='bar';
+   if(stale){r.act='skip';r.why='시세가 30초 넘게 멈춰 주문하지 않아요'}
+   else if(g){r.act='skip';r.why=g}
+   else if(p&&p.side===side){r.act='hold';r.why='이미 보유 — 유지'}
+   else if(p){
+    const xm=Number(cfg.xm)||0;
+    if(xm>0&&r.mg<xm){r.act='hold';r.why=`반대 신호지만 꺾임 폭 ${r.mg.toFixed(1)} < ${xm} — 유지`}
+    else if(act==='skip'){r.act='skip';r.why='심판이 막았어요: '+r.blk}
+    else{r.closed=futClose(S,who,'신호 반전',tk&&tk.px,tk);
+     if(act==='exitOnly'){r.act='exitOnly';r.why='청산만 하고 새로 들어가지 않아요 (심판: '+r.blk+')'}
+     else open(side)}}
+   else if(act==='enter')open(side);
+   else{r.act=act==='exitOnly'?'exitOnly':'skip';r.why='심판이 막았어요: '+r.blk}
+  }}
+ else r.why='진입 신호가 없어요';
+ /* ---- 2) 봉 진행 중 진입(ib) — preSide + ibArm. st는 ibArm이 제자리 갱신한다 ---- */
+ if(cfg.ib&&st){
+  const pre=sg.preSide(b,cfg),dec=pre.side?sg.decide(pre.side,pre.blk,cfg):'skip';
+  const ok=!!(pre.side&&pre.ok&&dec==='enter'&&!sg.gate(pre.side,b,cfg));
+  const arm=sg.ibArm(st,nowMs,arr[n-1].time,span,ok?pre.side:0,cfg);
+  r.pre={side:pre.side,mg:pre.mg,blk:pre.blk,ok,arm:!!arm};
+  if(arm&&r.act!=='enter'&&r.act!=='exitOnly'){
+   const p=futPos(S,who);
+   if(stale){r.act='skip';r.why='시세가 30초 넘게 멈춰 주문하지 않아요'}
+   else if(p&&p.side===pre.side){r.act='hold';r.why='이미 보유 — 유지'}
+   else if(p){const xm=Number(cfg.xm)||0;
+    if(xm>0&&pre.mg<xm){r.act='hold';r.why=`반대 신호지만 꺾임 폭 ${pre.mg.toFixed(1)} < ${xm} — 유지`}
+    else{r.closed=futClose(S,who,'신호 반전',tk&&tk.px,tk);r.src='ib';r.mg=pre.mg;open(pre.side)}}
+   else{r.src='ib';r.mg=pre.mg;open(pre.side)}}}
+ return r}
+/* 화면에 보여 줄 값 한 묶음 */
+function futView(S,who,px){ensFut(S);const p=futPos(S,who),free=futBal(S,who),lock=futLock(S,who),up=p?futUp(p,px):0;
+ const fee=(p&&px>0)?futFeeOf(p.qty,px,p.feeBp):0;
+ return{who,bal:free,margin:lock,up,equity:free+lock+up,hasPx:!!(px>0),
+  pos:p?{id:p.id,side:p.side,ep:p.ep,qty:p.qty,margin:p.margin,lev:p.lev,tp:p.tp,sl:p.sl,liq:p.liq,feeBp:p.feeBp,ext:p.ext,auto:p.auto,stk:p.stk,tf:p.tf,at:p.at}:null,
+  liq:p?p.liq:null,closeFee:fee,roeBp:(p&&px>0)?Number(BI(up)*10000n/BI(p.margin)):0}}
 function stats(S){const c=S.ex.conv;return{members:S.members.length,conv:c.length,convByPair:c.reduce((o,x)=>{const k=x.from+'→'+x.to;o[k]=(o[k]||0)+1;return o},{}),corp:{LUX:corpBal(S),tUSDT:exBal(S,CORP,'spot','tUSDT'),tBTC:exBal(S,CORP,'spot','tBTC')},luxPx:luxPx(S.ex.cfg),waiting:S.lux.tx.filter(t=>t.kind==='out'&&t.st==='wait').length}}
 /* ---- 자료 검사. 맞으면 true ---- */
 function check(S){try{
@@ -248,7 +405,7 @@ function check(S){try{
  const X=S.ex,cf=X.cfg;A(cf&&I(cf.luxKrw)&&cf.luxKrw>0&&I(cf.krwPerUsdt)&&cf.krwPerUsdt>0&&I(cf.feeBp)&&cf.feeBp>=0&&cf.feeBp<=1000&&I(cf.quoteSec)&&cf.quoteSec>=1&&cf.quoteSec<=120&&I(cf.minLux)&&cf.minLux>=1&&I(cf.dayMaxLux)&&cf.dayMaxLux>=0&&['bybit','manual'].includes(cf.btcSrc)&&I(cf.btcManual)&&cf.btcManual>=0);
  uniq(X.led);const tot={tUSDT:0,tBTC:0},seedSum={tUSDT:0,tBTC:0},xf={tUSDT:0,tBTC:0},by={},byRef=new Map();
  for(const e of X.led){A(I(e.id)&&I(e.amt)&&(e.who===CORP||ids.has(e.who))&&['spot','fut','bot'].includes(e.acct)&&['tUSDT','tBTC'].includes(e.asset)&&['conv','fee','xfer','pnl','margin','seed','botx','bot'].includes(e.kind));tot[e.asset]+=e.amt;if(e.kind==='seed')seedSum[e.asset]+=e.amt;if(e.kind==='xfer')xf[e.asset]+=e.amt;const k=e.who+'|'+e.acct+'|'+e.asset;by[k]=(by[k]||0)+e.amt;
-  if(e.kind==='conv'||e.kind==='fee'){A(I(e.ref));let r=byRef.get(e.ref);if(!r)byRef.set(e.ref,r=[]);r.push(e)}}
+  if((e.kind==='conv'||e.kind==='fee')&&e.fut===undefined){A(I(e.ref));let r=byRef.get(e.ref);if(!r)byRef.set(e.ref,r=[]);r.push(e)}}   /* 선물 수수료(fut 있음)는 변환 묶음과 섞지 않는다 */
  for(const k in by)A(by[k]>=0);A(tot.tUSDT===seedSum.tUSDT&&tot.tBTC===seedSum.tBTC&&xf.tUSDT===0&&xf.tBTC===0);
  uniq(X.conv);const sw=new Map(S.lux.tx.filter(t=>t.kind==='swap').map(t=>[t.id,t])),used=new Set();
  for(const c of X.conv){A(I(c.id)&&ids.has(c.who)&&ASSETS.includes(c.from)&&ASSETS.includes(c.to)&&c.from!==c.to&&I(c.inAmt)&&c.inAmt>0&&I(c.outAmt)&&c.outAmt>0&&I(c.fee)&&c.fee>=0&&I(c.eqLux));
@@ -276,8 +433,29 @@ function check(S){try{
   if(b.type==='dca'){const c=b.cfg,t=b.state;A(I(c.intervalMin)&&c.intervalMin>=1&&I(c.perUsdt)&&c.perUsdt>0&&I(c.tpBp)&&c.tpBp>=0&&I(t.heldSat)&&t.heldSat>=0&&I(t.costU)&&t.costU>=0&&t.heldSat===held&&(t.nextAt===null||I(t.nextAt))&&(c.trig===undefined||(['time','drop','either'].includes(c.trig)&&I(c.dropBp)&&c.dropBp>=0&&I(c.dropMult)&&c.dropMult>=1&&c.dropMult<=3))&&(t.lastPx===undefined||t.lastPx===null||I(t.lastPx)))}
   else{const c=b.cfg,t=b.state;A(I(c.low)&&I(c.high)&&c.high>c.low&&(c.mode===undefined||c.mode==='amt'||c.mode==='pct')&&I(c.cells)&&c.cells>=2&&c.cells<=50&&Array.isArray(t.cells)&&t.cells.length===c.cells&&Array.isArray(t.armed)&&t.armed.length===c.cells);let hs=0;for(const e of t.cells){A(B(e.held)&&I(e.sat)&&I(e.cost)&&(e.held?e.sat>0:e.sat===0&&e.cost===0));hs+=e.sat}A(hs===held)}
   if(b.st==='closed')A(cash===0&&held===0)}}
+ /* 4단계: 선물(모의). 포지션 항목이 없는 옛 자료도 그대로 통과한다 */
+ {const rg=(v,lo,hi)=>v===undefined||(I(v)&&v>=lo&&v<=hi);
+ A(rg(cf.maxLev,1,100)&&rg(cf.futFeeBp,0,1000)&&(cf.futOn===undefined||B(cf.futOn)));
+ const PS=X.pos===undefined?[]:X.pos;A(Array.isArray(PS));uniq(PS);
+ const pid=new Map(PS.map(p=>[p.id,p])),op=new Set();
+ for(const p of PS){A(I(p.id)&&ids.has(p.who)&&(p.side===1||p.side===-1)&&I(p.ep)&&p.ep>0&&I(p.qty)&&p.qty>0&&I(p.margin)&&p.margin>0
+   &&I(p.lev)&&p.lev>=1&&p.lev<=1000&&I(p.liq)&&p.liq>0&&I(p.tp)&&p.tp>=0&&I(p.sl)&&p.sl>=0&&I(p.feeBp)&&p.feeBp>=0&&p.feeBp<=1000
+   &&I(p.feeIn)&&p.feeIn>=0&&['open','closed'].includes(p.st)&&T(p.at)&&D(p.day)&&(p.ext==null||p.ext>0)&&(p.tf==null||T(p.tf)));
+  A(p.liq===futLiq(p.ep,p.side,p.lev));                                   /* 청산가는 지시서 6.7 공식과 늘 같아야 한다 */
+  if(p.st==='open'){A(!op.has(p.who));op.add(p.who)}
+  else A(I(p.cpx)&&p.cpx>0&&T(p.why)&&I(p.pnl)&&p.pnl>=-p.margin&&I(p.feeOut)&&p.feeOut>=0)}
+ const grp=new Map();
+ for(const e of X.led)if(e.fut!==undefined){A(I(e.fut)&&e.ref===e.fut&&pid.has(e.fut)&&e.asset==='tUSDT'&&['margin','pnl','fee'].includes(e.kind));
+  const p=pid.get(e.fut);A((e.who===p.who&&e.acct==='fut')||(e.who===CORP&&e.acct==='spot'));
+  let g=grp.get(e.fut);if(!g)grp.set(e.fut,g=[]);g.push(e)}
+ for(const e of X.led)if(e.acct==='fut')A(['xfer','margin','pnl','fee'].includes(e.kind)&&(e.kind==='xfer'||e.fut!==undefined));
+ for(const[k,G]of grp){const p=pid.get(k);let net=0,mg=0,pl=0;
+  for(const e of G){net+=e.amt;if(e.who===p.who){if(e.kind==='margin')mg+=e.amt;if(e.kind==='pnl')pl+=e.amt}}
+  A(net===0);A(mg===(p.st==='open'?-p.margin:0));A(p.st==='open'?pl===0:pl===p.pnl)}
+ for(const p of PS)A(grp.has(p.id));}
  for(const a of S.audit)A(T(a.at)&&T(a.what));
  for(const k in S.pin)A(ids.has(+k)&&/^[0-9a-f]{64}$/.test(S.pin[k]));
  return true}catch{return false}}
-return{SUPPLY,CORP,MAXLUX,corpAddr,hex,isAddr,addr,code,today,now,sum,whole,log,get,owner,bal,corpBal,txOf,credit,send,corpSend,decide,addMember,setOff,seed,check,hashPin,setPin,login,ASSETS,DEC,luxPx,exBal,parse,fmt,quote,convert,xfer,fund,setCfg,stats,botCreate,botOn,botOff,botClose,botTick,botSwitch,botForceOff,botHide,botBal,botView,gridLv,BOTST}})();
+return{SUPPLY,CORP,MAXLUX,corpAddr,hex,isAddr,addr,code,today,now,sum,whole,log,get,owner,bal,corpBal,txOf,credit,send,corpSend,decide,addMember,setOff,seed,check,hashPin,setPin,login,ASSETS,DEC,luxPx,exBal,parse,fmt,quote,convert,xfer,fund,setCfg,stats,botCreate,botOn,botOff,botClose,botTick,botSwitch,botForceOff,botHide,botBal,botView,gridLv,BOTST,
+ futOpen,futClose,futTick,futBar,futSig,futView,futPos,futBal,futLock,futLiq,futQty,futFeeOf,futUp,futSwitch,FUTMM,FUTDIV,FUTSTALE}})();
 if(typeof module!=='undefined')module.exports=Lux;

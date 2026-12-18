@@ -54,7 +54,7 @@ dialog{border:0;border-radius:12px;padding:18px;max-width:420px;box-shadow:0 8px
 <input id="rt" placeholder="초기화" autocomplete="off" disabled style="margin-top:10px">
 <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="g" id="rn" type="button">취소</button><button class="r" id="ry" type="button" disabled>초기화 실행</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=6ef158e6"></script><script src="lux_store.js?v=bbe6bd91"></script><script src="lux_bridge.js?v=05aace07"></script>
+<script src="lux_engine.js?v=7334cd5d"></script><script src="lux_store.js?v=bbe6bd91"></script><script src="lux_bridge.js?v=05aace07"></script>
 <script>
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>Number(n).toLocaleString('ko-KR');
 let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4500)};

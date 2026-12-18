@@ -70,7 +70,7 @@ with sync_playwright() as p:
     M.select_option('#nb-type','dca');M.select_option('#nb-trig','either');M.fill('#nb-drop','1');M.fill('#nb-iv','30');M.fill('#nb-per','50');M.screenshot(path='/tmp/shots/create_dca_either.png')
     # 관리자 설정
     A.reload();A.wait_for_selector('#bdrop');A.wait_for_function("document.querySelector('#bdrop').value!==''");ok(A.input_value('#bdrop')=='0.50','관리자 화면: 최소 하락률 기본 0.50')
-    A.fill('#bdrop','1.00');A.click('#bcf button');A.wait_for_timeout(1500);ok(A.evaluate('app.S.ex.cfg.botMinDropBp')==100,'관리자 화면에서 최소 하락률 1.00% 저장')
-    A.fill('#bdrop','abc');A.click('#bcf button');A.wait_for_timeout(400);ok(A.evaluate("app.S.ex.cfg.botMinDropBp")==100,'잘못된 값은 저장되지 않음')
+    A.fill('#bdrop','1.00');A.click('#bcf button');A.wait_for_function('app.S.ex.cfg.botMinDropBp===100',timeout=15000);ok(A.evaluate('app.S.ex.cfg.botMinDropBp')==100,'관리자 화면에서 최소 하락률 1.00% 저장')
+    A.fill('#bdrop','abc');A.click('#bcf button');A.wait_for_function("document.querySelector('#toast').textContent.includes('최소 하락률은 숫자로')&&!document.querySelector('#toast').hidden",timeout=15000);ok(A.evaluate("app.S.ex.cfg.botMinDropBp")==100,'잘못된 값은 저장되지 않음')
     b.close()
 print('실패 %d → %s'%(bad,'전체 통과' if bad==0 else '있음'))
