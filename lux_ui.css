@@ -196,3 +196,7 @@ button,.tile,select,input{min-height:44px}
 .fillbox #f-hist th:first-child,.fillbox #f-hist td:first-child,.fillbox #f-hist th:last-child,.fillbox #f-hist td:last-child,.fillbox #f-fills th:first-child,.fillbox #f-fills td:first-child{text-align:left}
 .fillbox #f-hist th,.fillbox #f-fills th{color:var(--mu);font-weight:600;font-size:12px}.fillbox #f-hist .prog{color:var(--ac)}.fillbox #f-hist tr.op{background:rgba(240,185,11,.04)}
 .fillbox #f-hist .up,.fillbox #f-fills .up{color:var(--up)}.fillbox #f-hist .dn,.fillbox #f-fills .dn{color:var(--dn)}
+
+/* 선물 차트 표시 */
+.fleg{display:none}.futm .fleg{display:inline}.futm .chleg>span:nth-child(n+2):nth-child(-n+4){display:none}.futm .chinfo{display:none}
+#ftip{position:absolute;z-index:5;pointer-events:none;background:#1b2030;border:1px solid #3a4258;border-radius:6px;padding:5px 8px;font-size:12px;line-height:1.5;color:#e6e9f0;max-width:min(360px,86%);box-shadow:0 2px 8px #0008}#ftip[hidden]{display:none}

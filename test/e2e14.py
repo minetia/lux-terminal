@@ -80,6 +80,7 @@ with sync_playwright() as p:
     M.fill('#nb-name','첫 봇');M.fill('#nb-budget','600');M.fill('#nb-per','100');M.fill('#nb-iv','30')
     M.click('#nb-go');M.wait_for_selector('#dlg[open]');M.click('#dy');M.wait_for_function("(app.S.ex.bots||[]).length==1")
     bid=M.evaluate("app.S.ex.bots[0].id")
+    M.wait_for_selector('#bot-%d [data-act=on]'%bid,timeout=20000)
     M.evaluate("document.querySelector('#bot-%d [data-act=on]').click()"%bid)
     M.wait_for_function("app.S.ex.bt.length>=1",timeout=20000)
     # 선물 켜기 + 자금
@@ -213,6 +214,7 @@ with sync_playwright() as p:
     bid2=M.evaluate("app.S.ex.bots[1].id")
     ok(M.evaluate("!document.querySelector('#pane-list').hidden"),'[현물 봇] 봇 만들기가 된다')
     nb=M.evaluate("app.S.ex.bt.length")
+    M.wait_for_selector('#bot-%d [data-act=on]'%bid2,timeout=20000)
     M.evaluate("document.querySelector('#bot-%d [data-act=on]').click()"%bid2)
     M.wait_for_function("app.S.ex.bt.length>%d"%nb,timeout=20000);ok(True,'[현물 봇] 켜기·체결 (체결 %d → %d건)'%(nb,M.evaluate("app.S.ex.bt.length")))
     M.click('[data-tab=detail]');ok(M.evaluate("!document.querySelector('#pane-detail').hidden&&!!document.querySelector('#d-ret')"),'[현물 봇] [상세]가 돈다')

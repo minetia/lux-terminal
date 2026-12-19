@@ -76,6 +76,7 @@ with sync_playwright() as p:
     M.fill('#nb-name','꺼짐 확인 봇');M.fill('#nb-budget','600');M.fill('#nb-per','100');M.fill('#nb-iv','30')
     M.click('#nb-go');M.wait_for_selector('#dlg[open]');M.click('#dy');M.wait_for_function("(app.S.ex.bots||[]).length==1")
     bid=M.evaluate("app.S.ex.bots[0].id");ok(True,'선물이 꺼진 상태에서 봇 만들기 됨 (B#%d)'%bid)
+    M.wait_for_selector('#bot-%d [data-act=on]'%bid,timeout=20000)
     M.evaluate("document.querySelector('#bot-%d [data-act=on]').click()"%bid)
     M.wait_for_function("app.S.ex.bt.length>=1",timeout=20000)
     ok(M.evaluate("app.S.ex.bt.length")>=1,'선물이 꺼진 상태에서 봇 켜기·체결 됨 (체결 %d건)'%M.evaluate("app.S.ex.bt.length"))

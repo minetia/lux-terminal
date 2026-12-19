@@ -157,4 +157,14 @@ function show(slot,S,b,px){if(typeof LightweightCharts==='undefined'){slot.inner
 /* 전체화면 중: 화면은 그대로 두고 값만 갱신 */
 function refresh(S,b,px){if(!card)return;cur={S,b,px};if(state==='ok')live(px);paint()}
 function hide(){tok++;state='idle';bid=null;cur=null;if(tmr){clearInterval(tmr);tmr=null}if(card){if(card.classList.contains('fs')){card.classList.remove('fs');document.body.classList.remove('chfs');try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}if(card.parentNode)card.remove()}}
-return{show,hide,refresh,TFS,get iv(){return tf},get candles(){return candles},get state(){return state},get marks(){return lastMs},get hlines(){return lastL},get fs(){return !!(card&&card.classList.contains('fs'))},get zones(){return zoneN},get price(){return y=>cs.coordinateToPrice(y)},get edges(){return card?[...card.querySelectorAll('#lxedge .lxe')].map(x=>x.textContent):[]},get fill(){if(!cs||!candles.length||!main)return null;const r=main.timeScale().getVisibleLogicalRange();if(!r)return null;const a=Math.max(0,Math.ceil(r.from)),b=Math.min(candles.length-1,Math.floor(r.to));let hi=-1e18,lo=1e18;for(let i=a;i<=b;i++){hi=Math.max(hi,candles[i].high);lo=Math.min(lo,candles[i].low)}const y1=cs.priceToCoordinate(hi),y2=cs.priceToCoordinate(lo),H=card.querySelector('#lxmain').clientHeight;return y1==null||y2==null||!H?null:(y2-y1)/H},get ind(){return A}}})();
+/* 선물 표시용 공개 길 (위의 현물 ▲▼·봇 선 코드와는 따로 동작한다).
+   futPane(): 지금 차트와 캔들 줄을 {chart,series}로 내준다(차트가 아직 없으면 null).
+   futMarks(list): 선물 표시를 캔들 줄에 올린다. list가 배열이면 그것만 보이고(현물 ▲▼는 잠시 가림), null이면 현물 ▲▼가 돌아온다.
+   현물 쪽 setMarkers 호출은 그대로 두되 가운데서 받아 두었다가, 선물 표시가 켜져 있는 동안에는 화면에 올리지 않는다. */
+let fm=null,fOwn=null,fRaw=null;
+function futPane(){return main&&cs?{chart:main,series:cs}:null}
+function futMarks(list){if(!cs)return false;
+ if(!fRaw){fOwn=lastMs||[];fRaw=cs.setMarkers.bind(cs);cs.setMarkers=m=>{fOwn=m||[];if(!fm)fRaw(fOwn)}}
+ fm=Array.isArray(list)?list:null;
+ try{fRaw(fm?fm.map(m=>{const{meta,...r}=m;return r}):fOwn);return true}catch(e){return false}}
+return{show,hide,refresh,futPane,futMarks,TFS,get iv(){return tf},get candles(){return candles},get state(){return state},get marks(){return lastMs},get hlines(){return lastL},get fs(){return !!(card&&card.classList.contains('fs'))},get zones(){return zoneN},get price(){return y=>cs.coordinateToPrice(y)},get edges(){return card?[...card.querySelectorAll('#lxedge .lxe')].map(x=>x.textContent):[]},get fill(){if(!cs||!candles.length||!main)return null;const r=main.timeScale().getVisibleLogicalRange();if(!r)return null;const a=Math.max(0,Math.ceil(r.from)),b=Math.min(candles.length-1,Math.floor(r.to));let hi=-1e18,lo=1e18;for(let i=a;i<=b;i++){hi=Math.max(hi,candles[i].high);lo=Math.min(lo,candles[i].low)}const y1=cs.priceToCoordinate(hi),y2=cs.priceToCoordinate(lo),H=card.querySelector('#lxmain').clientHeight;return y1==null||y2==null||!H?null:(y2-y1)/H},get ind(){return A}}})();

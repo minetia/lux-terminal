@@ -79,6 +79,7 @@ with sync_playwright() as p:
     M.click('#nb-go');M.wait_for_selector('#dlg[open]');M.click('#dy');M.wait_for_function("(app.S.ex.bots||[]).length==1")
     bid=M.evaluate("app.S.ex.bots[0].id")
     ok(M.evaluate("!document.querySelector('#pane-list').hidden&&document.querySelector('#pane-new').hidden"),'만든 뒤 [내 봇] 목록으로 돌아온다')
+    M.wait_for_selector('#bot-%d [data-act=on]'%bid,timeout=20000)
     M.evaluate("document.querySelector('#bot-%d [data-act=on]').click()"%bid)
     M.wait_for_function("app.S.ex.bt.length>=1",timeout=20000);ok(True,'봇 만들기·켜기·체결 %d건'%M.evaluate("app.S.ex.bt.length"))
     M.click('[data-tab=detail]');ok(M.evaluate("!document.querySelector('#pane-detail').hidden&&!!document.querySelector('#d-ret')"),'[상세]가 그대로 돈다')

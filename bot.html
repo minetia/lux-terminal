@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 모의 자동매매</title>
-<link rel="stylesheet" href="lux_ui.css?v=9d88b296"><style>.band{display:none}</style></head>
+<link rel="stylesheet" href="lux_ui.css?v=b84b647d"><style>.band{display:none}</style></head>
 <body hidden>
 <div id="hd"></div>
 <main class="wrap tm"><div class="sub" id="subhd"></div>
@@ -31,9 +31,13 @@
 </aside></div></main>
 <dialog id="dlg"><p id="dm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="dn" type="button">취소</button><button id="dy" type="button">확인</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=e65b99c2"></script><script src="lux_store.js?v=bbe6bd91"></script><script src="lux_ui.js?v=5efc6a53"></script><script src="lux_bot_run.js?v=3d446bc4"></script><script src="lux_hist.js?v=ff1e6b9c"></script><script src="lux_sig.js?v=cb60db1a"></script><script src="lux_chart_lib.js?v=8a330b91"></script><script src="lux_chart.js?v=426c580e"></script>
+<script src="lux_engine.js?v=e65b99c2"></script><script src="lux_store.js?v=bbe6bd91"></script><script src="lux_ui.js?v=5efc6a53"></script><script src="lux_bot_run.js?v=3d446bc4"></script><script src="lux_hist.js?v=ff1e6b9c"></script><script src="lux_sig.js?v=cb60db1a"></script><script src="lux_chart_lib.js?v=8a330b91"></script><script src="lux_chart.js?v=6a4ad56b"></script>
 <script>
 const{$,E,N,toast}=LuxUI;
+/* 차트 위 선물 표시: lux_chart.js 는 현물 체결 ▲▼와 봇 선만 그린다. 선물 표시는 lux_chart.js 가 내주는 공개 길(LuxChart.futPane · LuxChart.futMarks)로
+   차트·캔들 줄을 받아 여기서 따로 그린다. */
+const FC={ch:null,cs:null,mk:[],on:false,lines:[],sig:'',tip:null};
+FC.apply=()=>{LuxChart.futMarks(FC.on?FC.mk:null)};
 const U=v=>Lux.fmt('tUSDT',v),B=v=>Lux.fmt('tBTC',v),sg=v=>(v>0?'+':v<0?'−':'')+U(Math.abs(v)),cls=v=>v>0?'up':v<0?'dn':'';
 const pct=bp=>(bp>0?'+':bp<0?'−':'')+(Math.abs(bp)/100).toFixed(2)+'%';
 const ST={off:['꺼짐',''],on:['켜짐','on'],noprice:['가격 없음','dn'],fin:['끝남 · 정산 대기',''],closed:['정산 완료','']};
@@ -146,6 +150,45 @@ function renderFutHist(S){const box=$('fillbox'),id=cur[1],px=pxNow(),MAXR=200;
  const ff=`<h2>체결 이력 <span class="mut">· 선물 (${E2.length}건)</span></h2><div class="tw"><table id="f-fills"><thead><tr>${FL.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${fr||'<tr class="none"><td colspan="8" class="mut">아직 선물 체결이 없습니다.</td></tr>'}</tbody></table></div>
  <div class="mut" style="margin-top:8px">진입과 청산을 따로 한 줄씩 셉니다. 수수료는 그 체결에서 낸 값입니다. 시각은 ${TZN[tz]} 기준입니다.</div>`;
  box.hidden=false;setFt(ftab,false);setHtml($('fp-ffills'),ff);setHtml($('fp-fhist'),hh)}
+/* ---- 차트 위 선물 표시 (선물 장부 S.ex.pos 만 읽음) ---- */
+const FUP='#20e3a0',FDN='#ff5a5f',FORG='#ff9f1a';
+const kstS=ms=>Number.isFinite(ms)?tzf(ms,'Asia/Seoul').slice(5)+' KST':'—';
+function fbuild(S,id){const C=LuxChart.candles,mk=[],ln=[];if(!C.length)return{mk,ln};const first=C[0].time;
+ const at=ms=>{const s=Math.floor(ms/1000);if(!(s>=first))return null;let lo=0,hi=C.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(C[m].time<=s)lo=m;else hi=m-1}return C[lo].time};
+ (S.ex.pos||[]).filter(x=>x.who===id).sort((a,b)=>a.id-b.id).forEach(x=>{const t=at(x.atMs),lg=x.side>0,net=x.pnl-(x.feeIn||0)-(x.feeOut||0);
+  if(t!=null)mk.push({time:t,position:lg?'belowBar':'aboveBar',color:lg?FUP:FDN,shape:lg?'arrowUp':'arrowDown',size:1,text:x.auto?'':(x.semi?'반':'수'),id:'in'+x.id,
+   meta:{pid:x.id,kind:'in',ms:x.atMs,tip:`${kstS(x.atMs)} · ${lg?'롱':'숏'} · ${x.lev}x · 진입가 ${Lux.fmt('tUSDT',x.ep)} · ${FKIND(x)}`}});
+  if(x.st==='closed'){const u=at(x.closedAt);if(u!=null)mk.push({time:u,position:lg?'aboveBar':'belowBar',color:net>=0?FUP:FDN,shape:'circle',size:0,text:'×',id:'out'+x.id,
+   meta:{pid:x.id,kind:'out',ms:x.closedAt,tip:`${kstS(x.closedAt)} · ${lg?'롱':'숏'} 청산 · 청산가 ${Lux.fmt('tUSDT',x.cpx)} · ${FWHY(x.why)} · 순손익 ${SG2(net)}`}})}
+  else if(x.st==='open'){const add=(key,v,color,style,title)=>{if(v>0)ln.push({key,price:v/1e6,color,lineWidth:1,lineStyle:style,axisLabelVisible:true,title})};
+   add('entry',x.ep,lg?FUP:FDN,2,(lg?'롱':'숏')+' 진입');add('liq',x.liq,FORG,2,'강제청산');add('tp',x.tp,FUP,1,'익절');add('sl',x.sl,FDN,1,'손절')}});
+ mk.sort((a,b)=>a.time-b.time);return{mk,ln}}
+function ftipEl(){if(FC.tip)return FC.tip;const box=document.querySelector('#chc #lxmain');if(!box)return null;const e=document.createElement('div');e.id='ftip';e.hidden=true;box.parentNode.appendChild(e);FC.tip=e;
+ FC.ch.subscribeCrosshairMove(p=>{const el=FC.tip;if(!FC.on||!p||!p.time||!p.point){el.hidden=true;return}
+  const m=FC.mk.filter(q=>q.time===p.time);if(!m.length){el.hidden=true;return}
+  el.innerHTML=m.map(q=>`<div>${E(q.meta.tip)}</div>`).join('');el.hidden=false;const w=el.parentNode.clientWidth;el.style.left=Math.max(4,Math.min(p.point.x+12,w-el.offsetWidth-4))+'px';el.style.top=Math.max(4,p.point.y+14)+'px'});return e}
+/* 화면 밖에 있는 선(강제청산가·익절·손절 등)은 가격 범위를 늘리지 않고, 가격축 위·아래 끝에 라벨만 보인다 (현물 봇 선과 같은 방식) */
+function fedge(){const card=document.getElementById('chc');if(!card||!FC.cs)return;let box=card.querySelector('#fedge');
+ if(!box){const b=card.querySelector('#lxedge');if(!b)return;box=document.createElement('div');box.id='fedge';box.className='lxedge';b.parentNode.insertBefore(box,b.nextSibling);FC.ch.timeScale().subscribeVisibleLogicalRangeChange(()=>requestAnimationFrame(fedge))}
+ let h='';try{const H=card.querySelector('#lxmain').clientHeight,pt=FC.cs.coordinateToPrice(0),pb=FC.cs.coordinateToPrice(H);
+  if(FC.on&&pt!=null&&pb!=null&&H>0){const L=FC.lines.map(l=>l.o),up=L.filter(o=>o.price>pt).sort((a,b)=>a.price-b.price),dn=L.filter(o=>o.price<pb).sort((a,b)=>b.price-a.price);
+   const tag=(o,i,top)=>`<span class="lxe" style="background:${o.color};${top?'top':'bottom'}:${2+i*19}px">${top?'▲':'▼'} ${o.title} ${Lux.fmt('tUSDT',Math.round(o.price*1e6))}</span>`;
+   h=up.map((o,i)=>tag(o,i,true)).join('')+dn.map((o,i)=>tag(o,i,false)).join('')}}catch(e){}
+ if(box.dataset.h!==h){box.dataset.h=h;box.innerHTML=h}
+ try{box.style.right=(FC.ch.priceScale('right').width()+4)+'px'}catch(e){}}
+function fchart(){const card=document.getElementById('chc'),pn=LuxChart.futPane();if(!pn||!card)return;if(FC.cs!==pn.series){FC.ch=pn.chart;FC.cs=pn.series;FC.sig=''}
+ const on=!!(cur&&inFut())&&LuxChart.state==='ok'&&LuxChart.candles.length>0;
+ card.classList.toggle('futm',!!(cur&&inFut()));
+ if(!card.querySelector('.fleg')){const l=card.querySelector('.chleg');if(l){const sp=document.createElement('span');sp.className='fleg mut';sp.innerHTML='<b class="up">▲ 롱 진입</b> <b class="dn">▼ 숏 진입</b> · 꽉 찬 화살표=자동 · "수"=수동 · × 청산 · (선물 거래)';l.insertBefore(sp,l.firstChild)}}
+ let r={mk:[],ln:[]};if(on)r=fbuild(cur[0],cur[1]);
+ const C=LuxChart.candles,sig=on+'|'+LuxChart.iv+'|'+(C[0]||{}).time+'|'+C.length+'|'+JSON.stringify(r.mk.map(m=>[m.time,m.id,m.meta.tip]))+JSON.stringify(r.ln);
+ if(sig===FC.sig){fedge();return}FC.sig=sig;
+ FC.lines.forEach(l=>{try{FC.cs.removePriceLine(l.pl)}catch(e){}});FC.lines=[];
+ FC.mk=r.mk;FC.on=on;FC.tfb=on?LuxChart.iv:null;FC.apply();
+ if(on){ftipEl();FC.lines=r.ln.map(o=>({key:o.key,o,pl:FC.cs.createPriceLine(o)}))}
+ else if(FC.tip)FC.tip.hidden=true;fedge()}
+window.FutChart={marks:()=>FC.on?FC.mk.map(m=>({...m})):[],lines:()=>FC.lines.map(l=>({key:l.key,...l.pl.options()})),tf:()=>FC.tfb,x:t=>FC.ch.timeScale().timeToCoordinate(t),edges:()=>[...document.querySelectorAll('#fedge .lxe')].map(e=>e.innerText.trim())};
+setInterval(fchart,400);
 /* 선택한 봇 · 탭 */
 function pickSel(){const bs=visBots();if(sel!=null&&bs.some(b=>b.id===sel))return;const op=bs.filter(b=>b.st!=='closed').sort((a,c)=>c.id-a.id),on=op.filter(b=>b.st==='on')[0];sel=(on||op[0]||{}).id??null}
 /* ---- 선물 오른쪽 패널. cfg.futOn 이 켜져 있을 때만 만든다. 꺼져 있으면 아래는 하나도 쓰이지 않고 화면은 그대로다.
@@ -189,13 +232,13 @@ function orderHtml(){return `<div class="ord-bal" id="o-bal"></div>
  <div id="o-pos"></div><div id="o-warn"></div>
  <div class="mut ord-lim" id="o-lim">${FLIM}</div>`}
 function renderOrder(){const[S,id]=cur,px=pxNow(),v=Lux.futView(S,id,px),c=S.ex.cfg,sg0=Lux.exBal(S,id,'spot','tUSDT');
- setHtml($('o-bal'),`<div class="split ord-s"><div><small>선물 잔고</small><b id="o-fb">${U(v.bal)}</b></div><div><small>묶인 증거금</small><b id="o-lk">${U(v.margin)}</b></div><div><small>미실현손익</small><b id="o-up" class="${v.hasPx?cls(v.up):''}">${v.hasPx||!v.pos?sg(v.up):'—'}</b></div><div><small>평가자산</small><b id="o-eq">${U(v.equity)}</b></div></div>`);
- $('o-spot').textContent=U(sg0);$('o-max').textContent=c.maxLev??20;
+ setHtml($('o-bal'),`<div class="split ord-s"><div><small>선물 잔고</small><b id="o-fb">${M2(v.bal)}</b></div><div><small>묶인 증거금</small><b id="o-lk">${M2(v.margin)}</b></div><div><small>미실현손익</small><b id="o-up" class="${v.hasPx?cls(v.up):''}">${v.hasPx||!v.pos?SG2(v.up):'—'}</b></div><div><small>평가자산</small><b id="o-eq">${M2(v.equity)}</b></div></div>`);
+ $('o-spot').textContent=M2(sg0);$('o-max').textContent=c.maxLev??20;
  const fe=$('o-fee');if(!fe.dataset.t){const w=((c.futFeeBp??55)/1000).toFixed(3);if(fe.value!==w)fe.value=w}fe.dataset.def=((c.futFeeBp??55)/1000).toFixed(3);
  $('o-in').hidden=!!v.pos;const p=v.pos;
  setHtml($('o-pos'),p?`<div class="ord-pos" id="o-posbox"><div class="ord-ph"><b class="${p.side>0?'up':'dn'}">${p.side>0?'롱':'숏'} ${p.lev}배</b><span class="mut">열린 포지션</span></div>
-  <div class="ord-pg"><div><small>진입가</small><b id="op-ep">${Lux.fmt('tUSDT',p.ep)}</b></div><div><small>수량 (BTC)</small><b id="op-qty">${B(p.qty)}</b></div><div><small>청산가</small><b id="op-liq">${Lux.fmt('tUSDT',p.liq)}</b></div><div><small>증거금</small><b>${U(p.margin)}</b></div>
-  <div><small>익절가</small><b id="op-tp">${p.tp?Lux.fmt('tUSDT',p.tp):'없음'}</b></div><div><small>손절가</small><b id="op-sl">${p.sl?Lux.fmt('tUSDT',p.sl):'없음'}</b></div><div class="ord-w"><small>미실현손익${v.hasPx?` (${pct(v.roeBp)} · 증거금 대비)`:''}</small><b id="op-up" class="${v.hasPx?cls(v.up):''}">${v.hasPx?sg(v.up):'시세 없음'}</b></div></div>
+  <div class="ord-pg"><div><small>진입가</small><b id="op-ep">${Lux.fmt('tUSDT',p.ep)}</b></div><div><small>수량 (BTC)</small><b id="op-qty">${B(p.qty)}</b></div><div><small>청산가</small><b id="op-liq">${Lux.fmt('tUSDT',p.liq)}</b></div><div><small>증거금</small><b>${M2(p.margin)}</b></div>
+  <div><small>익절가</small><b id="op-tp">${p.tp?Lux.fmt('tUSDT',p.tp):'없음'}</b></div><div><small>손절가</small><b id="op-sl">${p.sl?Lux.fmt('tUSDT',p.sl):'없음'}</b></div><div class="ord-w"><small>미실현손익${v.hasPx?` (${pct(v.roeBp)} · 증거금 대비)`:''}</small><b id="op-up" class="${v.hasPx?cls(v.up):''}">${v.hasPx?SG2(v.up):'시세 없음'}</b></div></div>
   <button type="button" class="full r" id="o-close">청산</button></div>`:'<div class="mut" id="o-nopos">열린 포지션이 없습니다.</div>')}
 function ordSpec(){const num=(id,l)=>{const t=$(id).value.trim();if(t==='')return 0;if(!/^\d+(\.\d+)?$/.test(t))throw new Error(l+': 숫자로 입력하세요.');return Number(t)};
  const margin=pU('o-margin','증거금'),lt=$('o-lev').value.trim(),lev=lt===''?NaN:Number(lt),ft=$('o-fee').value.trim();let feeBp;
@@ -227,7 +270,7 @@ function renderFa(){if(!fa)return;const[S,id]=cur,px=pxNow(),p=LuxSig.preset(fa.
  const bt=$('fa-on');bt.textContent=fa.on?'끄기':'켜기';bt.className='full'+(fa.on?' g':'');
  $('fa-desc').textContent=faDesc(p)+(fa.on?' · 켜져 있는 동안은 바꿀 수 없습니다. 끄고 바꾸세요.':'');
  setHtml($('fa-pos'),`<div class="ord-pos"><div class="ord-ph"><b>지금 포지션</b><span class="mut">${q?(q.auto?'자동매매':'수동')+' 진입':''}</span></div>`+(q?`<div class="ord-pg"><div><small>방향</small><b id="fa-side" class="${q.side>0?'up':'dn'}">${q.side>0?'롱':'숏'} ${q.lev}배</b></div><div><small>진입가</small><b id="fa-ep">${Lux.fmt('tUSDT',q.ep)}</b></div>
-  <div><small>미실현손익</small><b id="fa-up" class="${v.hasPx?cls(v.up):''}">${v.hasPx?sg(v.up):'시세 없음'}</b></div><div><small>청산가</small><b id="fa-liq">${Lux.fmt('tUSDT',q.liq)}</b></div></div>`:'<div class="mut" id="fa-nopos">열린 포지션이 없습니다.</div>')+'</div>');
+  <div><small>미실현손익</small><b id="fa-up" class="${v.hasPx?cls(v.up):''}">${v.hasPx?SG2(v.up):'시세 없음'}</b></div><div><small>청산가</small><b id="fa-liq">${Lux.fmt('tUSDT',q.liq)}</b></div></div>`:'<div class="mut" id="fa-nopos">열린 포지션이 없습니다.</div>')+'</div>');
  setHtml($('fa-sig'),faSigHtml())}
 function faSigHtml(){const L=faLast;let b;
  if(!L)b=fa.on?'아직 판정 전입니다. 다음 확인 때 채워집니다.':'꺼져 있어 판정하지 않습니다.';
@@ -269,7 +312,7 @@ function choose(id,toDetail){sel=id;if(toDetail){setTab('detail');try{history.re
 function route(){const m=/^#b(\d+)$/.exec(location.hash);if(m){sel=+m[1];if(mode&&seg!=='spot'){seg='spot';applyView()}setTab('detail')}else setTab(inFut()?rtab:tab)}
 addEventListener('hashchange',()=>{route();if(cur)render()});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;setTab(b.dataset.tab);try{history.replaceState(null,'',b.dataset.tab==='detail'&&sel!=null?'#b'+sel:location.pathname+location.search)}catch(x){}});
-function render(){if(!cur)return;syncMode();pickSel();renderBar();if(inFut()){renderOrder();renderFa();renderFd()}else{renderHold();renderList();renderNew();renderDetail()}renderFills();LuxChart.show($('chslot'),cur[0],bnow(),pxNow())}
+function render(){if(!cur)return;syncMode();pickSel();renderBar();if(inFut()){renderOrder();renderFa();renderFd()}else{renderHold();renderList();renderNew();renderDetail()}renderFills();LuxChart.show($('chslot'),cur[0],bnow(),pxNow());fchart()}
 /* 확인 창 */
 function ask(html,yes='확인'){return new Promise(res=>{$('dm').innerHTML=html;$('dy').textContent=yes;const d=$('dlg');const done=v=>{d.close();$('dy').onclick=$('dn').onclick=null;res(v)};$('dy').onclick=()=>done(true);$('dn').onclick=()=>done(false);d.oncancel=()=>res(false);d.showModal()})}
 const tkNow=()=>{const p=LuxUI.priceInfo();return p.px&&p.at?{now:Date.now(),px:p.px,at:p.at}:null};
