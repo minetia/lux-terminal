@@ -7,6 +7,10 @@
      → **같은 입력이면 늘 같은 추천**이 나온다.
    - 돈을 옮기지 않는다. 되돌려 보기는 Lux.seed()로 만든 별도 장부에서만 돈다.
    - 저장소 안에 결과 파일을 남기지 않는다(쓰는 자리는 부르는 쪽이 정한다).
+   - **브라우저와 node가 같은 한 벌을 쓴다.** node는 require, 브라우저는 <script>로 읽어 전역 LuxTunerCalc.
+     브라우저에서는 lux_tuner.js가 먼저 require/module/path/__dirname 자리를 만들어 준다
+     (읽는 차례: lux_engine.js → lux_sig.js → lux_tuner.js → tools/replay.js → tools/ab_trail.js → tools/tuner.js).
+   - **"지금"을 스스로 보지 않는다.** 마감 시각(cutoff)·날짜는 밖에서 받는다(주군 결정 2026-12-19).
 
    차례 (계획서 4.3)
    ① 장세 구간 나누기(7일·±5%)  ② 지금 값으로 N일 되돌려 보기 → score_cur
@@ -209,76 +213,158 @@ function window_(arr,span,fromT,toT,late){
   return{from:arr[j].time,to:toT};
 }
 
-/* ---------- 5. 한 판 ---------- */
-/* o = {arr|rows, cur, day, state, N, M, margin, base, gaps, keys, tf, maxKeys} */
-function run(o){
+/* ---------- 4-2. KST 날짜·마감 · 지문 (주군 결정 2026-12-19) ----------
+   자료는 "그날 0시(KST)에 닫힌 봉까지만" 쓴다 → 그날 언제 열어도 같은 추천이 나온다.
+   마감 시각은 **밖에서 받는다**. 이 묶음은 스스로 "지금"을 보지 않는다(Date.now 없음). */
+const KST=9*3600;                                   /* KST = UTC+9 */
+/* ms(에포크 밀리초) → 'YYYY-MM-DD' (KST 날짜) */
+function kstDay(ms){return new Date(Math.floor(ms)+KST*1000).toISOString().slice(0,10)}
+/* 'YYYY-MM-DD' → 그날 0시 KST의 에포크 초 (= 전날 15:00 UTC). 이것이 "마감 시각"이다 */
+function cutoffOf(day){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day||''));if(!m)return null;
+  const ms=Date.UTC(+m[1],+m[2]-1,+m[3]);
+  if(!isFinite(ms)||new Date(ms).toISOString().slice(0,10)!==m[0])return null;   /* 13월·99일 같은 것 */
+  return ms/1000-KST;
+}
+/* 마감까지 **닫힌** 봉만 남긴다 (봉 끝 time+span 이 마감 이하) */
+function cutBars(arr,cutoff,span){
+  if(cutoff==null)return arr;
+  const s=span||900;
+  return arr.filter(b=>b.time+s<=cutoff);
+}
+/* 칸 차례를 고정한 JSON — 같은 내용이면 늘 같은 글자 */
+function canon(v){
+  if(v===null||typeof v!=='object')return JSON.stringify(v===undefined?null:v);
+  if(Array.isArray(v))return '['+v.map(canon).join(',')+']';
+  return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}';
+}
+/* FNV-1a 32비트 두 벌 = 16자리. 암호용이 아니라 "같은 입력인가"를 견주는 용도다 */
+function h32(s,seed){
+  let h=seed>>>0;
+  for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);
+    h=Math.imul(h^(c&255),16777619)>>>0;
+    if(c>255)h=Math.imul(h^(c>>>8),16777619)>>>0;}
+  return h>>>0;
+}
+const hex8=n=>('0000000'+n.toString(16)).slice(-8);
+function hash(s){return hex8(h32(s,2166136261))+hex8(h32(s,1099991))}
+/* 지문 = 마감 시각 + 지금 설정 (+ 창 길이·증거금처럼 결과를 바꾸는 값).
+   fp({cutoff, cfg, N, M, margin, base, keys}) → 16자리 */
+const FPV=1;
+function fpBody(o){
   o=o||{};
-  const arr=o.arr||R.klines(o.rows||[]);
-  const cur=Object.assign({},o.cur);
-  const tf=cur.tf||o.tf||'15m',span=Sig.TFSEC[tf]||900;
-  const N=o.N==null?14:o.N, M=o.M==null?5:o.M;
-  const margin=o.margin==null?100:o.margin, base=o.base==null?10000:o.base;
-  const gaps=o.gaps===null?null:o.gaps;
-  const last=arr[arr.length-1].time;
-  const mFrom=last-M*DAY, nFrom=mFrom-N*DAY;
-  const W=window_(arr,span,nFrom,mFrom,cur.late), O=window_(arr,span,mFrom,last+span,cur.late);
-  const segs=o.segs||AB.segments(arr,span);
-  const rep=(cfg,w)=>R.run({arr,cfg,from:w.from,to:w.to,margin,base,gaps,warm:o.warm==null?210:o.warm});
-  const segStatsOf=trades=>{const out={};for(const k of ['상승','하락','횡보']){
-    const sub=trades.filter(t=>AB.segOf(t.t,segs)===k);out[k]=sub.length?R.stats(sub,base):null}return out};
-  const full=cfg=>R.run({arr,cfg,from:arr[Math.min(arr.length-1,(o.warm==null?210:o.warm)+((cur.late==null?2:cur.late)+1))].time,margin,base,gaps,warm:o.warm==null?210:o.warm});
+  return canon({v:FPV,cutoff:o.cutoff==null?null:+o.cutoff,cfg:o.cfg||null,
+    N:o.N==null?14:o.N,M:o.M==null?5:o.M,margin:o.margin==null?100:o.margin,
+    base:o.base==null?10000:o.base,keys:o.keys||null,gaps:o.gaps===null?null:'GAPS'});
+}
+function fp(o){return hash(fpBody(o))}
+/* 시험·맞춰 보기용 캔들 — 난수 없이 같은 글자를 만든다(브라우저·node 대조에 쓴다) */
+function synth(N,t0,span){
+  const a=[];let t=t0;
+  for(let i=0;i<N;i++){
+    const o=45000+900*Math.sin(i/9)+300*Math.sin(i/2.3)+2*i,
+          c=45000+900*Math.sin((i+1)/9)+300*Math.sin((i+1)/2.3)+2*(i+1);
+    a.push({time:t,open:o,high:Math.max(o,c)+40,low:Math.min(o,c)-40,close:c,volume:100+40*Math.sin(i/3)});
+    t+=span;
+  }
+  return a;
+}
 
-  const curRun=rep(cur,W), curSc=scoreOf(curRun.stat), day=o.day==null?0:o.day;
-  const keys=o.keys||pickKeys(cur,o.state,day,o.maxKeys);
-  const rows=[];
-  for(const nb of neighbors(cur,keys)){
+/* ---------- 5. 한 판 ---------- */
+/* o = {arr|rows, cur, day, state, N, M, margin, base, gaps, keys, tf, maxKeys, cutoff}
+   plan(o) = **조각내어 돌리는 일감**. 화면이 진행 줄을 보일 수 있게 step()을 나누어 부른다.
+     job = {phase, done, total, keys, rows, result, step()}
+     step()을 result 가 찰 때까지 부르면 run(o)와 **글자까지 같은 결과**가 나온다(run이 그렇게 돈다).
+   cutoff(마감, 초)를 주면 그때까지 닫힌 봉만 쓴다. */
+function plan(o){
+  o=o||{};
+  const job={phase:'준비',done:0,total:null,keys:null,rows:null,result:null,step:null};
+  let S=null,i=0;
+  function prep(){
+    const arr0=o.arr||R.klines(o.rows||[]);
+    const cur=Object.assign({},o.cur);
+    const tf=cur.tf||o.tf||'15m',span=Sig.TFSEC[tf]||900;
+    const arr=cutBars(arr0,o.cutoff,span);
+    const N=o.N==null?14:o.N, M=o.M==null?5:o.M;
+    const margin=o.margin==null?100:o.margin, base=o.base==null?10000:o.base;
+    const gaps=o.gaps===null?null:o.gaps;
+    const warm=o.warm==null?210:o.warm;
+    if(arr.length<warm+20)throw new Error('캔들이 모자랍니다 ('+arr.length+'봉 ≤ '+(warm+20)+')');
+    const last=arr[arr.length-1].time;
+    const mFrom=last-M*DAY, nFrom=mFrom-N*DAY;
+    const W=window_(arr,span,nFrom,mFrom,cur.late), O=window_(arr,span,mFrom,last+span,cur.late);
+    const segs=o.segs||AB.segments(arr,span);
+    const rep=(cfg,w)=>R.run({arr,cfg,from:w.from,to:w.to,margin,base,gaps,warm});
+    const segStatsOf=trades=>{const out={};for(const k of ['상승','하락','횡보']){
+      const sub=trades.filter(t=>AB.segOf(t.t,segs)===k);out[k]=sub.length?R.stats(sub,base):null}return out};
+    const full=cfg=>R.run({arr,cfg,from:arr[Math.min(arr.length-1,warm+((cur.late==null?2:cur.late)+1))].time,margin,base,gaps,warm});
+    const curRun=rep(cur,W), curSc=scoreOf(curRun.stat), day=o.day==null?0:o.day;
+    const keys=o.keys||pickKeys(cur,o.state,day,o.maxKeys);
+    S={arr,cur,span,W,O,segs,rep,segStatsOf,full,curRun,curSc,keys,rows:[],nbs:neighbors(cur,keys)};
+    job.keys=keys;job.rows=S.rows;job.total=S.nbs.length+1;
+  }
+  /* 후보 하나 — 관문을 차례로 */
+  function one(nb){
+    const cur=S.cur,span=S.span,rows=S.rows,curRun=S.curRun,curSc=S.curSc;
     const row={key:nb.key,from:nb.from,to:nb.to,gate:null,why:null,score:null};
     const bad=limitWhy(cur,nb.cfg)||constraints(nb.cfg);
-    if(bad){row.gate='범위·이동폭';row.why=bad;rows.push(row);continue}
-    const rr=rep(nb.cfg,W),sc=scoreOf(rr.stat);
+    if(bad){row.gate='범위·이동폭';row.why=bad;rows.push(row);return}
+    const rr=S.rep(nb.cfg,S.W),sc=scoreOf(rr.stat);
     row.score=sc.score;row.n=rr.stat.n;row.sum=rr.stat.sum;row.mddPct=rr.stat.mddPct;
     let why=gateSample(rr.stat);
-    if(why){row.gate='표본';row.why=why;rows.push(row);continue}
+    if(why){row.gate='표본';row.why=why;rows.push(row);return}
     const d=deltaTrades(curRun.trades,rr.trades,span);row.dn=d.dn;row.topShare=d.topShare;
     why=gateDelta(d,curRun.stat.n||rr.stat.n);
-    if(why){row.gate='바뀐 거래 수';row.why=why;rows.push(row);continue}
-    const fr=full(nb.cfg),g=gateSeg(segStatsOf(fr.trades),sc.score);row.seg=g.verdict;row.segWhy=g.reason;
-    if(g.verdict!=='pass'){row.gate='장세 구간';row.why=g.reason;rows.push(row);continue}
+    if(why){row.gate='바뀐 거래 수';row.why=why;rows.push(row);return}
+    const fr=S.full(nb.cfg),g=gateSeg(S.segStatsOf(fr.trades),sc.score);row.seg=g.verdict;row.segWhy=g.reason;
+    if(g.verdict!=='pass'){row.gate='장세 구간';row.why=g.reason;rows.push(row);return}
     row.scoreSeg=g.scoreSeg;
-    const oo=rep(nb.cfg,O);row.oosSum=oo.stat.sum;
+    const oo=S.rep(nb.cfg,S.O);row.oosSum=oo.stat.sum;
     why=gateOos(oo.stat);
-    if(why){row.gate='확인 기간';row.why=why;rows.push(row);continue}
+    if(why){row.gate='확인 기간';row.why=why;rows.push(row);return}
     why=gateImprove(g.scoreSeg,curSc.score);
-    if(why){row.gate='나아짐 문턱';row.why=why;rows.push(row);continue}
+    if(why){row.gate='나아짐 문턱';row.why=why;rows.push(row);return}
     row.gate=null;row.why='통과';rows.push(row);
   }
   /* 통과한 것 가운데 좋은 것을 하나씩 쌓는다(최대 3개). 차례는 점수 → PRIORITY라 늘 같다 */
-  const pass=rows.filter(r=>r.gate===null).sort((a,b)=>(b.scoreSeg-a.scoreSeg)||(PRIORITY.indexOf(a.key)-PRIORITY.indexOf(b.key)));
-  let reco=null,diff={},perKey={};
-  if(pass.length){
-    let cfg=Object.assign({},cur);
-    for(const p of pass){
-      const nx=applyPair(Object.assign({},cfg),p.key,p.to);     /* 추적은 두 값 한 묶음 */
-      const no=limitWhy(cur,nx)||constraints(nx);
-      if(no){rows.push({key:'(쌓기) '+p.key,gate:'쌓다가 걸림',why:no});continue}
-      for(const k of Object.keys(KNOBS))if(nx[k]!==cfg[k])diff[k]=[cur[k],nx[k]];
-      cfg=nx;perKey[p.key]=[curSc.score,p.scoreSeg];
-      if(Object.keys(diff).length>=3)break;
+  function finish(){
+    const cur=S.cur,span=S.span,rows=S.rows,curRun=S.curRun,curSc=S.curSc;
+    const pass=rows.filter(r=>r.gate===null).sort((a,b)=>(b.scoreSeg-a.scoreSeg)||(PRIORITY.indexOf(a.key)-PRIORITY.indexOf(b.key)));
+    let reco=null,diff={},perKey={};
+    if(pass.length){
+      let cfg=Object.assign({},cur);
+      for(const p of pass){
+        const nx=applyPair(Object.assign({},cfg),p.key,p.to);     /* 추적은 두 값 한 묶음 */
+        const no=limitWhy(cur,nx)||constraints(nx);
+        if(no){rows.push({key:'(쌓기) '+p.key,gate:'쌓다가 걸림',why:no});continue}
+        for(const k of Object.keys(KNOBS))if(nx[k]!==cfg[k])diff[k]=[cur[k],nx[k]];
+        cfg=nx;perKey[p.key]=[curSc.score,p.scoreSeg];
+        if(Object.keys(diff).length>=3)break;
+      }
+      if(!Object.keys(diff).length)rows.push({key:'(쌓은 것)',gate:'마지막 확인',why:'통과한 후보를 하나도 쌓지 못했습니다'});
+      if(Object.keys(diff).length){
+        const rr=S.rep(cfg,S.W),sc=scoreOf(rr.stat),fr=S.full(cfg),g=gateSeg(S.segStatsOf(fr.trades),sc.score);
+        const d=deltaTrades(curRun.trades,rr.trades,span),oo=S.rep(cfg,S.O);
+        const why=limitWhy(cur,cfg)||constraints(cfg)||gateSample(rr.stat)||gateDelta(d,curRun.stat.n||rr.stat.n)
+          ||(g.verdict!=='pass'?g.reason:null)||gateOos(oo.stat)||gateImprove(g.verdict==='pass'?g.scoreSeg:sc.score,curSc.score);
+        if(why)reco=null,diff={},perKey={},rows.push({key:'(쌓은 것)',gate:'마지막 확인',why});
+        else reco={cfg,diff,perKey,score:g.scoreSeg,stat:rr.stat,oos:oo.stat,seg:g,dn:d.dn,topShare:d.topShare};
+      }
     }
-    if(!Object.keys(diff).length)rows.push({key:'(쌓은 것)',gate:'마지막 확인',why:'통과한 후보를 하나도 쌓지 못했습니다'});
-    if(Object.keys(diff).length){
-      const rr=rep(cfg,W),sc=scoreOf(rr.stat),fr=full(cfg),g=gateSeg(segStatsOf(fr.trades),sc.score);
-      const d=deltaTrades(curRun.trades,rr.trades,span),oo=rep(cfg,O);
-      const why=limitWhy(cur,cfg)||constraints(cfg)||gateSample(rr.stat)||gateDelta(d,curRun.stat.n||rr.stat.n)
-        ||(g.verdict!=='pass'?g.reason:null)||gateOos(oo.stat)||gateImprove(g.verdict==='pass'?g.scoreSeg:sc.score,curSc.score);
-      if(why)reco=null,diff={},perKey={},rows.push({key:'(쌓은 것)',gate:'마지막 확인',why});
-      else reco={cfg,diff,perKey,score:g.scoreSeg,stat:rr.stat,oos:oo.stat,seg:g,dn:d.dn,topShare:d.topShare};
-    }
+    job.result={reco,cur,curScore:curSc,curStat:S.curRun.stat,rows,keys:S.keys,segs:S.segs,
+      win:{N:{from:S.W.from,to:S.W.to},M:{from:S.O.from,to:S.O.to}},
+      bars:S.arr.length,cutoff:o.cutoff==null?null:+o.cutoff,
+      counts:rows.reduce((m,r)=>{const k=r.gate||'통과';m[k]=(m[k]||0)+1;return m},{})};
   }
-  return{reco,cur,curScore:curSc,curStat:curRun.stat,rows,keys,segs,
-    win:{N:{from:W.from,to:W.to},M:{from:O.from,to:O.to}},
-    counts:rows.reduce((m,r)=>{const k=r.gate||'통과';m[k]=(m[k]||0)+1;return m},{})};
+  job.step=function(){
+    if(!S){prep();job.phase='후보 0/'+S.nbs.length;return job}
+    if(i<S.nbs.length){one(S.nbs[i]);i++;job.done=i;job.phase='후보 '+i+'/'+S.nbs.length;return job}
+    finish();job.done=job.total;job.phase='끝';return job;
+  };
+  return job;
 }
+/* 한 번에 끝까지 (node·시험용). plan()을 끝까지 돌린 것과 같다 */
+function run(o){const j=plan(o);while(j.result===null)j.step();return j.result}
 /* 결과를 JSON 한 장으로 (부르는 쪽이 어디에 쓸지 정한다. 저장소 안에는 쓰지 않는다) */
 function toJson(res){
   return JSON.stringify({v:1,day:res.win,keys:res.keys,cur:res.cur,curScore:res.curScore,
@@ -287,6 +373,10 @@ function toJson(res){
       oos:{n:res.reco.oos.n,sum:res.reco.oos.sum},dn:res.reco.dn,topShare:res.reco.topShare}:null,
     rows:res.rows,counts:res.counts},null,1);
 }
-module.exports={KNOBS,PRIORITY,TRAIL,applyPair,MIN_N,MAX_MDD,MIN_SEG_N,MIN_DN,DN_RATIO,TOP_SHARE,
+const API={KNOBS,PRIORITY,TRAIL,applyPair,MIN_N,MAX_MDD,MIN_SEG_N,MIN_DN,DN_RATIO,TOP_SHARE,
   constraints,step,limitWhy,neighbors,pickKeys,scoreOf,gateSample,deltaTrades,gateDelta,gateSeg,gateOos,gateImprove,
-  window_,run,toJson,R,AB};
+  window_,plan,run,toJson,R,AB,
+  KST,FPV,kstDay,cutoffOf,cutBars,canon,hash,fp,fpBody,synth};
+/* node 는 require, 브라우저는 <script> 로 읽어 전역 LuxTunerCalc 로 쓴다 — 계산 코드는 한 벌뿐이다 */
+if(typeof globalThis!=='undefined')globalThis.LuxTunerCalc=API;
+if(typeof module!=='undefined')module.exports=API;

@@ -18,6 +18,8 @@ dialog{border:0;border-radius:12px;padding:18px;max-width:420px;box-shadow:0 8px
 @media(max-width:520px){.big{font-size:26px}.wrap{padding:10px}}
 
 body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#pg{max-width:420px;margin:40px auto;padding:14px}#pg[hidden]{display:none}.ab{display:inline-block;background:#6a1b9a;color:#fff;border-radius:6px;padding:0 6px;font-size:12px;margin-left:4px}
+#tn textarea{width:100%;font:13px/1.4 ui-monospace,Consolas,monospace;border:1px solid #c5ccd8;border-radius:8px;padding:8px;margin-top:6px}
+#tn [hidden]{display:none!important}#tn .tn-dflt{color:#c62828}#tn .tn-h{font-size:15px;margin:14px 0 6px}#tn .tn-t{min-width:560px}#tn .tn-gw{max-height:340px;overflow:auto}#tn .tn-sel{background:#eef1f7}#tn progress{width:100%;height:10px}#tn #tn-bres{margin-top:8px;font-size:14px;overflow-wrap:anywhere}
 </style></head>
 <body class="lock">
 <div id="pg" hidden><div class="card"><h2>비밀번호를 먼저 바꾸세요</h2><div class="mut">관리자 비밀번호가 처음 값(0000)이라 그대로는 관리자 화면에 들어갈 수 없습니다. 0000이 아닌 숫자 4자리로 바꾸면 들어갑니다.</div><form id="pgf" autocomplete="off" style="margin-top:10px"><label for="pgp">새 비밀번호 (숫자 4자리)</label><input id="pgp" type="password" inputmode="numeric" maxlength="4" required><div id="pge" class="mi" role="alert" style="min-height:1.4em"></div><button>바꾸고 들어가기</button></form></div></div>
@@ -55,6 +57,17 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 <div class="mut" style="margin-top:6px">수수료는 한쪽 기준(예: 0.055%)이며 진입과 청산에서 각각 받습니다. 바꾸면 그 뒤에 새로 여는 포지션부터 적용되고, 이미 열린 포지션은 열 때의 수수료를 그대로 씁니다.</div></div>
 <div class="card"><h2>외부 출금 승인</h2><div class="tw"><table><thead><tr><th>시각</th><th>회원</th><th>주소</th><th class="num">LUX</th><th></th></tr></thead><tbody id="wl"></tbody></table></div><div class="mut" id="wn" hidden>대기 중인 요청이 없습니다.</div></div>
 <div class="card"><h2>LUX 이동 내역</h2><div class="tw"><table><thead><tr><th>시각</th><th>종류</th><th>보낸 쪽</th><th>받은 쪽</th><th class="num">LUX</th><th>상태·메모</th></tr></thead><tbody id="hl"></tbody></table></div><div class="mut" id="hn"></div></div>
+<div class="card" id="tn" data-st="init"><h2>학습기 (기록만)</h2><div class="mut">하루 한 번, 그날 0시(KST)에 닫힌 봉까지로 추천을 계산해 이력에 적어 둡니다. 계산은 이 관리자 화면 안에서만 돌고, 실제 설정(lux·btc-pon)은 아무것도 바꾸지 않습니다. 시험용 · 실제 자산이 아닙니다.</div>
+<div id="tn-sum" style="margin-top:8px;font-weight:600"></div>
+<div class="tn-pw" id="tn-pw" hidden><progress id="tn-bar" max="100" value="0"></progress><div class="mut" id="tn-prog"></div></div>
+<div class="mut" id="tn-msg" role="status"></div>
+<div class="row" id="tn-bad" hidden style="margin-top:6px"><button class="r" id="tn-clear" type="button">저장 자료 지우고 새로 시작</button></div>
+<div class="mut" id="tn-pre" style="margin-top:6px"></div><h3 class="tn-h">최근 추천 이력</h3><div class="tw"><table class="tn-t"><thead><tr><th>날짜 (KST)</th><th>출처</th><th>프리셋</th><th>추천값</th><th>지금 값</th><th>버린 값 · 관문</th><th>표본 수</th><th></th></tr></thead><tbody id="tn-hist"></tbody></table></div>
+<h3 class="tn-h">관문 표 <span class="mut" id="tn-gday"></span></h3><div class="tw tn-gw"><table class="tn-t"><thead><tr><th>값 이름</th><th class="num">지금</th><th class="num">후보</th><th>걸린 관문</th><th>이유</th><th class="num">점수</th><th class="num">표본</th><th class="num">합계</th></tr></thead><tbody id="tn-gates"></tbody></table></div>
+<h3 class="tn-h">붙여넣기 (B)</h3><div class="mut">다른 곳에서 돌린 줄을 붙입니다. 버전·날짜·마감·지문이 맞을 때만 받고, 같은 날 줄과 지문이 다르면 덮지 않고 무엇이 다른지 보여 줍니다.</div>
+<textarea id="tn-paste" rows="3" spellcheck="false" placeholder='{"kind":"lux_tuner_row",...}'></textarea>
+<div class="row" style="margin-top:6px"><button class="g" id="tn-paste-go" type="button">붙여넣은 줄 확인</button><button class="g" id="tn-exp" type="button">고른 날 줄 글자 보기</button></div>
+<div id="tn-bres" role="status"></div></div>
 <div class="card"><h2>백업</h2><button class="g" id="bk">백업 파일 받기</button> <span class="mut">지금 장부 전체를 파일로 저장합니다.</span></div>
 <div class="card" style="border:2px solid #c62828"><h2>시험 장부 초기화 (처음 상태로)</h2><div class="mut">시험 회원 5명, 각 10,000 LUX, 회사 지갑 처음 잔액으로 되돌립니다. 이 화면의 모든 시험 기록과 시험 비밀번호가 사라지고, 이 브라우저의 lux_ 저장 자료만 지웁니다(다른 사이트 자료는 건드리지 않습니다).</div><button class="r" id="rs" style="margin-top:10px">초기화…</button></div>
 </div><dialog id="rd"><h2>시험 장부를 처음 상태로 되돌립니다</h2><p class="mut">1) 먼저 백업 파일을 받으세요. 받아야 다음 단계가 열립니다.<br>2) 아래 칸에 <b>초기화</b>라고 입력하세요.</p>
@@ -63,6 +76,8 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="g" id="rn" type="button">취소</button><button class="r" id="ry" type="button" disabled>초기화 실행</button></div></dialog>
 <div id="toast" hidden></div>
 <script src="lux_engine.js?v=62c3096e"></script><script src="lux_store.js?v=2e971b00"></script><script src="lux_bridge.js?v=05aace07"></script>
+<script src="lux_sig.js?v=cb60db1a"></script><script src="lux_tuner.js?v=56dd300a"></script><script>LuxTuner.boot()</script>
+<script type="module" src="tools/replay.js"></script><script type="module" src="tools/ab_trail.js"></script><script type="module" src="tools/tuner.js"></script>
 <script>
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>Number(n).toLocaleString('ko-KR');
 let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4500)};
@@ -170,5 +185,99 @@ $('fcf').onsubmit=e=>{e.preventDefault();const f=$('ffee').value.trim();
  const mx=Number(mv),on=$('fon').value==='on';
  app.run(s=>{Lux.setCfg(s,{maxLev:mx,futFeeBp:fb});if(!!s.ex.cfg.futOn!==on)Lux.futSwitch(s,on)},on?'선물 설정을 저장했습니다. 선물(모의)을 켰습니다.':'선물 설정을 저장했습니다. 선물(모의)은 꺼짐입니다.')};
 {const g0=drawGf;drawGf=function(){if(OK===1)g0()}}
+/* ---- 학습기 (4단계): 추천은 기록만. 실제 설정에는 아무것도 적용하지 않는다. 관리자 판정(OK===1) 뒤에만 돈다 ---- */
+let TNLAST=null,tnBusy=false,tnStarted=false,tnSel=null;
+const f2=v=>v==null||v===''||Number.isNaN(+v)?'-':(+v).toFixed(2);
+const tv=v=>v==null?'-':typeof v==='number'?(Number.isInteger(v)?String(v):v.toFixed(2)):typeof v==='boolean'?(v?'켬':'끔'):E(v);
+const n2=v=>`<span data-n2="1">${f2(v)}</span>`;
+function tnMsg(t){$('tn-msg').textContent=t}
+function tnSt(s){$('tn').dataset.st=s}
+function tnProg(show,txt,pct){$('tn-pw').hidden=!show;if(txt!=null)$('tn-prog').textContent=txt;if(pct!=null)$('tn-bar').value=pct}
+function tnOf(r,k){return Object.keys(r.diff||{}).map(x=>`${E(x)} ${tv(r.diff[x][k])}`).join(' · ')||'-'}
+function tnDraw(st){
+ const today=LuxTuner.kstDay(Date.now()),sh=LuxTuner.shadow(st,today),top=LuxTuner.trOnTop(st,0.3);
+ $('tn-sum').innerHTML=`섀도 ${sh.days}일째${sh.from?` (${sh.from} ~ ${sh.to} · 계산한 날 ${sh.ran}일 / 기록 ${sh.rows}일 · 목표 2~3주)`:' (아직 기록 없음)'} · trOn=${f2(0.3)}이 1등이었던 날 ${top}일`;
+ const rows=LuxTuner.recent(st,10);
+ if(!tnSel||!LuxTuner.rowAt(st,tnSel)||LuxTuner.isSkip(LuxTuner.rowAt(st,tnSel))){const r=rows.find(x=>!LuxTuner.isSkip(x));tnSel=r?r.day:null}
+ $('tn-hist').innerHTML=rows.map(r=>{
+  if(LuxTuner.isSkip(r))return `<tr data-day="${E(r.day)}"><td>${E(r.day)}</td><td><span class="gr">안 돌림</span></td><td></td><td colspan="4" class="mut">${E(r.reason||'')}</td><td><button class="g" data-fill="${E(r.day)}" type="button" style="padding:3px 8px"${tnBusy?' disabled':''}>채우기</button></td></tr>`;
+  const n=r.n||{},gc=(r.gates||[]).length,cn=Object.keys(r.counts||{}).filter(k=>k!=='통과').map(k=>`${E(k)} ${r.counts[k]}`).join(' · ');
+  return `<tr data-day="${E(r.day)}"${r.day===tnSel?' class="tn-sel"':''}><td>${E(r.day)}</td><td>${E(r.src)}</td><td data-c="pre">${preTxt(r.pre)}</td><td>${r.reco?tnOf(r,1):'추천 없음'}</td><td>${r.reco?tnOf(r,0):'-'}</td><td>버림 ${gc}건${cn?'<div class="mut">'+cn+'</div>':''}</td><td class="mut">봉 ${n.bars??'-'} · 지금 ${n.cur??'-'} · 추천 ${n.reco??'-'} · 밖 ${n.oos??'-'} · 후보 ${n.cand??'-'}</td><td><button class="g" data-gv="${E(r.day)}" type="button" style="padding:3px 8px">관문</button></td></tr>`}).join('')||'<tr><td colspan="8" class="mut">아직 이력이 없습니다.</td></tr>';
+ const sel=tnSel&&LuxTuner.rowAt(st,tnSel);$('tn-gday').textContent=sel?`(${sel.day} · 버린 값 ${(sel.gates||[]).length}건)`:'';
+ $('tn-gates').innerHTML=sel?(sel.gates||[]).map(g=>`<tr data-key="${E(g.key)}" data-gate="${E(g.gate)}"><td>${E(g.key)}</td><td class="num" data-c="from">${tv(g.from)}</td><td class="num" data-c="to">${tv(g.to)}</td><td>${E(g.gate)}</td><td data-c="why">${E(g.why)}</td><td class="num">${n2(g.score)}</td><td class="num">${g.n??'-'}</td><td class="num">${n2(g.sum)}</td></tr>`).join('')||'<tr><td colspan="8" class="mut">버린 값이 없습니다.</td></tr>':'<tr><td colspan="8" class="mut">보여 줄 줄이 없습니다.</td></tr>';
+ {const p=tnPre();$('tn-pre').innerHTML='지금 값(L001 자동매매 설정): '+preTxt(p)}
+ $('tn-bad').hidden=!st.bad}
+/* 지금 값 = L001의 lux_fauto(봇 화면 faInit·faCfg와 같은 판정): 프리셋 값 + 증거금(mg)·배율(lev). 없거나 망가졌으면 srv + "기본값 사용" */
+function tnPre(){let o=null;try{o=JSON.parse(localStorage.getItem('lux_fauto'))}catch{}
+ const mx=(app.S&&app.S.ex&&app.S.ex.cfg&&app.S.ex.cfg.maxLev)??20;
+ const good=o&&typeof o==='object'&&o.who===1&&typeof o.p==='string'&&Object.prototype.hasOwnProperty.call(LuxSig.PRESETS,o.p)&&typeof o.on==='boolean'&&typeof o.mg==='string'&&typeof o.lev==='string'
+  &&/^\d+(\.\d{1,6})?$/.test(o.mg)&&Number(o.mg)>0&&/^\d+$/.test(o.lev)&&Number(o.lev)>=1&&Number(o.lev)<=mx;
+ let name,mg,lev;
+ if(good){name=o.p;mg=Number(o.mg);lev=Number(o.lev)}else{name=LuxSig.DEFAULT;const p=LuxSig.preset(name);mg=Number(p.mg);lev=Math.min(p.lev,mx)}
+ const cfg=Object.assign({},LuxTuner.DEMOCFG,LuxSig.preset(name),{mg,lev});
+ return{name,mg,lev,dflt:!good,cfg}}
+const preTxt=p=>p?`${E(p.name)} · 증거금 ${n2(p.mg)} · ${p.lev}배${p.dflt?' <b class="tn-dflt">기본값 사용</b>':''}`:'-';
+async function tnBars(cutoff){
+ const m=new Map();let end=cutoff*1000-1;
+ for(let i=0;i<3;i++){
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),12000);let j;
+  try{const r=await fetch(`https://api.bybit.com/v5/market/kline?category=linear&symbol=BTCUSDT&interval=15&limit=1000&end=${end}`,{signal:ac.signal});j=await r.json()}finally{clearTimeout(to)}
+  const l=j&&j.retCode===0&&j.result&&j.result.list;if(!Array.isArray(l))throw new Error('시세 응답이 맞지 않습니다');
+  if(!l.length)break;let old=Infinity;
+  for(const x of l){const t=+x[0];if(!(t>0))continue;old=Math.min(old,t);m.set(t,{time:t/1000,open:+x[1],high:+x[2],low:+x[3],close:+x[4],volume:+x[5]})}
+  end=old-1;tnProg(true,`캔들 받는 중 ${i+1}/3 (${m.size}봉)`,i*10)}
+ const a=[...m.values()].sort((x,y)=>x.time-y.time);if(a.length<260)throw new Error('받은 봉이 모자랍니다 ('+a.length+'봉)');return a}
+function tnSave(st){if(!LuxTuner.save(st))throw new Error('저장하지 못했습니다')}
+function tnSkip(day,why){const st=LuxTuner.load();if(st.bad||LuxTuner.rowAt(st,day))return;const r=LuxTuner.put(st,LuxTuner.skipRow(day,why,Date.now()));if(r.ok)tnSave(r.state)}
+/* 한 날 계산: 캔들 받기 → 조각내어 돌리기(진행 줄) → 이력에 쌓기. 못 받으면 "안 돌림" */
+async function tnRun(day,auto){
+ if(tnBusy)return;tnBusy=true;tnSt('run');tnDraw(LuxTuner.load());
+ const cutoff=LuxTuner.cutoffOf(day);let res=null,err=null;const PRE=tnPre();
+ try{
+  tnProg(true,'캔들 받는 중…',0);const arr=await tnBars(cutoff);
+  tnProg(true,'준비 중…',10);
+  const job=LuxTuner.plan({arr,cur:PRE.cfg,cutoff,day:0,N:14,M:5,margin:PRE.mg,gaps:null});
+  await new Promise(done=>{const tick=()=>{try{job.step()}catch(e){err=e;return done()}
+    tnProg(true,job.total?`${job.phase} · ${job.done}/${job.total}`:job.phase,job.total?10+90*job.done/job.total:10);
+    if(job.result===null)setTimeout(tick,0);else{res=job.result;done()}};setTimeout(tick,0)});
+ }catch(e){err=e}
+ try{
+  const st=LuxTuner.load();
+  if(err||!res){const why='안 돌림 · '+((err&&err.message)||'결과 없음');
+   if(auto){tnSkip(day,why);tnMsg(day+' 안 돌림으로 남겼습니다: '+((err&&err.message)||'')+' (이력의 [채우기]로 나중에 채울 수 있습니다)')}else tnMsg(day+' 채우지 못했습니다: '+((err&&err.message)||''));
+  }else{
+   const row=LuxTuner.rowOf(res,{at:Date.now(),src:'A',N:14,M:5,margin:PRE.mg,base:10000,pre:{name:PRE.name,mg:PRE.mg,lev:PRE.lev,dflt:PRE.dflt}}),r=LuxTuner.fill(st,row);
+   TNLAST={day,res};if(r.ok&&r.status!=='이미 있음')tnSave(r.state);
+   tnMsg(r.ok?`${day} 줄을 ${r.status==='채움'?'채웠습니다':'새로 적었습니다'} (기록만 · 설정은 안 바꿈)`:r.why+' '+r.diff.map(d=>d.what).join(', '))}
+ }catch(e){tnMsg('오류: '+e.message)}
+ tnBusy=false;tnProg(false);tnSel=day;tnDraw(LuxTuner.load());tnSt('idle')}
+async function tnBoot(){
+ tnSt('init');tnMsg('학습기 준비 중…');
+ try{await LuxTuner.ready(8000)}catch(e){tnMsg('계산 묶음을 읽지 못했습니다: '+e.message);tnSt('err');return}
+ let st=LuxTuner.load();tnDraw(st);
+ if(st.bad){tnMsg({parse:'저장 자료가 망가져 있어 계산하지 않습니다 (자료는 그대로 둡니다).',v:'저장 자료의 버전이 달라 계산하지 않습니다 (자료는 그대로 둡니다).',shape:'저장 자료의 모양이 달라 계산하지 않습니다 (자료는 그대로 둡니다).'}[st.bad]+' 새로 시작하려면 아래 단추를 누르세요.');tnSt('bad');return}
+ const today=LuxTuner.kstDay(Date.now());
+ /* 쉰 날(마지막 줄과 오늘 사이)은 "안 돌림"으로 남긴다 — 나중에 그 날짜 마감으로 채운다 */
+ const last=LuxTuner.recent(st,1)[0];
+ if(last&&last.day<today){for(let k=1;k<=14;k++){const d=LuxTuner.kstDay(Date.parse(last.day+'T00:00:00+09:00')+k*86400000+3600000);if(d>=today)break;tnSkip(d,'열지 않은 날 · 안 돌림')}}
+ st=LuxTuner.load();tnDraw(st);
+ if(LuxTuner.rowAt(st,today)){tnMsg(`오늘(${today}) 줄이 이미 있어 다시 돌리지 않습니다.`);tnSt('idle');return}
+ await tnRun(today,true)}
+function tnStart(){if(tnStarted)return;tnStarted=true;tnBoot()}
+{const d4=draw;draw=function(){d4();tnStart()}}
+addEventListener('pageshow',e=>{if(e.persisted)tnStarted=false});
+$('tn-hist').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.gv){tnSel=b.dataset.gv;tnDraw(LuxTuner.load())}
+ else if(b.dataset.fill&&OK===1)tnRun(b.dataset.fill,false)};
+$('tn-clear').onclick=()=>{LuxTuner.clear();tnStarted=false;tnStart()};
+function tnShowB(k,html){const r=$('tn-bres');r.dataset.k=k;r.innerHTML=html}
+$('tn-paste-go').onclick=()=>{const st=LuxTuner.load();
+ if(st.bad)return tnShowB('bad','<span class="mi">저장 자료가 망가져 있어 받지 않습니다.</span>');
+ const r=LuxTuner.accept(st,$('tn-paste').value,{});
+ if(r.ok&&r.status!=='이미 있음'){try{tnSave(r.state)}catch(e){return tnShowB('err','<span class="mi">'+E(e.message)+'</span>')}tnSel=r.row.day}
+ const dl=(r.diff||[]).map(d=>`<tr><td>${E(d.what)}</td><td>${tv(d.from)}</td><td>${tv(d.to)}</td></tr>`).join('');
+ tnShowB(r.ok?'ok':'no',`<div class="${r.ok?'pl':'mi'}">${r.ok?E(r.status):'받지 않음'}${r.why?' · '+E(r.why):''}</div>${dl?'<div class="tw"><table class="tn-t"><thead><tr><th>다른 곳</th><th>있는 줄</th><th>붙인 줄</th></tr></thead><tbody>'+dl+'</tbody></table></div>':''}`);
+ tnDraw(LuxTuner.load())};
+$('tn-exp').onclick=()=>{const r=tnSel&&LuxTuner.rowAt(LuxTuner.load(),tnSel);if(r)$('tn-paste').value=LuxTuner.exportJson(r)};
 app.boot();setInterval(()=>{app.sync();drawGf()},3000);
 </script></body></html>
