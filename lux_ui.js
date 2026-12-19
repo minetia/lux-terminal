@@ -54,12 +54,16 @@ function mount(title){const h=$('hd');if(!h)return;
  h.innerHTML=`<div class="band">시험용 · 실제 자산이 아닙니다</div><header class="hd"><a class="logo" href="main.html" aria-label="LUX Terminal 메인으로">${LOGO}<span>LUX <b>Terminal</b></span></a><div class="hr"><span class="chip" id="who"></span><button class="g" id="out" type="button">로그아웃</button></div></header>`;
  if(title){const s=$('subhd');if(s)s.innerHTML=`<a href="main.html">← 메인</a><h1>${E(title)}</h1>`}
  $('out').onclick=leave}
+/* [관리자]는 Lux.isAdm이 참일 때만 그린다(아니면 아예 없음). 머리글 맨 끝(로그아웃 다음) */
+function admMenu(S,id){const hr=document.querySelector('#hd .hr');if(!hr)return;let a=$('adm');
+ if(!Lux.isAdm(S,id)){if(a)a.remove();return}
+ if(a)return;a=document.createElement('a');a.id='adm';a.className='admb';a.href='admin.html';a.textContent='관리자';hr.appendChild(a)}
 function leave(){LuxStore.login.clear();location.replace('login.html')}
 /* 페이지 시작: 로그인 확인 → 머리글 → 저장 불러오기 → 그리기. draw(S,id,member) */
 function boot(o){if(!login()){location.replace('login.html');return null}
  mount(o.title);addEventListener('pageshow',()=>{if(!login())location.replace('login.html')});
  let app;app=LuxStore.app(()=>{const S=app.S,l=login();if(!S||!l)return;const m=Lux.get(S,l.id);if(!m){leave();return}
-  const w=$('who');if(w)w.innerHTML=`${E(m.code)}<small>${E(m.name)}${m.off?' · 정지':''}</small>`;document.body.hidden=false;o.draw(S,l.id,m)},toast);
+  admMenu(S,l.id);const w=$('who');if(w)w.innerHTML=`${E(m.code)}<small>${E(m.name)}${m.off?' · 정지':''}</small>`;document.body.hidden=false;o.draw(S,l.id,m)},toast);
  app.boot();setInterval(()=>app.sync(),o.sync||5000);return app}
 const silent=async f=>{quiet++;try{return await f()}finally{quiet--}};
 return{silent,$,E,N,toast,login,NM,fa,plain,party,fetchBybit,price,priceAge,priceInfo,ticker,COINS,fetchCoins,coin,coinNone,fmtP,btcForQuote,value,history,rowOf,recHtml,mount,leave,boot,usd6}})();

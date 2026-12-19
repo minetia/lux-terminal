@@ -1,3 +1,4 @@
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
 # 3-2 화면 시험: 모의 자동매매 (bot.html). Bybit 시세는 정해 둔 가격으로 대신 답한다.
 import re,json,time
 from playwright.sync_api import sync_playwright
@@ -30,7 +31,7 @@ with sync_playwright() as p:
     errs=[]
     def pg():
         P=cx.new_page();P.on('pageerror',lambda e:errs.append(str(e)));P.on('console',lambda m:m.type=='error' and 'google' not in m.text and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text));return P
-    A=pg();A.goto(U+'admin.html');A.wait_for_selector('#ml tr')
+    A=pg();admhelp.enter(A,U);A.wait_for_selector('#ml tr')
     # 스위치 꺼진 상태 먼저 확인
     M=pg();login(M);M.goto(U+'bot.html'+Q);M.wait_for_selector('#runst:not(:text("—"))')
     M.click('[data-tab=new]');ok('멈췄습니다' in txt(M,'#runst') and M.is_visible('#off-note') and not M.is_visible('#nbody'),'관리자 스위치가 꺼져 있으면 안내만 보이고 만들기 칸은 없음')
@@ -128,7 +129,7 @@ with sync_playwright() as p:
     keys=other.evaluate("Object.keys(localStorage)");ok(all(k.startswith('lux_') for k in keys) and 'lux_bot_lock' in keys,'저장 키는 모두 lux_ ('+', '.join(keys)+')')
     # --- 회사 BTC 부족: 새 브라우저(새 저장소)에서
     cx2=b.new_context(viewport={'width':1280,'height':900},locale='ko-KR');cx2.route('https://api.bybit.com/**',bybit)
-    A2=cx2.new_page();A2.goto(U+'admin.html');A2.wait_for_selector('#ml tr');F2=fund(cx2,A2,who=2);F2.close()
+    A2=cx2.new_page();admhelp.enter(A2,U);A2.wait_for_selector('#ml tr');F2=fund(cx2,A2,who=2);F2.close()
     A2.evaluate("app.run(s=>{for(const e of s.ex.led)if(e.who===0&&e.kind==='seed'&&e.asset==='tBTC')e.amt=1},'')");A2.wait_for_timeout(600)
     M2=cx2.new_page();M2.on('pageerror',lambda e:errs.append(str(e)));login(M2,'L002');M2.goto(U+'bot.html'+Q);M2.wait_for_selector('#tabs');M2.click('[data-tab=new]');M2.wait_for_selector('#nb-go');M2.select_option('#nb-type','dca');M2.fill('#nb-budget','200');M2.fill('#nb-iv','15');M2.fill('#nb-per','100');M2.click('#nb-go');M2.wait_for_selector('#dlg[open]');M2.click('#dy')
     M2.wait_for_selector('#list .bot[data-st=off]');M2.click('[data-tab=list]');M2.click('#list [data-act=on]');M2.wait_for_function("document.querySelector('#list .bot .why.dn')&&document.querySelector('#list .bot').innerText.includes('회사')",timeout=25000)

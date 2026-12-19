@@ -35,17 +35,35 @@ function decide(S,id,ok){const t=S.lux.tx.find(x=>x.id===id);if(!t||t.kind!=='ou
 /* ---- 처음 자료와 회원 ---- */
 const RES0={tUSDT:1000000000000,tBTC:2000000000},CFG0=()=>({luxKrw:30,krwPerUsdt:1400,feeBp:30,quoteSec:15,minLux:100,dayMaxLux:1000000,btcSrc:'bybit',btcManual:0,reserve:{...RES0},futOn:false,maxLev:20,futFeeBp:55,botOn:false,botFeeBp:10,botMax:5,botMinMin:15,botMinDropBp:50});
 const ledAdd=(S,o)=>{const L=S.ex.led;L.push({id:next(L),at:now(),day:today(),acct:'spot',...o})};
-function addMember(S,name){name=String(name??'').trim().slice(0,20);if(!name)fail('이름을 입력하세요.');const id=next(S.members);S.members.push({id,code:code(id),name,off:false,joined:today()});log(S,`시험 회원 추가: ${code(id)} ${name}`);return id}
+function addMember(S,name){name=String(name??'').trim().slice(0,20);if(!name)fail('이름을 입력하세요.');const id=next(S.members);S.members.push({id,code:code(id),name,off:false,adm:false,joined:today()});log(S,`시험 회원 추가: ${code(id)} ${name}`);return id}
 function setOff(S,id,off){const a=get(S,id);if(!a)fail('회원을 찾을 수 없습니다.');a.off=!!off;log(S,`시험 회원 ${off?'정지':'활동 재개'}: ${code(id)} ${a.name}`)}
+/* ---- 관리자 구분. 회원 한 줄의 adm 칸 하나로만 가린다. 메뉴도 admin.html도 isAdm 하나만 쓴다.
+   옛 자료에는 adm 칸이 없다: 없으면 false로 읽되 L001(id 1)만 기본 관리자로 본다 ---- */
+const admDef=id=>id===1;                                   /* 칸이 없는 옛 자료의 기본값 */
+const admOf=m=>!!m&&(m.adm===undefined?admDef(m.id):m.adm===true);
+function isAdm(S,id){if(!S||!Array.isArray(S.members))return false;const n=Number(id);if(!Number.isInteger(n)||n<=0)return false;return admOf(get(S,n))}
+const admIds=S=>S.members.filter(admOf).map(m=>m.id);
+/* 옛 자료 메꾸기: adm 칸이 없는 회원에게 칸을 만들어 준다. 자료를 불러올 때 한 번 부른다 */
+function admFix(S){if(S&&Array.isArray(S.members))for(const m of S.members)if(m.adm===undefined)m.adm=admDef(m.id);return S}
+/* 관리자 올리기·내리기. 바뀌면 true, 이미 그 상태면 false. 마지막 관리자는 내릴 수 없다 */
+function setAdm(S,id,on){const n=Number(id);if(!Number.isInteger(n)||n<=0)fail('회원을 찾을 수 없습니다.');const a=get(S,n);if(!a)fail('회원을 찾을 수 없습니다.');
+ admFix(S);on=!!on;if(admOf(a)===on)return false;
+ if(on&&a.off)fail('활동이 정지된 회원은 관리자로 올릴 수 없습니다.');
+ if(!on&&admIds(S).length<=1)fail('마지막 관리자는 내릴 수 없습니다. 먼저 다른 회원을 관리자로 올리세요.');
+ a.adm=on;log(S,`관리자 ${on?'올림':'내림'}: ${code(n)} ${a.name}`);return true}
 function seed(){const S={v:1,saved:0,members:[],pin:{},lux:{tx:[]},ex:{cfg:CFG0(),led:[],conv:[],pos:[]},audit:[]};
  ledAdd(S,{who:CORP,asset:'tUSDT',amt:RES0.tUSDT,kind:'seed',ref:null});ledAdd(S,{who:CORP,asset:'tBTC',amt:RES0.tBTC,kind:'seed',ref:null});
- for(let i=1;i<=5;i++){const id=addMember(S,'시험 회원 '+i);credit(S,id,10000,'시험용 지급')}log(S,'처음 자료 만듦');return S}
+ for(let i=1;i<=5;i++){const id=addMember(S,'시험 회원 '+i);credit(S,id,10000,'시험용 지급')}
+ get(S,1).adm=true;                                        /* 처음 자료에서는 L001만 관리자 */
+ log(S,'처음 자료 만듦');return S}
 /* ---- 시험용 로그인. 보안이 없는 시험용이다. 비밀번호는 4자리 숫자, 저장은 SHA-256 값만. 정하지 않은 회원은 0000 ---- */
 const PINRE=/^\d{4}$/;
 async function hashPin(id,pin){const d=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode('lux:'+id+':'+pin));return[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function setPin(S,id,hash){if(!get(S,id))fail('회원을 찾을 수 없습니다.');if(!/^[0-9a-f]{64}$/.test(String(hash)))fail('비밀번호 값이 올바르지 않습니다.');S.pin[id]=hash;log(S,`시험 비밀번호 바꿈: ${code(id)}`)}
 async function login(S,c,pin){const m=S.members.find(x=>x.code===String(c??'').trim().toUpperCase());const bad='회원 코드 또는 비밀번호가 맞지 않습니다.';if(!m||!PINRE.test(String(pin)))fail(bad);
  const h=S.pin[m.id],ok=h?h===await hashPin(m.id,String(pin)):String(pin)==='0000';if(!ok)fail(bad);return m.id}
+/* 비밀번호가 아직 기본값 0000인지 알려 준다(확인·강제 변경은 화면 쪽 일). 정하지 않았으면 0000으로 열린다 */
+async function isPin0(S,id){const a=get(S,Number(id));if(!a)return false;const h=S.pin[a.id];return h?h===await hashPin(a.id,'0000'):true}
 /* ---- 시험 장부 (2단계): 현물 변환, 현물↔선물 이체, 시험 자산 채우기. 시험 USDT·BTC를 밖으로 보내는 함수는 없다 ---- */
 const ASSETS=['LUX','tUSDT','tBTC'],DEC={LUX:0,tUSDT:6,tBTC:8},BI=BigInt,E8=100000000n,MAXN=Number.MAX_SAFE_INTEGER;
 const luxPx=cfg=>Number(BI(cfg.luxKrw)*1000000n/BI(cfg.krwPerUsdt));
@@ -408,7 +426,7 @@ function stats(S){const c=S.ex.conv;return{members:S.members.length,conv:c.lengt
 function check(S){try{
  const I=Number.isInteger,T=x=>typeof x==='string',B=x=>typeof x==='boolean',D=x=>/^\d{4}-\d\d-\d\d$/.test(x),A=x=>{if(!x)throw 0},uniq=a=>A(new Set(a.map(x=>x.id)).size===a.length);
  A(S&&S.v===1&&Array.isArray(S.members)&&S.lux&&Array.isArray(S.lux.tx)&&S.ex&&Array.isArray(S.ex.led)&&Array.isArray(S.ex.conv)&&Array.isArray(S.audit)&&S.pin&&typeof S.pin==='object');
- const ids=new Set();for(const a of S.members){A(I(a.id)&&a.id>0&&!ids.has(a.id)&&T(a.name)&&B(a.off)&&a.code===code(a.id));ids.add(a.id)}A(S.members.length);
+ const ids=new Set();for(const a of S.members){A(I(a.id)&&a.id>0&&!ids.has(a.id)&&T(a.name)&&B(a.off)&&(a.adm===undefined||B(a.adm))&&a.code===code(a.id));ids.add(a.id)}A(S.members.length);
  uniq(S.lux.tx);let ext=0;
  for(const t of S.lux.tx){A(I(t.id)&&D(t.day)&&T(t.at)&&I(t.amt)&&t.amt>0&&t.amt<=MAXLUX&&['done','wait','no'].includes(t.st)&&T(t.memo)&&isAddr(t.addr)&&(t.done===undefined||T(t.done)));
   if(t.kind==='in')A((t.from===null||t.from===CORP)&&ids.has(t.to)&&t.st==='done');
@@ -471,6 +489,6 @@ function check(S){try{
  for(const a of S.audit)A(T(a.at)&&T(a.what));
  for(const k in S.pin)A(ids.has(+k)&&/^[0-9a-f]{64}$/.test(S.pin[k]));
  return true}catch{return false}}
-return{SUPPLY,CORP,MAXLUX,corpAddr,hex,isAddr,addr,code,today,now,sum,whole,log,get,owner,bal,corpBal,txOf,credit,send,corpSend,decide,addMember,setOff,seed,check,hashPin,setPin,login,ASSETS,DEC,luxPx,exBal,parse,fmt,quote,convert,xfer,fund,setCfg,stats,botCreate,botOn,botOff,botClose,botTick,botSwitch,botForceOff,botHide,botBal,botView,gridLv,BOTST,
+return{SUPPLY,CORP,MAXLUX,corpAddr,hex,isAddr,addr,code,today,now,sum,whole,log,get,owner,bal,corpBal,txOf,credit,send,corpSend,decide,addMember,setOff,seed,check,hashPin,setPin,login,isAdm,admFix,setAdm,admIds,isPin0,ASSETS,DEC,luxPx,exBal,parse,fmt,quote,convert,xfer,fund,setCfg,stats,botCreate,botOn,botOff,botClose,botTick,botSwitch,botForceOff,botHide,botBal,botView,gridLv,BOTST,
  futOpen,futClose,futTick,futBar,futSig,futView,futPos,futBal,futLock,futLiq,futQty,futFeeOf,futUp,futSwitch,FUTMM,FUTDIV,FUTSTALE}})();
 if(typeof module!=='undefined')module.exports=Lux;

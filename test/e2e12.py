@@ -1,3 +1,4 @@
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
 # 3단계: 관리자 선물 칸 시험 (Bybit은 모의)
 # 1) futOn이 꺼져 있으면 지금 화면·동작이 하나도 바뀌지 않는다
 # 2) 관리자에서 저장한 값(futOn·maxLev·futFeeBp)이 엔진에 그대로 들어간다
@@ -45,7 +46,7 @@ with sync_playwright() as p:
     hosts=set()
     cx.on('request',lambda r:hosts.add(re.sub(r'^(https?://[^/]+).*',r'\1',r.url)))
     A=cx.new_page();A.on('pageerror',lambda e:errs.append('admin:'+str(e)))
-    A.goto(U+'admin.html');A.wait_for_selector('#ml tr')
+    admhelp.enter(A,U);A.wait_for_selector('#ml tr')
     # ---------- 1. 기본값은 꺼짐 ----------
     A.wait_for_function("document.querySelector('#fmax').value!==''")
     ok(A.evaluate('app.S.ex.cfg.futOn')==False,'기본값: app.S.ex.cfg.futOn === false')
@@ -95,7 +96,7 @@ with sync_playwright() as p:
     A.wait_for_function("app.S.ex.cfg.futOn===true&&app.S.ex.cfg.maxLev===10&&app.S.ex.cfg.futFeeBp===80",timeout=15000)
     ok(True,'저장한 값이 엔진에: futOn=true · maxLev=10 · futFeeBp=80 (0.080%)')
     ok(A.inner_text('#f-sw')=='켜짐' and '최대 10배' in A.inner_text('#f-line'),'화면에도 켜짐으로 보임: '+A.inner_text('#f-line'))
-    A.reload();A.wait_for_function("app.S&&app.S.ex.cfg.futOn===true&&document.querySelector('#fmax').value!==''")
+    admhelp.reload(A,U);A.wait_for_function("app.S&&app.S.ex.cfg.futOn===true&&document.querySelector('#fmax').value!==''")
     ok(A.evaluate('app.S.ex.cfg.maxLev')==10 and A.evaluate('app.S.ex.cfg.futFeeBp')==80 and A.input_value('#fmax')=='10' and A.input_value('#ffee')=='0.080','새로고침해도 저장소에 남아 있음')
     # 범위 밖 값은 저장되지 않는다
     clr=lambda pg:pg.evaluate("{const t=document.querySelector('#toast');t.textContent='';t.hidden=true}")
@@ -131,7 +132,7 @@ with sync_playwright() as p:
     M.reload();M.wait_for_selector('#tabs');M.wait_for_function("app.S&&app.S.ex.cfg.futOn===false")
     ok(M.evaluate("(app.S.ex.pos||[]).filter(p=>p.st==='open').length")==1,'다시 꺼도 이미 열린 포지션은 남아 있다')
     # 캡처: PC · 휴대폰
-    A.reload();A.wait_for_function("document.querySelector('#fmax').value!==''")
+    admhelp.reload(A,U);A.wait_for_function("document.querySelector('#fmax').value!==''")
     A.locator('#futc').scroll_into_view_if_needed();A.screenshot(path='/tmp/shots/admin_fut_pc.png')
     A.set_viewport_size({'width':390,'height':844});A.wait_for_timeout(300)
     ovf=A.evaluate("(()=>{const e=document.querySelector('#futc');return [e.scrollWidth>e.clientWidth+1,document.documentElement.scrollWidth>390]})()")

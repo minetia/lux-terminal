@@ -1,3 +1,4 @@
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
 import re,json
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/'
@@ -25,7 +26,7 @@ with sync_playwright() as p:
     errs=[]
     def pg():
         P=cx.new_page();P.on('pageerror',lambda e:errs.append(str(e)));P.on('console',lambda m:m.type=='error' and 'google' not in m.text and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text));return P
-    A=pg();A.goto(U+'admin.html');A.wait_for_selector('#ml tr')
+    A=pg();admhelp.enter(A,U);A.wait_for_selector('#ml tr')
     A.evaluate("app.reset&&0")
     A.select_option('#cm','1');A.fill('#cn','1000');A.click('#cf button');A.wait_for_function("document.querySelector('#ml tr td:nth-child(4)').innerText.replace(/\\D/g,'')=='11000'")
     A.select_option('#fs','tUSDT');A.fill('#fq','100000');A.click('#ff button');A.wait_for_timeout(500)

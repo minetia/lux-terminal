@@ -1,3 +1,4 @@
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
 # 차트 아래 표 [체결 내역]/[거래 이력] 탭 시험 (Bybit은 모의)
 import re,json,math,time
 from playwright.sync_api import sync_playwright
@@ -41,7 +42,7 @@ with sync_playwright() as p:
     cx.route('https://api.bybit.com/v5/market/kline*',kline);cx.route('https://api.bybit.com/v5/market/tickers*',tick)
     errs=[];reqs=[]
     cx.on('request',lambda r:reqs.append(r.url))
-    A=cx.new_page();A.goto(U+'admin.html');A.wait_for_selector('#ml tr')
+    A=cx.new_page();admhelp.enter(A,U);A.wait_for_selector('#ml tr')
     A.evaluate("app.run(s=>{Lux.setCfg(s,{dayMaxLux:0});Lux.botSwitch(s,true);Lux.credit(s,1,2000000,'시험')},'')");A.wait_for_timeout(300)
     M=cx.new_page();M.on('pageerror',lambda e:errs.append(str(e)));M.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
     M.goto(U+'login.html');M.fill('#c','L001');M.fill('#p','0000');M.click('#go');M.wait_for_url('**/main.html')

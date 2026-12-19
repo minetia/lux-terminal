@@ -6,7 +6,8 @@ const LuxStore=(()=>{
 const KEY='lux_terminal_v1',DB='lux_terminal',OS='lux_s',LOGIN='lux_login';
 const db=f=>new Promise((ok,no)=>{const q=indexedDB.open(DB,1);q.onupgradeneeded=()=>q.result.createObjectStore(OS);q.onerror=()=>no(q.error);q.onsuccess=()=>{const d=q.result,t=d.transaction(OS,'readwrite'),v=f(t.objectStore(OS));t.oncomplete=()=>{d.close();ok(v.result)};t.onerror=t.onabort=()=>{d.close();no(t.error)}}});
 const soon=p=>Promise.race([p,new Promise(ok=>setTimeout(ok,1500))]).catch(()=>{});
-const parse=raw=>{try{const j=JSON.parse(raw);return j&&Lux.check(j)?j:null}catch{return null}},age=j=>j?.saved||0;
+/* 불러온 자료는 한 번 메꾼다: 옛 자료에 없는 members의 adm 칸을 채운다(L001만 관리자) */
+const parse=raw=>{try{const j=JSON.parse(raw);return j&&Lux.check(j)?(Lux.admFix?Lux.admFix(j):j):null}catch{return null}},age=j=>j?.saved||0;
 async function newest(){let raw=null;try{raw=localStorage.getItem(KEY)}catch{}const alt=await soon(db(o=>o.get(KEY))),a=parse(raw),b=parse(alt);return{best:age(b)>age(a)?b:a||b,raw:raw||alt}}
 /* 만들어 쓰기: draw(다시 그리기), toast(알림) 를 넘긴다. */
 function app(draw,toast){let S=null,last=0,busy=false;

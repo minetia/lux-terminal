@@ -32,4 +32,47 @@ const T=Lux.seed();Lux.setOff(T,1,true);let e=0;try{Lux.send(T,1,Lux.addr(2),1)}
 const X=Lux.seed();X.lux.tx.push({id:99,day:Lux.today(),at:'x',kind:'move',from:1,to:2,addr:Lux.addr(2),amt:10001,st:'done',memo:''});assert(!Lux.check(X),'잔액이 음수가 되는 자료를 거름');
 const X2=Lux.seed();X2.lux.tx[0].st='wait';assert(!Lux.check(X2),'in 기록이 대기 상태인 자료를 거름');
 const Y=Lux.seed();Y.lux.tx[0].kind='trade';assert(!Lux.check(Y),'모르는 종류를 거름');
-console.log(bad?`실패 ${bad}건`:'전체 통과');process.exit(bad?1:0);
+/* ---- 관리자 구분 (members의 adm 칸) ---- */
+{const A=Lux.seed();
+ assert(Lux.isAdm(A,1)===true,'처음 자료: L001만 관리자');
+ assert([2,3,4,5].every(i=>Lux.isAdm(A,i)===false),'처음 자료: 나머지는 관리자 아님');
+ assert([null,undefined,0,'',NaN,-1,'1x'].every(v=>Lux.isAdm(A,v)===false),'로그인 안 한 상태(id 없음)는 false');
+ assert(Lux.isAdm(A,999)===false,'없는 회원은 false');
+ const nid=Lux.addMember(A,'새 회원');
+ assert(Lux.isAdm(A,nid)===false&&Lux.get(A,nid).adm===false,'addMember로 만든 회원은 관리자 아님');
+ /* 옛 자료: adm 칸이 아예 없는 자료 */
+ const O=JSON.parse(JSON.stringify(Lux.seed()));for(const m of O.members)delete m.adm;
+ assert(Lux.check(O),'adm 칸 없는 옛 자료도 check 통과');
+ assert(Lux.isAdm(O,1)===true&&[2,3,4,5].every(i=>Lux.isAdm(O,i)===false),'옛 자료는 L001만 관리자로 읽힘');
+ Lux.admFix(O);
+ assert(O.members.every(m=>typeof m.adm==='boolean')&&O.members.filter(m=>m.adm).length===1&&Lux.get(O,1).adm===true,'메꾸기: adm 칸이 생기고 L001만 true');
+ assert(Lux.check(O)&&Lux.isAdm(O,1)===true,'메꾼 자료도 check 통과');
+ /* 올리기·내리기 */
+ const B=Lux.seed();
+ assert(Lux.setAdm(B,2,true)===true&&Lux.isAdm(B,2)===true,'관리자 올리기');
+ assert(Lux.setAdm(B,2,true)===false,'이미 관리자면 바뀐 것 없음(false)');
+ assert(Lux.setAdm(B,2,false)===true&&Lux.isAdm(B,2)===false,'관리자 둘일 때 한 명 내려짐');
+ assert(Lux.setAdm(B,2,false)===false,'이미 일반이면 바뀐 것 없음(false)');
+ let er=0,msg='';try{Lux.setAdm(B,1,false)}catch(e){er++;msg=e.message}
+ assert(er===1&&/마지막 관리자/.test(msg),'관리자가 한 명뿐이면 내리기 거절 ('+msg+')');
+ assert(Lux.isAdm(B,1)===true,'거절 뒤에도 L001은 그대로 관리자');
+ let er2=0;for(const v of [999,null,0,'x',1.5])try{Lux.setAdm(B,v,true);er2--}catch{er2++}
+ assert(er2===5,'없는 회원·잘못된 id 올리기 거절');
+ let er3=0;for(const v of [999,null])try{Lux.setAdm(B,v,false);er3--}catch{er3++}
+ assert(er3===2,'없는 회원 내리기 거절');
+ Lux.setOff(B,3,true);let er4=0;try{Lux.setAdm(B,3,true)}catch{er4++}
+ assert(er4===1&&Lux.isAdm(B,3)===false,'정지된 회원은 관리자로 못 올림');
+ assert(Lux.setAdm(B,4,true)===true&&Lux.setAdm(B,1,false)===true&&Lux.isAdm(B,1)===false&&Lux.isAdm(B,4)===true,'관리자가 둘이면 L001도 내려짐');
+ assert(Lux.check(B),'관리자 바꾼 뒤 check');
+ /* 정지된 관리자를 내리는 것은 된다 */
+ const C=Lux.seed();Lux.setAdm(C,2,true);Lux.setOff(C,2,true);
+ assert(Lux.setAdm(C,2,false)===true&&Lux.isAdm(C,2)===false,'정지된 관리자는 내릴 수 있음');
+}
+/* 기본 비밀번호(0000)인지 알려 주는 함수 — 화면에서 쓴다 */
+const P=Lux.seed();
+(async()=>{
+ assert(await Lux.isPin0(P,1)===true,'비밀번호를 정하지 않았으면 0000으로 봄');
+ Lux.setPin(P,1,await Lux.hashPin(1,'1234'));assert(await Lux.isPin0(P,1)===false,'비밀번호를 바꾼 뒤에는 false');
+ Lux.setPin(P,1,await Lux.hashPin(1,'0000'));assert(await Lux.isPin0(P,1)===true,'0000으로 정해 둔 것도 알아냄');
+ assert(await Lux.isPin0(P,999)===false,'없는 회원은 false');
+ console.log(bad?`실패 ${bad}건`:'전체 통과');process.exit(bad?1:0)})();

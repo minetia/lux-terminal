@@ -1,3 +1,4 @@
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
 """2단계 화면 시험: python3 test/e2e2.py (로컬 서버 http://localhost:8765/ 필요, Bybit 시세는 가짜로 대신 답함)"""
 import re,json,time
 from fractions import Fraction
@@ -19,7 +20,7 @@ with sync_playwright() as p:
     cx=b.new_context(viewport={'width':1000,'height':1000},locale='ko-KR');cx.route('https://api.bybit.com/**',bybit)
     def pg():
         P=cx.new_page();P.on('pageerror',lambda e:errs.append(str(e)));P.on('console',lambda m:m.type=='error' and 'ERR_FAILED' not in m.text and 'bybit' not in m.text.lower() and errs.append(m.text));return P
-    A=pg();A.goto(U+'admin.html');A.wait_for_selector('#ml tr')
+    A=pg();admhelp.enter(A,U);A.wait_for_selector('#ml tr')
     ok(txt(A,'#e-usdt').startswith('1,000,000.00')and txt(A,'#e-btc').startswith('20.00000000'),'회사 시험 자산 처음: '+txt(A,'#e-usdt')+' / '+txt(A,'#e-btc'))
     A.fill('#kr','1400');A.click('#kf button');A.wait_for_function("document.querySelector('#kline').innerText.includes('21,428')||document.querySelector('#kline').innerText.includes('0.021428')")
     ok('0.021428' in txt(A,'#kline'),'환율 1,400원 → 1 LUX = 0.021428 시험 USDT')
@@ -92,7 +93,7 @@ with sync_playwright() as p:
     # 초기화
     A.click('#rs');A.wait_for_selector('#rd[open]')
     with A.expect_download() as dl: A.click('#rb')
-    A.fill('#rt','초기화');A.click('#ry');A.wait_for_function("document.querySelector('#e-usdt').innerText.startsWith('1,000,000.00')",timeout=9000);ok(A.evaluate("app.S.ex.conv.length")==0,'초기화: 변환 기록 0건, 회사 시험 자산 처음으로')
+    A.fill('#rt','초기화');A.click('#ry');A.wait_for_url('**/login.html');admhelp.enter(A,U);A.wait_for_function("document.querySelector('#e-usdt').innerText.startsWith('1,000,000.00')",timeout=9000);ok(A.evaluate("app.S.ex.conv.length")==0,'초기화: 변환 기록 0건, 회사 시험 자산 처음으로')
     B.wait_for_function("document.querySelector('#c-usdt').innerText.startsWith('0.00')",timeout=9000);ok(True,'열려 있던 회원 화면도 0으로')
     ok(len(errs)==0,'콘솔 오류 %d건 %s'%(len(errs),'; '.join(errs[:3])))
     b.close()

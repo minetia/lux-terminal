@@ -1,3 +1,4 @@
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
 # 3-3 화면 시험: 관리자 자동매매 칸, 저장 중 클릭 보존, 탭 복제 표지
 import re,json
 from playwright.sync_api import sync_playwright
@@ -21,7 +22,7 @@ with sync_playwright() as p:
     errs=[]
     def pg():
         P=cx.new_page();P.on('pageerror',lambda e:errs.append(str(e)));P.on('console',lambda m:m.type=='error' and 'google' not in m.text and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text));return P
-    A=pg();A.goto(U+'admin.html');A.wait_for_selector('#ml tr')
+    A=pg();admhelp.enter(A,U);A.wait_for_selector('#ml tr')
     # --- 관리자 카드
     ok(A.is_visible('#botc') and '자동매매' in txt(A,'#botc h2'),'관리자 화면에 자동매매 카드')
     ok(txt(A,'#b-sw')=='꺼짐' and txt(A,'#b-swb')=='켜기','전체 스위치 기본값 꺼짐')

@@ -1,3 +1,4 @@
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
 # 체결 표 위치·세로 범위·범위 밖 선 라벨 시험 (Bybit은 모의)
 import re,json,math,time
 from playwright.sync_api import sync_playwright
@@ -41,7 +42,7 @@ with sync_playwright() as p:
     cx.route('https://api.bybit.com/v5/market/kline*',kline);cx.route('https://api.bybit.com/v5/market/tickers*',tick)
     errs=[];reqs=[]
     cx.on('request',lambda r:reqs.append(r.url))
-    A=cx.new_page();A.goto(U+'admin.html');A.wait_for_selector('#ml tr')
+    A=cx.new_page();admhelp.enter(A,U);A.wait_for_selector('#ml tr')
     A.evaluate("app.run(s=>{Lux.setCfg(s,{dayMaxLux:0});Lux.botSwitch(s,true);Lux.credit(s,1,2000000,'시험')},'')");A.wait_for_timeout(300)
     M=cx.new_page();M.on('pageerror',lambda e:errs.append(str(e)));M.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
     M.goto(U+'login.html');M.fill('#c','L001');M.fill('#p','0000');M.click('#go');M.wait_for_url('**/main.html')
@@ -69,7 +70,7 @@ with sync_playwright() as p:
     M.locator('#tabs').scroll_into_view_if_needed();M.screenshot(path='/tmp/shots/create_grid_pct.png')
     M.select_option('#nb-type','dca');M.select_option('#nb-trig','either');M.fill('#nb-drop','1');M.fill('#nb-iv','30');M.fill('#nb-per','50');M.screenshot(path='/tmp/shots/create_dca_either.png')
     # 관리자 설정
-    A.reload();A.wait_for_selector('#bdrop');A.wait_for_function("document.querySelector('#bdrop').value!==''");ok(A.input_value('#bdrop')=='0.50','관리자 화면: 최소 하락률 기본 0.50')
+    admhelp.reload(A,U);A.wait_for_selector('#bdrop');A.wait_for_function("document.querySelector('#bdrop').value!==''");ok(A.input_value('#bdrop')=='0.50','관리자 화면: 최소 하락률 기본 0.50')
     A.fill('#bdrop','1.00');A.click('#bcf button');A.wait_for_function('app.S.ex.cfg.botMinDropBp===100',timeout=15000);ok(A.evaluate('app.S.ex.cfg.botMinDropBp')==100,'관리자 화면에서 최소 하락률 1.00% 저장')
     A.fill('#bdrop','abc');A.click('#bcf button');A.wait_for_function("document.querySelector('#toast').textContent.includes('최소 하락률은 숫자로')&&!document.querySelector('#toast').hidden",timeout=15000);ok(A.evaluate("app.S.ex.cfg.botMinDropBp")==100,'잘못된 값은 저장되지 않음')
     b.close()

@@ -1,3 +1,4 @@
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
 import re,json
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/'
@@ -12,7 +13,7 @@ with sync_playwright() as p:
     cx=b.new_context(viewport={'width':1000,'height':900},locale='ko-KR',permissions=['clipboard-read','clipboard-write'])
     errs=[]
     A=cx.new_page();A.on('pageerror',lambda e:errs.append(str(e)));A.on('console',lambda m:m.type=='error' and errs.append(m.text))
-    A.goto(U+'admin.html');A.wait_for_selector('#ml tr')
+    admhelp.enter(A,U);A.wait_for_selector('#ml tr')
     ok('시험용' in A.inner_text('.band'),'관리자 맨 위 시험용 띠')
     ok('남에게 알리지' in A.inner_text('body'),'관리자 주소 안내 문구')
     cb0=num(A.inner_text('#cb'));ok(cb0==1_000_000_000-50000,f'회사 지갑 처음 LUX {cb0:,}')
@@ -42,7 +43,7 @@ with sync_playwright() as p:
     ok(True,'L001 잔액 10,500')
     A.wait_for_function(f"document.querySelector('#cb').innerText.replace(/\\D/g,'')=='{cb0-1000+500}'",timeout=8000)
     ok(True,'탭 A 새로고침 없이 회사 지갑 +500 (자동 반영)')
-    A.reload();A.wait_for_selector('#ml tr')
+    admhelp.reload(A,U);A.wait_for_selector('#ml tr')
     ok(num(A.inner_text('#cb'))==cb0-500,'탭 A 새로고침 후에도 회사 지갑 '+A.inner_text('#cb'))
     ok('시험 입금' in A.inner_text('#hl'),'관리자 내역에 메모')
     ok('변환' not in A.inner_text('#hl').split('\n')[0] and True,'단순 입금은 변환이 아님')
@@ -70,7 +71,7 @@ with sync_playwright() as p:
     # 로그아웃 후 뒤로
     B.click('#out');B.wait_for_url('**/login.html');B.go_back();B.wait_for_timeout(700);ok('main.html' not in B.url,'로그아웃 후 뒤로 가기: 메인으로 못 돌아감 ('+B.url+')')
     E=cx.new_page();E.goto(U+'login.html');E.fill('#c','L004');E.fill('#p','0000');E.click('#go');E.wait_for_url('**/main.html');E.goto(U+'wallet.html');E.wait_for_selector('#bal:not(:empty)')
-    E.goto(U+'admin.html');E.evaluate("sessionStorage.removeItem('lux_login')");E.go_back();E.wait_for_url('**/login.html');ok('login.html' in E.url,'메인을 거친 뒤 로그아웃 상태로 뒤로 가기 → 로그인으로 보냄 ('+E.url+')')
+    E.goto(U+'main.html');E.evaluate("sessionStorage.removeItem('lux_login')");E.go_back();E.wait_for_url('**/login.html');ok('login.html' in E.url,'메인을 거친 뒤 로그아웃 상태로 뒤로 가기 → 로그인으로 보냄 ('+E.url+')')
     # 두 창 동시 저장: B 로그인 상태 만들고 낡은 상태 저장 시도
     D=cx.new_page();D.goto(U+'login.html');D.fill('#c','L003');D.fill('#p','0000');D.click('#go');D.wait_for_url('**/main.html');D.goto(U+'wallet.html');D.wait_for_selector('#bal:not(:empty)')
     D.evaluate("window._s=app.sync");D.evaluate("window.removeEventListener('focus',()=>{})")
@@ -85,16 +86,16 @@ with sync_playwright() as p:
     ok(m.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"),'휴대폰 폭 가로 스크롤 없음');m.screenshot(path='/tmp/shots/main_mobile.png',full_page=True)
     B2=cx.new_page();B2.goto(U+'login.html');B2.fill('#c','L001');B2.fill('#p','0000');B2.click('#go');B2.wait_for_url('**/main.html');B2.goto(U+'wallet.html');B2.wait_for_selector('#bal:not(:empty)');B2.screenshot(path='/tmp/shots/main_2.png',full_page=True)
     # 시험 장부 초기화
-    A.reload();A.wait_for_selector('#ml tr');A.evaluate("localStorage.setItem('other-site-key','남의 자료')")
+    admhelp.reload(A,U);A.wait_for_selector('#ml tr');A.evaluate("localStorage.setItem('other-site-key','남의 자료')")
     ok(num(A.inner_text('#cb'))!=999_950_000,'초기화 전: 장부가 바뀐 상태')
     A.click('#rs');A.wait_for_selector('#rd[open]');ok(A.is_disabled('#ry') and A.is_disabled('#rt'),'백업 전에는 확인 문구·실행이 막힘')
     with A.expect_download() as dl: A.click('#rb')
     bk=json.load(open(dl.value.path(),encoding='utf-8'));ok(bk['v']==1 and len(bk['lux']['tx'])>5,'백업 파일 내려받음 (기록 %d건)'%len(bk['lux']['tx']))
     A.fill('#rt','아무말');ok(A.is_disabled('#ry'),'확인 문구가 틀리면 실행 막힘')
     A.fill('#rt','초기화');ok(not A.is_disabled('#ry'),'백업+문구 뒤 실행 열림')
-    A.click('#ry');A.wait_for_function("document.querySelector('#cb').innerText.replace(/\\D/g,'')=='999950000'",timeout=8000)
+    A.click('#ry');A.wait_for_url('**/login.html');PIN0=A.evaluate("Object.keys(JSON.parse(localStorage.getItem('lux_terminal_v1')).pin).length");admhelp.enter(A,U);A.wait_for_function("document.querySelector('#cb').innerText.replace(/\\D/g,'')=='999950000'",timeout=8000)
     ok(A.inner_text('#ml').count('10,000')==5 and 'L006' not in A.inner_text('#ml'),'시험 회원 5명 각 10,000 LUX로 돌아감')
-    ok(A.evaluate("app.S.lux.tx.length")==5 and A.evaluate("Object.keys(app.S.pin).length")==0,'기록은 처음 지급 5건만, 시험 비밀번호 초기화')
+    ok(A.evaluate("app.S.lux.tx.length")==5 and PIN0==0,'기록은 처음 지급 5건만, 시험 비밀번호 초기화')
     ok(A.evaluate("localStorage.getItem('other-site-key')")=='남의 자료','다른 키는 그대로')
     ok(all(k.startswith('lux_') or k=='other-site-key' for k in A.evaluate("Object.keys(localStorage)")),'초기화 뒤 키: '+', '.join(A.evaluate("Object.keys(localStorage)")))
     m.wait_for_function("document.querySelector('#bal').innerText.replace(/\\D/g,'')=='10000'",timeout=9000);ok(True,'열려 있던 다른 창(L001 메인)도 10,000으로 바뀜')

@@ -1,3 +1,4 @@
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
 # 4단계: bot.html 오른쪽 패널 시험 (Bybit은 모의)
 # 1) futOn 꺼짐: [내 봇]·[만들기]·[상세] 셋 그대로, [주문]·[반자동]·입력칸 없음
 # 2) 켜짐: [현물 봇]·[선물] 구분 · 선물 탭 넷 · 주문 · 청산 · 넘침·겹침 · 캡처 (자동매매 쪽 자세한 검사는 e2e14.py)
@@ -54,7 +55,7 @@ with sync_playwright() as p:
     errs=[];hosts=set()
     cx.on('request',lambda r:hosts.add(re.sub(r'^(https?://[^/]+).*',r'\1',r.url)))
     A=cx.new_page();A.on('pageerror',lambda e:errs.append('admin:'+str(e)))
-    A.goto(U+'admin.html');A.wait_for_selector('#ml tr');A.wait_for_function("document.querySelector('#fmax').value!==''")
+    admhelp.enter(A,U);A.wait_for_selector('#ml tr');A.wait_for_function("document.querySelector('#fmax').value!==''")
     ok(A.evaluate('app.S.ex.cfg.futOn')==False,'기본값: futOn === false')
     A.evaluate("app.run(s=>{Lux.setCfg(s,{dayMaxLux:0});Lux.botSwitch(s,true);Lux.credit(s,1,2000000,'시험')},'')")
     A.wait_for_function("app.S.ex.cfg.botOn===true&&Lux.bal(app.S,1)>=2000000")

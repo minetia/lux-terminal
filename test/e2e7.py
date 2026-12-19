@@ -1,3 +1,4 @@
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
 # 변환 화면: 보내는 자산 3가지 × 받는 자산 2가지 = 6가지 조합을 화면으로 실제 변환하고, 메인의 "오늘 변환"이 맞게 올라가는지
 import re,json
 from playwright.sync_api import sync_playwright
@@ -16,7 +17,7 @@ with sync_playwright() as p:
     errs=[];P=cx.new_page();P.on('pageerror',lambda e:errs.append(str(e)[:200]))
     P.goto(U+'login.html');P.fill('#c','L001');P.fill('#p','0000');P.click('#go');P.wait_for_url('**/main.html')
     P.wait_for_function("document.querySelector('#td-n').innerText==='0'&&document.querySelector('#td-u').innerText==='0'",timeout=8000);ok(P.inner_text('#td-n')=='0' and P.inner_text('#td-u')=='0','변환 전 오늘 변환은 0건 · 0 LUX')
-    P.goto(U+'admin.html');P.wait_for_selector('#ml tr');P.evaluate("app.run(s=>{Lux.setCfg(s,{dayMaxLux:0});Lux.fund(s,'tBTC',Lux.parse('tBTC','5'));Lux.fund(s,'tUSDT',Lux.parse('tUSDT','900000'))},'')");P.wait_for_timeout(300)
+    admhelp.enter(P,U);P.wait_for_selector('#ml tr');P.evaluate("app.run(s=>{Lux.setCfg(s,{dayMaxLux:0});Lux.fund(s,'tBTC',Lux.parse('tBTC','5'));Lux.fund(s,'tUSDT',Lux.parse('tUSDT','900000'))},'')");P.wait_for_timeout(300)
     P.goto(U+'convert.html');P.wait_for_selector('#cf option',state='attached')
     ok(P.eval_on_selector_all('#cf option','e=>e.map(x=>x.value)')==['LUX','tUSDT','tBTC'],'보내는 자산 목록에 LUX·시험 USDT·시험 BTC 세 가지')
     exp={'LUX':['tUSDT','tBTC'],'tUSDT':['LUX','tBTC'],'tBTC':['LUX','tUSDT']}
@@ -32,7 +33,7 @@ with sync_playwright() as p:
         ok(N(P.inner_text('#td-u'))==tot and tot>0,f'  메인 오늘 변환 {k}건 · {tot:,} LUX 상당 (화면: {P.inner_text("#td-n")}건 {P.inner_text("#td-u")})')
         P.goto(U+'convert.html');P.wait_for_selector('#cf option',state='attached')
     # 한도를 켜면 남은 한도도 맞게
-    P.goto(U+'admin.html');P.wait_for_selector('#ml tr');P.evaluate("app.run(s=>Lux.setCfg(s,{dayMaxLux:100000}),'')");P.wait_for_timeout(300)
+    admhelp.enter(P,U);P.wait_for_selector('#ml tr');P.evaluate("app.run(s=>Lux.setCfg(s,{dayMaxLux:100000}),'')");P.wait_for_timeout(300)
     P.goto(U+'main.html');P.wait_for_function("document.querySelector('#td-r').innerText.includes('LUX')",timeout=8000)
     ok(N(P.inner_text('#td-r'))==100000-tot,f'남은 한도 = 100,000 − {tot:,} → {P.inner_text("#td-r")}')
     # 시세가 끊겨도(가격 없음) 오늘 변환 칸은 그대로
