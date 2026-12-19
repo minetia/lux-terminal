@@ -188,3 +188,11 @@ button,.tile,select,input{min-height:44px}
 .fh{border-top:1px solid var(--bd);padding:8px 0}.fh .ord-ph{flex-wrap:wrap}.fh .ord-ph .mut{font-size:12px;overflow-wrap:anywhere}
 #fa-sigtx{overflow-wrap:anywhere;font-size:14px}#fa-desc{overflow-wrap:anywhere}#fd h2{margin:0 0 8px;font-size:15px}
 .ord-pg b{overflow-wrap:anywhere}
+/* 선물 이력(차트 아래): 표가 넘치면 감싼 칸이 가로로 스크롤한다. 휴대폰에서도 카드로 깨지 않는다 */
+.fillbox .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.fillbox #f-hist,.fillbox #f-fills{width:100%;min-width:560px;table-layout:auto;font-size:13px}
+.fillbox #f-hist{min-width:860px}
+.fillbox #f-hist th,.fillbox #f-hist td,.fillbox #f-fills th,.fillbox #f-fills td{white-space:nowrap;text-align:right;padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}
+.fillbox #f-hist th:first-child,.fillbox #f-hist td:first-child,.fillbox #f-hist th:last-child,.fillbox #f-hist td:last-child,.fillbox #f-fills th:first-child,.fillbox #f-fills td:first-child{text-align:left}
+.fillbox #f-hist th,.fillbox #f-fills th{color:var(--mu);font-weight:600;font-size:12px}.fillbox #f-hist .prog{color:var(--ac)}.fillbox #f-hist tr.op{background:rgba(240,185,11,.04)}
+.fillbox #f-hist .up,.fillbox #f-fills .up{color:var(--up)}.fillbox #f-hist .dn,.fillbox #f-fills .dn{color:var(--dn)}
