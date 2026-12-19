@@ -599,4 +599,97 @@ const atBar=(arr,i,cfg,plus)=>(arr[i].time+(G.TFSEC[cfg.tf]||0)+(plus||0))*1000;
   console.log('  [한살이] '+ev.map((e,k)=>`${k+1}) ${D(e.t)} ${e.side>0?'롱':'숏'} ${e.px/U} ${e.act}${e.closed?' / 청산 '+e.closed.why+' 손익 '+(e.closed.pnl/U).toFixed(2):''}`).join('\n           '));
  }}
 
+/* ===================== 18. 반자동(semi) — pos.semi 칸 =====================
+   반자동: 신호가 났을 때 엔진이 저절로 들어가지 않고, 회원이 [이 신호로 진입]을 눌러
+   [주문] 탭 값으로 여는 것. 화면은 futOpen(..., {semi:true})로 넘긴다.
+   돈 계산은 자동·수동과 똑같다 — semi는 꼬리표 한 칸뿐이다. */
+{const o=(x={})=>Object.assign({margin:1000*U,lev:20,tpPct:3,slPct:3},x);
+ /* (가) semi 칸이 auto와 같은 모양(0/1)으로 들어간다 */
+ {const S=world();
+  const i1=Lux.futOpen(S,1,1,o({semi:true}),tk(1,P0)),p1=S.ex.pos.find(x=>x.id===i1);
+  T(p1.semi===1,'[반자동] semi:true로 열면 pos.semi===1');
+  T(p1.auto===0,'[반자동] 반자동은 auto=0 (자동매매가 연 것이 아니다)');
+  const i2=Lux.futOpen(S,2,-1,o(),tk(1,P0)),p2=S.ex.pos.find(x=>x.id===i2);
+  T(p2.semi===0,'[반자동] semi를 안 주면 pos.semi===0');
+  T(Object.keys(p1).indexOf('semi')===Object.keys(p1).indexOf('auto')+1,'[반자동] semi 칸은 auto 바로 옆에 있다');
+  const i3=Lux.futOpen(S,3,1,o({semi:1}),tk(1,P0));
+  T(S.ex.pos.find(x=>x.id===i3).semi===1,'[반자동] semi:1도 1로 읽는다');
+  const i4=Lux.futOpen(S,4,1,o({semi:false}),tk(1,P0));
+  T(S.ex.pos.find(x=>x.id===i4).semi===0,'[반자동] semi:false는 0');
+  T(okLed(S)&&Lux.check(S),'[반자동] 진입 뒤 장부 합 0 · check 통과');}
+ /* (나) 자동·수동·반자동 셋이 auto/semi 짝으로 갈린다 */
+ {const S=world();
+  Lux.futOpen(S,1,1,o({auto:1,stk:1,tf:'15m'}),tk(1,P0));   /* 자동 */
+  Lux.futOpen(S,2,1,o({semi:true}),tk(1,P0));               /* 반자동 */
+  Lux.futOpen(S,3,1,o(),tk(1,P0));                          /* 수동 */
+  const g=w=>{const p=Lux.futPos(S,w);return p.auto+'/'+p.semi};
+  T(g(1)==='1/0'&&g(2)==='0/1'&&g(3)==='0/0',`[반자동] 자동 1/0 · 반자동 0/1 · 수동 0/0 (${g(1)} · ${g(2)} · ${g(3)})`);
+  T(new Set([g(1),g(2),g(3)]).size===3,'[반자동] 셋이 서로 구별된다');
+  T(Lux.futView(S,2,P0).pos.semi===1&&Lux.futView(S,3,P0).pos.semi===0,'[반자동] futView의 포지션에도 semi가 실린다');
+  T(okLed(S)&&Lux.check(S),'[반자동] 셋이 섞여 있어도 장부 합 0 · check 통과');}
+ /* (다) 옛 장부 — 포지션에 semi 칸이 아예 없어도 check()가 통과하고 false로 읽힌다 */
+ {const S=world();Lux.futOpen(S,1,1,o(),tk(1,P0));Lux.futOpen(S,2,-1,o({auto:1,stk:1,tf:'15m'}),tk(1,P0));
+  for(const p of S.ex.pos)delete p.semi;
+  T(S.ex.pos.every(p=>p.semi===undefined),'[반자동·옛 장부] semi 칸을 지웠다');
+  T(Lux.check(S),'[반자동·옛 장부] semi 칸이 없는 옛 자료도 check 통과');
+  T(!S.ex.pos[0].semi&&!Lux.futPos(S,1).semi,'[반자동·옛 장부] 없으면 거짓(false)으로 읽힌다');
+  /* 저장·복원을 거쳐도 그대로 */
+  const S2=JSON.parse(JSON.stringify(S));T(Lux.check(S2),'[반자동·옛 장부] 저장·복원 뒤에도 check 통과');
+  /* 그 뒤에 새로 열어도 깨지지 않는다 */
+  Lux.futClose(S,1,'수동',P0,tk(2,P0));
+  const id=Lux.futOpen(S,1,1,o({semi:true}),tk(3,P0));
+  T(Lux.futPos(S,1).semi===1&&Lux.check(S),'[반자동·옛 장부] 옛 포지션이 섞여 있어도 새 반자동 진입이 된다');
+  /* 0/1이 아닌 값은 거부한다 */
+  S.ex.pos.find(x=>x.id===id).semi=2;T(!Lux.check(S),'[반자동] semi가 0·1이 아니면 check 실패');}
+ /* (라) 자동매매는 반자동 포지션을 건드리지 않는다 — 수동과 똑같이 본다 */
+ {const cfg=C('srv',{arb:false});
+  const f=findLast(cfg,x=>x.age===0&&!x.blk);
+  T(!!f,'[반자동·자동매매] 갓 확정된 신호 자리를 찾음');
+  if(f){const now=atBar(f.arr,f.i,cfg,60),px=PX(f.arr),side=f.it.side;
+   const run=(open)=>{const S=world();const id=open(S);
+    const r=Lux.futSig(S,f.arr,Object.assign({},cfg,{ib:false,xm:0}),tk(now,px),{},now);
+    return{S,id,r,p:Lux.futPos(S,1)}};
+   /* 반대 방향 반자동 포지션 — 닫지 않고 새로 열지도 않는다 */
+   {const{S,id,r,p}=run(S=>Lux.futOpen(S,1,-side,o({tpPct:0,slPct:0,semi:true}),tk(now-1000,px)));
+    T(!r.closed&&p&&p.id===id&&p.side===-side&&p.st==='open','[반자동·자동매매] 반대 신호가 와도 반자동 포지션은 닫지 않는다');
+    T(r.act==='skip'&&/손으로 연 포지션/.test(r.why||''),`[반자동·자동매매] act=skip이고 수동과 같은 안내가 나온다 (${r.act} · ${r.why})`);
+    T(S.ex.pos.filter(x=>x.who===1&&x.st==='open').length===1,'[반자동·자동매매] 새로 열지도 않는다');
+    T(okLed(S)&&Lux.check(S),'[반자동·자동매매] 장부 합 0 · check 통과');}
+   /* 같은 방향 반자동 포지션 — 역시 건드리지 않는다 */
+   {const{id,r,p}=run(S=>Lux.futOpen(S,1,side,o({tpPct:0,slPct:0,semi:true}),tk(now-1000,px)));
+    T(!r.closed&&p&&p.id===id&&r.act==='skip'&&/손으로 연 포지션/.test(r.why||''),'[반자동·자동매매] 같은 방향 신호에도 건드리지 않는다');}
+   /* 수동일 때와 글자까지 같은 안내 */
+   {const a=run(S=>Lux.futOpen(S,1,-side,o({tpPct:0,slPct:0,semi:true}),tk(now-1000,px))).r;
+    const b=run(S=>Lux.futOpen(S,1,-side,o({tpPct:0,slPct:0}),tk(now-1000,px))).r;
+    T(a.act===b.act&&a.why===b.why,'[반자동·자동매매] 안내가 수동일 때와 글자까지 같다');}
+   /* 확정 봉 청산(futBar)도 반자동은 건드리지 않는다 */
+   {const S=world();const id=Lux.futOpen(S,1,-side,o({tpPct:0,slPct:0,semi:true,tf:cfg.tf}),tk(now-1000,px));
+    const out=Lux.futBar(S,f.arr,cfg.tf,tk(now,px));
+    T(out.closed.length===0&&Lux.futPos(S,1).id===id,'[반자동·자동매매] futBar(확정 봉 청산)도 반자동 포지션을 닫지 않는다');}
+  }}
+ /* (마) futClose·futTick은 반자동 포지션에도 그대로 돈다 — 돈 계산이 수동과 한 치도 다르지 않다 */
+ {const cmp=(extra,px2,why)=>{                       /* 같은 조건을 수동/반자동으로 각각 열고 결과를 견준다 */
+   const mk=(x)=>{const S=world();Lux.futOpen(S,1,1,Object.assign({margin:1000*U,lev:20},extra,x),tk(1,P0));
+    const out=px2?Lux.futTick(S,tk(2,px2)):null,cl=why?Lux.futClose(S,1,why,px2||P0,tk(2,px2||P0)):null;
+    const p=S.ex.pos[0];
+    return{bal:Lux.futBal(S,1),pos:Object.assign({},p,{semi:undefined}),out:JSON.stringify(out),cl:JSON.stringify(cl),ok:okLed(S)&&Lux.check(S)}};
+   const a=mk({}),b=mk({semi:true});
+   return JSON.stringify(a)===JSON.stringify(b)&&a.ok&&b.ok};
+  T(cmp({tpPct:3,slPct:3},92700*U),'[반자동] 익절이 반자동 포지션에도 그대로 (수동과 값이 같다)');
+  T(cmp({tpPct:3,slPct:3},87300*U),'[반자동] 손절이 반자동 포지션에도 그대로');
+  T(cmp({tpPct:0,slPct:0},85000*U),'[반자동] 강제청산이 반자동 포지션에도 그대로');
+  T(cmp({tpPct:0,slPct:0,trOn:1,trBk:0.5},91000*U),'[반자동] 추적이 반자동 포지션에도 그대로');
+  T(cmp({tpPct:0,slPct:0},91000*U,'직접 청산'),'[반자동] 손으로 청산도 그대로 (손익·수수료가 같다)');
+  /* 청산 뒤에도 semi 꼬리표가 남는다 */
+  {const S=world();Lux.futOpen(S,1,1,{margin:1000*U,lev:20,tpPct:0,slPct:0,semi:true},tk(1,P0));
+   Lux.futClose(S,1,'직접 청산',91000*U,tk(2,91000*U));
+   T(S.ex.pos[0].st==='closed'&&S.ex.pos[0].semi===1,'[반자동] 청산한 뒤에도 semi=1이 이력에 남는다');
+   T(okLed(S)&&Lux.check(S),'[반자동] 청산 뒤 장부 합 0 · check 통과');}}
+ /* (바) 자동매매(futSig)가 연 포지션은 늘 semi=0이다 */
+ {const cfg=C('srv',{arb:false,ib:false,xm:0});
+  const f=findLast(cfg,x=>x.age===0&&!x.blk);
+  if(f){const now=atBar(f.arr,f.i,cfg,60),px=PX(f.arr),S=world();
+   const r=Lux.futSig(S,f.arr,cfg,tk(now,px),{},now);
+   T(r.act==='enter'&&Lux.futPos(S,1).auto===1&&Lux.futPos(S,1).semi===0,'[반자동] futSig가 연 포지션은 auto=1 · semi=0');}}}
+
 console.log(`검사 ${n}개`);console.log(bad?`실패 ${bad}건`:'전체 통과');process.exit(bad?1:0);

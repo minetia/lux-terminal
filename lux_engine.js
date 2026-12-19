@@ -282,7 +282,10 @@ const fled=(S,p,kind,amt)=>{if(!amt)return;
  ledAdd(S,{who:p.who,acct:'fut',asset:'tUSDT',amt,kind,ref:p.id,fut:p.id});
  ledAdd(S,{who:CORP,acct:'spot',asset:'tUSDT',amt:-amt,kind,ref:p.id,fut:p.id})};
 function futSwitch(S,on){S.ex.cfg.futOn=!!on;log(S,`선물(모의) 전체 스위치 ${on?'켬':'끔'}`)}
-/* 포지션 열기. o={margin,lev,tpPct,slPct,feeBp,auto,stk,tf,trOn,trBk}. 익절·손절은 가격 변동 %(레버리지 제외) */
+/* 포지션 열기. o={margin,lev,tpPct,slPct,feeBp,auto,semi,stk,tf,trOn,trBk}. 익절·손절은 가격 변동 %(레버리지 제외)
+   auto: 자동매매가 스스로 연 것(1). semi: 신호를 보고 회원이 [이 신호로 진입]을 눌러 연 것(1) = 반자동.
+   둘 다 0이면 수동이다. semi는 꼬리표 한 칸뿐 — 돈 계산(수량·수수료·청산가·정산)은 셋이 똑같다.
+   자동매매는 자기가 연 포지션(auto:1)만 건드린다. 반자동은 수동과 같이 건드리지 않는다(계획서 7장) */
 function futOpen(S,who,side,o,tk){
  const m=get(S,who);if(!m)fail('회원을 찾을 수 없습니다.');if(m.off)fail('활동이 정지된 회원은 포지션을 열 수 없습니다.');
  const k=fcf(S);if(!k.on)fail('관리자가 선물(모의)을 꺼 두었습니다.');
@@ -300,7 +303,7 @@ function futOpen(S,who,side,o,tk){
  const id=next(S.ex.pos),pos={id,who,side,ep,qty,margin,lev,
   tp:futTgt(ep,side,tp3),sl:futTgt(ep,-side,sl3),tp3,sl3,liq:futLiq(ep,side,lev),
   feeBp:bp,feeIn:fee,st:'open',at:now(),day:today(),t:Math.floor(tk.now/1000),atMs:tk.now,tickAt:tk.at,ext:null,live:false,
-  auto:o.auto?1:0,stk:(o.stk===undefined||o.stk===null)?null:o.stk,tf:o.tf||null,
+  auto:o.auto?1:0,semi:o.semi?1:0,stk:(o.stk===undefined||o.stk===null)?null:o.stk,tf:o.tf||null,
   trOn:Number(o.trOn)||0,trBk:Number(o.trBk)||0,
   cf:{stk:!!o.cfStk,stkx:o.cfStkx===undefined?true:!!o.cfStkx,xe:!!o.cfXe}};
  S.ex.pos.push(pos);fled(S,pos,'margin',-margin);fled(S,pos,'fee',-fee);
@@ -419,7 +422,7 @@ function futSig(S,arr,cfg,tk,st,nowMs){
 function futView(S,who,px){ensFut(S);const p=futPos(S,who),free=futBal(S,who),lock=futLock(S,who),up=p?futUp(p,px):0;
  const fee=(p&&px>0)?futFeeOf(p.qty,px,p.feeBp):0;
  return{who,bal:free,margin:lock,up,equity:free+lock+up,hasPx:!!(px>0),
-  pos:p?{id:p.id,side:p.side,ep:p.ep,qty:p.qty,margin:p.margin,lev:p.lev,tp:p.tp,sl:p.sl,liq:p.liq,feeBp:p.feeBp,ext:p.ext,auto:p.auto,stk:p.stk,tf:p.tf,at:p.at}:null,
+  pos:p?{id:p.id,side:p.side,ep:p.ep,qty:p.qty,margin:p.margin,lev:p.lev,tp:p.tp,sl:p.sl,liq:p.liq,feeBp:p.feeBp,ext:p.ext,auto:p.auto,semi:p.semi?1:0,stk:p.stk,tf:p.tf,at:p.at}:null,
   liq:p?p.liq:null,closeFee:fee,roeBp:(p&&px>0)?Number(BI(up)*10000n/BI(p.margin)):0}}
 function stats(S){const c=S.ex.conv;return{members:S.members.length,conv:c.length,convByPair:c.reduce((o,x)=>{const k=x.from+'→'+x.to;o[k]=(o[k]||0)+1;return o},{}),corp:{LUX:corpBal(S),tUSDT:exBal(S,CORP,'spot','tUSDT'),tBTC:exBal(S,CORP,'spot','tBTC')},luxPx:luxPx(S.ex.cfg),waiting:S.lux.tx.filter(t=>t.kind==='out'&&t.st==='wait').length}}
 /* ---- 자료 검사. 맞으면 true ---- */
@@ -473,7 +476,8 @@ function check(S){try{
  const pid=new Map(PS.map(p=>[p.id,p])),op=new Set();
  for(const p of PS){A(I(p.id)&&ids.has(p.who)&&(p.side===1||p.side===-1)&&I(p.ep)&&p.ep>0&&I(p.qty)&&p.qty>0&&I(p.margin)&&p.margin>0
    &&I(p.lev)&&p.lev>=1&&p.lev<=1000&&I(p.liq)&&p.liq>0&&I(p.tp)&&p.tp>=0&&I(p.sl)&&p.sl>=0&&I(p.feeBp)&&p.feeBp>=0&&p.feeBp<=1000
-   &&I(p.feeIn)&&p.feeIn>=0&&['open','closed'].includes(p.st)&&T(p.at)&&D(p.day)&&(p.ext==null||p.ext>0)&&(p.tf==null||T(p.tf)));
+   &&I(p.feeIn)&&p.feeIn>=0&&['open','closed'].includes(p.st)&&T(p.at)&&D(p.day)&&(p.ext==null||p.ext>0)&&(p.tf==null||T(p.tf))
+   &&(p.semi===undefined||p.semi===0||p.semi===1));   /* semi 칸이 없는 옛 자료는 그대로 통과(없으면 0으로 읽는다) */
   A(p.liq===futLiq(p.ep,p.side,p.lev));                                   /* 청산가는 지시서 6.7 공식과 늘 같아야 한다 */
   if(p.st==='open'){A(!op.has(p.who));op.add(p.who)}
   else A(I(p.cpx)&&p.cpx>0&&T(p.why)&&I(p.pnl)&&p.pnl>=-p.margin&&I(p.feeOut)&&p.feeOut>=0)}

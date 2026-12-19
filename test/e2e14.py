@@ -197,7 +197,7 @@ with sync_playwright() as p:
     chk(M,'PC 켜짐 [자동 상세]')
     # ---------- 5. 반자동 ----------
     M.click('#tabs [data-tab=semi]')
-    ok('5단계에서' in M.inner_text('#pane-semi'),'[반자동]에 "5단계에서" 표시: '+M.inner_text('#pane-semi').strip())
+    ok(M.evaluate("!!document.querySelector('#pane-semi #sm-go')"),'[반자동]에 [이 신호로 진입] 단추가 있다(5단계)')
     # ---------- 6. 현물 봇 쪽: 기존 세 탭 그대로 ----------
     M.click('#seg [data-seg=spot]')
     M.wait_for_function("document.querySelectorAll('#tabs [data-tab]').length===3")

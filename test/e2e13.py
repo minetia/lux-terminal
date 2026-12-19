@@ -151,7 +151,7 @@ with sync_playwright() as p:
     ok(M.evaluate("localStorage.getItem('lux_right_tab')")=='auto','탭 선택이 lux_right_tab 에 저장: auto')
     M.click('[data-tab=adetail]');ok(M.evaluate("!document.querySelector('#pane-fadetail').hidden&&!!document.querySelector('#fd-set')"),'[자동 상세]가 돈다')
     M.click('[data-tab=semi]');M.wait_for_function("!document.querySelector('#pane-semi').hidden")
-    ok('5단계에서' in M.inner_text('#pane-semi'),'[반자동]은 "5단계에서" 표시: '+M.inner_text('#pane-semi').strip())
+    ok(M.evaluate("!!document.querySelector('#pane-semi #sm-go')"),'[반자동]에 [이 신호로 진입] 단추가 있다(5단계)')
     M.reload();M.wait_for_selector('#pane-semi:not([hidden])',timeout=20000);ok(True,'새로고침 뒤에도 마지막 탭([반자동]) 유지')
     M.click('[data-tab=order]');M.wait_for_selector('#pane-order:not([hidden])')
     # 캡처 · 넘침·겹침 (켜짐)

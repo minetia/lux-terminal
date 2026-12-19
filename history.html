@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 전체 내역</title>
-<link rel="stylesheet" href="lux_ui.css?v=edc1713a"></head>
+<link rel="stylesheet" href="lux_ui.css?v=24195388"></head>
 <body hidden>
 <div id="hd"></div>
 <main class="wrap"><div class="sub" id="subhd"></div>
@@ -8,7 +8,7 @@
 <div id="hl"></div><div class="mut" id="none" hidden>내역이 없습니다.</div><button class="g full" id="more" style="margin-top:10px" hidden>더 보기</button></section>
 </main>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=62c3096e"></script><script src="lux_store.js?v=2e971b00"></script><script src="lux_ui.js?v=aba6f879"></script>
+<script src="lux_engine.js?v=8cb85b53"></script><script src="lux_store.js?v=2e971b00"></script><script src="lux_ui.js?v=aba6f879"></script>
 <script>
 const{$}=LuxUI;let show=20,cur=null;
 function render(){if(!cur)return;const[S,id]=cur,f=$('flt').value,all=LuxUI.history(S,id).filter(h=>f==='all'||h.k===f),rows=all.slice(0,show);
