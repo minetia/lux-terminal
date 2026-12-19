@@ -1,6 +1,6 @@
 # 4단계: bot.html 오른쪽 패널 시험 (Bybit은 모의)
 # 1) futOn 꺼짐: [내 봇]·[만들기]·[상세] 셋 그대로, [주문]·[반자동]·입력칸 없음
-# 2) 켜짐: 탭 넷 · 주문 · 청산 · 넘침·겹침 · 캡처
+# 2) 켜짐: [현물 봇]·[선물] 구분 · 선물 탭 넷 · 주문 · 청산 · 넘침·겹침 · 캡처 (자동매매 쪽 자세한 검사는 e2e14.py)
 import re,json,math,time,os
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/'
@@ -105,7 +105,7 @@ with sync_playwright() as p:
     M.wait_for_function("Lux.futBal(app.S,1)>=500000000",timeout=15000)
     M.wait_for_function("document.querySelectorAll('#tabs [data-tab]').length===4",timeout=20000)
     ok(True,'화면을 연 채 관리자가 켜면 다음 그리기에서 탭이 넷이 된다')
-    ok(M.evaluate(TABS)=='주문,자동매매,자동 상세,반자동','탭 넷: '+M.evaluate(TABS))
+    ok(M.evaluate(TABS)=='주문,자동매매,자동 상세,반자동' and M.evaluate("[...document.querySelectorAll('#seg [data-seg]')].map(b=>b.innerText.trim()).join()")=='현물 봇,선물','탭 넷 + 맨 위 [현물 봇]·[선물] 구분: '+M.evaluate(TABS))
     ok(M.evaluate("document.querySelector('#tabs .on').dataset.tab")=='order' and M.evaluate("!document.querySelector('#pane-order').hidden"),'기본 탭은 [주문]')
     ok(M.evaluate("localStorage.getItem('lux_right_tab')")=='order','lux_right_tab = order')
     M.reload();M.wait_for_selector('#pane-order:not([hidden])',timeout=20000);M.wait_for_function("LuxUI.price&&LuxUI.price()>0",timeout=15000)
@@ -143,16 +143,13 @@ with sync_playwright() as p:
     M.wait_for_function("!document.querySelector('#toast').hidden&&document.querySelector('#toast').innerText.includes('부족')",timeout=15000)
     ok(True,'잔고보다 큰 증거금: 엔진 까닭 토스트: '+M.inner_text('#toast'))
     M.fill('#o-margin','')
-    # 자동매매 · 자동 상세 · 반자동
-    M.click('[data-tab=auto]');M.wait_for_function("!document.querySelector('#pane-list').hidden")
-    ok(M.evaluate("!!document.querySelector('#newbtn')&&document.querySelector('#bot-%d')!==null&&document.querySelector('#pane-order').hidden"%bid),'[자동매매]에 새 봇 단추와 봇 목록')
-    M.click('#newbtn');M.wait_for_function("!document.querySelector('#pane-new').hidden");M.wait_for_selector('#nb-go')
-    ok(M.evaluate("document.querySelector('#newbar').nextElementSibling.id=='pane-new'"),'[새 봇]을 누르면 만들기 칸이 펼쳐진다')
-    M.click('#newbtn');M.wait_for_function("document.querySelector('#pane-new').hidden")
+    # 자동매매 · 자동 상세 · 반자동 (현물 봇은 [현물 봇] 쪽에만 있다 — 자세한 검사는 e2e14.py)
+    M.click('[data-tab=auto]');M.wait_for_function("!document.querySelector('#pane-fauto').hidden")
+    ok(M.evaluate("document.querySelectorAll('.tright .bot[data-bid]').length")==0 and M.evaluate("document.querySelector('#pane-order').hidden&&document.querySelector('#pane-list').hidden"),'[자동매매]에 현물 봇 카드가 없다')
     ok(M.evaluate("localStorage.getItem('lux_right_tab')")=='auto','탭 선택이 lux_right_tab 에 저장: auto')
-    M.click('[data-tab=adetail]');ok(M.evaluate("!document.querySelector('#pane-detail').hidden&&!!document.querySelector('#d-ret')"),'[자동 상세]가 돈다')
+    M.click('[data-tab=adetail]');ok(M.evaluate("!document.querySelector('#pane-fadetail').hidden&&!!document.querySelector('#fd-set')"),'[자동 상세]가 돈다')
     M.click('[data-tab=semi]');M.wait_for_function("!document.querySelector('#pane-semi').hidden")
-    ok(M.inner_text('#pane-semi').strip()=='준비 중입니다','[반자동]은 "준비 중입니다" 한 줄만')
+    ok('5단계에서' in M.inner_text('#pane-semi'),'[반자동]은 "5단계에서" 표시: '+M.inner_text('#pane-semi').strip())
     M.reload();M.wait_for_selector('#pane-semi:not([hidden])',timeout=20000);ok(True,'새로고침 뒤에도 마지막 탭([반자동]) 유지')
     M.click('[data-tab=order]');M.wait_for_selector('#pane-order:not([hidden])')
     # 캡처 · 넘침·겹침 (켜짐)
@@ -162,8 +159,6 @@ with sync_playwright() as p:
     chk(M,'휴대폰 켜짐 [주문]');M.locator('#tabs').scroll_into_view_if_needed();M.screenshot(path='/tmp/shots/fut_phone_on.png')
     for t in ['auto','adetail','semi']:
         M.click('[data-tab=%s]'%t);chk(M,'휴대폰 켜짐 [%s]'%t)
-    M.click('#newbtn') if False else None
-    M.click('[data-tab=auto]');M.click('#newbtn');M.wait_for_selector('#nb-go');chk(M,'휴대폰 켜짐 [자동매매·새 봇 펼침]')
     M.click('[data-tab=order]');M.fill('#o-margin','100');M.fill('#o-lev','10');M.click('#o-long');M.wait_for_function("(app.S.ex.pos||[]).filter(p=>p.st==='open').length===1",timeout=15000)
     M.wait_for_selector('#op-liq');chk(M,'휴대폰 켜짐 [주문] 포지션');M.locator('#tabs').scroll_into_view_if_needed();M.screenshot(path='/tmp/shots/fut_phone_on_pos.png')
     M.click('#o-close');M.wait_for_function("(app.S.ex.pos||[]).filter(p=>p.st==='open').length===0")

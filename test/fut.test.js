@@ -367,10 +367,120 @@ const atBar=(arr,i,cfg,plus)=>(arr[i].time+(G.TFSEC[cfg.tf]||0)+(plus||0))*1000;
  if(g){const now=atBar(g.arr,g.i,cfg,60),S=world();
   const r=Lux.futSig(S,g.arr,Object.assign({},cfg,{ib:false}),tk(now,PX(g.arr)),{},now);
   T(r.act==='skip'&&/배열 필터/.test(r.why)&&Lux.futPos(S,1)===null,`배열 필터가 막으면 진입 안 함 (${r.why})`)}
+ /* ⚠ 배열 필터가 **새 진입**을 막아도, 들고 있던 **반대 포지션**은 '신호 반전'으로 청산해야 한다.
+    근거(btc-pon 실제 기록): 12-17 01:45 롱 신호가 배열 −1 때문에 막혔는데,
+    그때 들고 있던 숏은 '신호 반전'으로 +57.25에 청산됐다. */
+ if(g){const side=g.it.side,now=atBar(g.arr,g.i,cfg,60),S=world();
+  Lux.futOpen(S,1,-side,{margin:1000*U,lev:20,tpPct:0,slPct:0,auto:1,stk:-side,tf:'15m',cfStk:true},tk(now-1000,PX(g.arr)));
+  const r=Lux.futSig(S,g.arr,Object.assign({},cfg,{ib:false,xm:0}),tk(now,PX(g.arr)),{},now);
+  T(!!(r.closed&&r.closed.why==='신호 반전'),`배열 필터가 막아도 반대 포지션은 '신호 반전'으로 청산한다 (${r.act} · ${r.why})`);
+  T(Lux.futPos(S,1)===null,'청산 뒤 새 진입은 하지 않는다 (필터가 막았으므로)');
+  T(/배열 필터/.test(r.why||''),'까닭에 배열 필터가 적힌다');
+  T(okLed(S),'그래도 장부는 맞는다');}
+ /* 같은 방향 포지션은 필터가 막아도 그대로 들고 있는다 */
+ if(g){const side=g.it.side,now=atBar(g.arr,g.i,cfg,60),S=world();
+  Lux.futOpen(S,1,side,{margin:1000*U,lev:20,tpPct:0,slPct:0,auto:1,stk:side,tf:'15m',cfStk:true},tk(now-1000,PX(g.arr)));
+  const r=Lux.futSig(S,g.arr,Object.assign({},cfg,{ib:false,xm:0}),tk(now,PX(g.arr)),{},now);
+  T(!r.closed&&Lux.futPos(S,1)!==null,'같은 방향이면 필터가 막아도 청산하지 않는다');}
+ /* xm 문턱이 먼저다 — 꺾임 폭이 xm보다 작으면 필터와 상관없이 그대로 들고 있는다 */
+ if(g){const side=g.it.side,now=atBar(g.arr,g.i,cfg,60),S=world();
+  Lux.futOpen(S,1,-side,{margin:1000*U,lev:20,tpPct:0,slPct:0,auto:1,stk:-side,tf:'15m',cfStk:true},tk(now-1000,PX(g.arr)));
+  const r=Lux.futSig(S,g.arr,Object.assign({},cfg,{ib:false,xm:999}),tk(now,PX(g.arr)),{},now);
+  T(!r.closed&&Lux.futPos(S,1)!==null&&r.act==='hold','xm 문턱을 못 넘으면 필터가 막든 말든 유지한다');}
  /* futOn이 꺼져 있으면 신호가 나도 열리지 않는다 */
  if(f){const S=world();Lux.futSwitch(S,false);const now=atBar(f.arr,f.i,cfg,60);
   const r=Lux.futSig(S,f.arr,Object.assign({},cfg,{ib:false}),tk(now,PX(f.arr)),{},now);
   T(r.act==='skip'&&/꺼 두었습니다/.test(r.why)&&Lux.futPos(S,1)===null,'futOn이 꺼져 있으면 신호가 나도 진입하지 않는다')}}
+
+/* ========== 12-2. ib(봉 진행 중) 길도 같다 — 필터가 막아도 반대 포지션은 청산 ========== */
+{const cfg=C('srv_stk',{arb:false,ib:true,xm:0,late:0,ibm:1});
+ let F=null;
+ for(let cut=320;cut<CAN.length&&!F;cut++){const arr=CAN.slice(0,cut),b=G.build(arr,cfg),pre=G.preSide(b,cfg);
+  if(!pre.side||!G.gate(pre.side,b,cfg))continue;
+  const all=b.sig.concat(b.blk),latest=all.length?Math.max(...all.map(x=>x.i)):-1;
+  if(latest>=0&&(arr.length-2)-latest<1)continue;        /* 확정 봉 길이 먼저 움직이면 안 된다 */
+  F={arr,side:pre.side}}
+ T(!!F,'ib: 필터가 봉 진행 중 진입을 막는 자리를 찾음');
+ if(F){const arr=F.arr,bar=arr[arr.length-1].time,px=PX(arr);
+  const n1=(bar+60)*1000,n2=n1+20000;                    /* 봉 진행 60초 → 80초, 같은 방향 20초 유지 */
+  const S=world();
+  Lux.futOpen(S,1,-F.side,{margin:1000*U,lev:20,tpPct:0,slPct:0,auto:1,stk:-F.side,tf:'15m',cfStk:true},tk(n1-1000,px));
+  const st={};
+  Lux.futSig(S,arr,cfg,tk(n1,px),st,n1);
+  const r=Lux.futSig(S,arr,cfg,tk(n2,px),st,n2);
+  T(!!(r.closed&&r.closed.why==='신호 반전'),`ib: 필터가 막아도 반대 포지션은 '신호 반전'으로 청산한다 (${r.act} · ${r.why})`);
+  T(Lux.futPos(S,1)===null,'ib: 청산 뒤 새 진입은 하지 않는다');
+  T(okLed(S),'ib: 그래도 장부는 맞는다');
+  /* 같은 방향이면 그대로 들고 있는다 */
+  const S2=world();
+  Lux.futOpen(S2,1,F.side,{margin:1000*U,lev:20,tpPct:0,slPct:0,auto:1,stk:F.side,tf:'15m',cfStk:true},tk(n1-1000,px));
+  const st2={};Lux.futSig(S2,arr,cfg,tk(n1,px),st2,n1);
+  const r2=Lux.futSig(S2,arr,cfg,tk(n2,px),st2,n2);
+  T(!r2.closed&&Lux.futPos(S2,1)!==null,'ib: 같은 방향이면 필터가 막아도 청산하지 않는다');
+  /* 포지션이 없으면 그냥 진입만 안 한다 */
+  const S3=world(),st3={};Lux.futSig(S3,arr,cfg,tk(n1,px),st3,n1);
+  const r3=Lux.futSig(S3,arr,cfg,tk(n2,px),st3,n2);
+  T(Lux.futPos(S3,1)===null&&!r3.closed,'ib: 포지션이 없으면 필터가 막을 때 아무 일도 없다');}}
+
+/* ========== 12-3. 손으로 연 포지션(auto 0)은 자동매매가 건드리지 않는다 ==========
+   자동매매는 자기가 연 포지션(auto:true)만 청산·관리한다.
+   손 포지션이 열려 있으면 닫지도 않고, 새로 열지도 않는다(한 회원에 포지션은 하나뿐이므로). */
+{const cfg=C('srv',{arb:false});
+ const f=findLast(cfg,x=>x.age===0&&!x.blk);
+ T(!!f,'[손 포지션] 갓 확정된 신호 자리를 찾음');
+ if(f){const now=atBar(f.arr,f.i,cfg,60),px=PX(f.arr),side=f.it.side;
+  /* (가) 반대 방향 손 포지션 — 닫지 않는다 */
+  {const S=world();
+   const id=Lux.futOpen(S,1,-side,{margin:1000*U,lev:20,tpPct:0,slPct:0},tk(now-1000,px));   /* auto 안 줌 = 손 */
+   T(Lux.futPos(S,1).auto===0,'[손 포지션] auto를 안 주고 연 포지션은 auto=0이다');
+   const r=Lux.futSig(S,f.arr,Object.assign({},cfg,{ib:false,xm:0}),tk(now,px),{},now);
+   const p=Lux.futPos(S,1);
+   T(!r.closed&&p&&p.id===id&&p.side===-side&&p.st==='open','[손 포지션] 반대 신호가 와도 손으로 연 포지션은 닫지 않는다');
+   T(r.act==='skip'&&/손으로 연 포지션/.test(r.why||''),`[손 포지션] act=skip이고 까닭에 '손으로 연 포지션'이 적힌다 (${r.act} · ${r.why})`);
+   T(S.ex.pos.filter(x=>x.who===1&&x.st==='open').length===1,'[손 포지션] 새로 열지도 않는다');
+   T(okLed(S),'[손 포지션] 장부 합 0 · check 통과')}
+  /* (나) 같은 방향 손 포지션 — 역시 건드리지 않는다 */
+  {const S=world();
+   const id=Lux.futOpen(S,1,side,{margin:1000*U,lev:20,tpPct:0,slPct:0},tk(now-1000,px));
+   const r=Lux.futSig(S,f.arr,Object.assign({},cfg,{ib:false,xm:0}),tk(now,px),{},now);
+   T(!r.closed&&Lux.futPos(S,1).id===id&&r.act==='skip'&&/손으로 연 포지션/.test(r.why||''),
+     `[손 포지션] 같은 방향 신호에도 건드리지 않는다 (${r.act} · ${r.why})`)}
+  /* (다) 자동이 연 포지션은 전처럼 '신호 반전'으로 청산된다 */
+  {const S=world();Lux.futOpen(S,1,-side,{margin:1000*U,lev:20,tpPct:0,slPct:0,auto:1,tf:cfg.tf},tk(now-1000,px));
+   const r=Lux.futSig(S,f.arr,Object.assign({},cfg,{ib:false,xm:0}),tk(now,px),{},now);
+   T(!!(r.closed&&r.closed.why==='신호 반전')&&r.act==='enter'&&Lux.futPos(S,1).side===side,
+     '[손 포지션] 자동이 연 포지션은 전처럼 신호 반전으로 청산하고 반대 진입한다')}
+ }
+ /* (라) ib(봉 진행 중) 길도 같다 */
+ {const cfg2=C('srv',{arb:false,ib:true,xm:0,late:0,ibm:1});
+  let F=null;
+  for(let cut=320;cut<CAN.length&&!F;cut++){const arr=CAN.slice(0,cut),b=G.build(arr,cfg2),pre=G.preSide(b,cfg2);
+   if(!pre.side||pre.blk||G.gate(pre.side,b,cfg2))continue;
+   const all=b.sig.concat(b.blk),latest=all.length?Math.max(...all.map(x=>x.i)):-1;
+   if(latest>=0&&(arr.length-2)-latest<1)continue;       /* 확정 봉 길이 먼저 움직이면 안 된다 */
+   F={arr,side:pre.side}}
+  T(!!F,'[손 포지션·ib] 봉 진행 중 진입이 나는 자리를 찾음');
+  if(F){const arr=F.arr,bar=arr[arr.length-1].time,px=PX(arr),n1=(bar+60)*1000,n2=n1+20000;
+   /* 자리 확인: 포지션이 없으면 그 자리에서 ib 진입이 난다 */
+   {const S=world(),st={};Lux.futSig(S,arr,cfg2,tk(n1,px),st,n1);
+    const r=Lux.futSig(S,arr,cfg2,tk(n2,px),st,n2);
+    T(r.act==='enter'&&r.src==='ib'&&Lux.futPos(S,1),'[손 포지션·ib] 자리 확인 — 포지션이 없으면 봉 진행 중 진입이 난다')}
+   /* 반대 방향 손 포지션 */
+   {const S=world(),st={};
+    const id=Lux.futOpen(S,1,-F.side,{margin:1000*U,lev:20,tpPct:0,slPct:0},tk(n1-1000,px));
+    Lux.futSig(S,arr,cfg2,tk(n1,px),st,n1);
+    const r=Lux.futSig(S,arr,cfg2,tk(n2,px),st,n2);
+    const p=Lux.futPos(S,1);
+    T(!r.closed&&p&&p.id===id&&p.side===-F.side,'[손 포지션·ib] 봉 진행 중에도 손 포지션은 닫지 않는다');
+    T(r.act==='skip'&&/손으로 연 포지션/.test(r.why||''),`[손 포지션·ib] 까닭에 '손으로 연 포지션'이 적힌다 (${r.act} · ${r.why})`);
+    T(S.ex.pos.filter(x=>x.who===1&&x.st==='open').length===1&&okLed(S),'[손 포지션·ib] 새로 열지도 않고 장부도 그대로');}
+   /* 같은 방향 손 포지션 */
+   {const S=world(),st={};
+    const id=Lux.futOpen(S,1,F.side,{margin:1000*U,lev:20,tpPct:0,slPct:0},tk(n1-1000,px));
+    Lux.futSig(S,arr,cfg2,tk(n1,px),st,n1);
+    const r=Lux.futSig(S,arr,cfg2,tk(n2,px),st,n2);
+    T(!r.closed&&Lux.futPos(S,1).id===id&&/손으로 연 포지션/.test(r.why||''),'[손 포지션·ib] 같은 방향이어도 건드리지 않는다');}
+ }}}
 
 /* ===================== 13. 봇 엔진과 따로 돈다 ===================== */
 {const S=world();Lux.botSwitch(S,true);
@@ -443,5 +553,50 @@ const atBar=(arr,i,cfg,plus)=>(arr[i].time+(G.TFSEC[cfg.tf]||0)+(plus||0))*1000;
  T(throws(()=>Lux.futOpen(S,3,1,{margin:1*U,lev:1,tpPct:0,slPct:0},tk(3,P0)),/꺼 두었습니다/),'끄면 새 진입이 막힌다');
  T(Lux.futPos(S,3)!==null,'끄기 전에 연 포지션은 남아 있다');
  Lux.futClose(S,3,'수동 청산',P0,tk(4,P0));T(Lux.futPos(S,3)===null&&okLed(S),'꺼진 뒤에도 열린 포지션은 청산할 수 있다');}
+
+/* ===================== 17. 자동 진입 → '신호 반전' 청산 → 반대 진입 (시계·봉 주입) =====================
+   futOpen/futClose를 직접 부르지 않고, futSig만으로 한살이가 도는지 끝까지 본다.
+   봉은 고정 씨앗 캔들(CAN)을 한 봉씩 늘려 주입하고, 시각은 신호 봉이 닫힌 60초 뒤로 맞춘다(late에 안 걸리게). */
+{const cfg=C('srv',{arb:false,ib:false,xm:0});
+ const S=world(),st={},ev=[];let cls=0;
+ for(let cut=320;cut<CAN.length&&cls<2;cut++){
+  const arr=CAN.slice(0,cut),b=G.build(arr,cfg);
+  if(!b.sig.length)continue;
+  const i=Math.max(...b.sig.map(x=>x.i));
+  if((arr.length-2)-i!==0)continue;                      /* 갓 확정된 신호만 쓴다 */
+  const it=b.sig.find(x=>x.i===i);
+  const inSig=b.sig.some(x=>x.i===i);                    /* 그 자리에 정말 신호가 있는지 시험 안에서 확인 */
+  const now=atBar(arr,i,cfg,60),px=Math.round(arr[i].close*U);   /* 확정 봉 종가로 체결 */
+  const before=Lux.futPos(S,1);
+  const r=Lux.futSig(S,arr,cfg,tk(now,px),st,now);
+  const p=Lux.futPos(S,1);
+  if(r.closed)cls++;
+  ev.push({t:arr[i].time,i,inSig,side:it.side,px,now,act:r.act,why:r.why,closed:r.closed,
+   had:before?before.side:0,pos:p?{id:p.id,side:p.side,auto:p.auto,ep:p.ep,tf:p.tf}:null});
+ }
+ const D=t=>new Date(t*1000).toISOString().replace('T',' ').slice(0,16)+' UTC';
+ T(cls===2,`[한살이] 자동 진입 뒤 반전 청산이 두 번 날 때까지 돌림 (신호 ${ev.length}건 · 청산 ${cls}건)`);
+ if(cls===2){
+  T(ev.every(e=>e.inSig),'[한살이] 쓴 자리는 모두 LuxSig.build().sig 안에 있는 진짜 신호다');
+  T(ev.every(e=>!/묵었/.test(e.why||'')),'[한살이] late 때문에 묵었다고 걸러진 자리가 없다');
+  T(ev.every(e=>e.act==='enter'||e.act==='hold'),'[한살이] 모든 자리에서 진입이거나 같은 방향 유지였다');
+  /* ① 자동 진입 */
+  const e0=ev[0];
+  T(e0.act==='enter'&&e0.pos&&e0.pos.auto===1&&e0.pos.side===e0.side&&e0.pos.ep===e0.px&&!e0.closed,
+    `[한살이 ①] 자동 진입: ${D(e0.t)} ${e0.side>0?'롱':'숏'} ${e0.px/U} (auto=1 · tf=${e0.pos?e0.pos.tf:'?'})`);
+  /* ②③ 반대 신호 → '신호 반전' 청산 → 반대 방향 자동 진입 */
+  const rev=ev.filter(e=>e.closed);
+  T(rev.length===2&&rev.every(e=>e.side===-e.had),'[한살이 ②③] 청산이 난 자리는 모두 들고 있던 것과 반대 방향 신호였다');
+  T(rev.every(e=>e.closed.why==='신호 반전'&&e.closed.px===e.px),
+    `[한살이 ②③] 둘 다 '신호 반전'으로 확정 봉 종가에 청산 (${rev.map(e=>D(e.t)+' '+(e.px/U)+' 손익 '+(e.closed.pnl/U).toFixed(2)).join(' · ')})`);
+  T(rev.every(e=>e.act==='enter'&&e.pos&&e.pos.side===e.side&&e.pos.auto===1),
+    '[한살이 ②③] 청산한 뒤 곧바로 반대 방향으로 자동 진입한다');
+  /* 이력에 사유·가격이 남는가 */
+  const cl=S.ex.pos.filter(p=>p.st==='closed');
+  T(cl.length===2&&cl.every(p=>p.why==='신호 반전'&&p.cpx>0&&p.ep>0&&Number.isInteger(p.pnl)&&p.auto===1&&Number.isInteger(p.closedAt)),
+    `[한살이] 닫힌 포지션 ${cl.length}건에 why='신호 반전'·진입가·청산가·손익·청산 시각이 남는다`);
+  T(okLed(S)&&Lux.check(S),'[한살이] 장부 합 0 · check 통과');
+  console.log('  [한살이] '+ev.map((e,k)=>`${k+1}) ${D(e.t)} ${e.side>0?'롱':'숏'} ${e.px/U} ${e.act}${e.closed?' / 청산 '+e.closed.why+' 손익 '+(e.closed.pnl/U).toFixed(2):''}`).join('\n           '));
+ }}
 
 console.log(`검사 ${n}개`);console.log(bad?`실패 ${bad}건`:'전체 통과');process.exit(bad?1:0);

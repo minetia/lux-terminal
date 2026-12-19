@@ -184,3 +184,7 @@ button,.tile,select,input{min-height:44px}
 .ord-pg{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.ord-pg>div{min-width:0}.ord-pg small{display:block;color:var(--mu);font-size:12px}.ord-pg b{overflow-wrap:anywhere}
 .ord-pos .full{margin-top:10px}#o-nopos{margin-top:12px}.ord-lim{margin-top:12px;font-size:12px}
 #newbar{margin-bottom:10px}#semi-note{padding:8px 0}
+#seg{position:static}
+.fh{border-top:1px solid var(--bd);padding:8px 0}.fh .ord-ph{flex-wrap:wrap}.fh .ord-ph .mut{font-size:12px;overflow-wrap:anywhere}
+#fa-sigtx{overflow-wrap:anywhere;font-size:14px}#fa-desc{overflow-wrap:anywhere}#fd h2{margin:0 0 8px;font-size:15px}
+.ord-pg b{overflow-wrap:anywhere}

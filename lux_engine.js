@@ -341,6 +341,7 @@ function futSig(S,arr,cfg,tk,st,nowMs){
  const b=sg.build(arr,cfg);
  const open=sd=>{try{r.pos=futOpen(S,who,sd,oo(sd),tk);r.act='enter';r.side=sd;r.why=r.src==='ib'?'봉 진행 중 진입':'확정 봉 신호 진입'}
   catch(e){r.act='skip';r.why=r.err=e.message}};
+ const MANU='손으로 연 포지션이 있어 자동매매가 건드리지 않아요 — 한 회원에 포지션은 하나뿐이라 새로 열지도 않아요. 직접 청산하시면 다음 신호부터 자동으로 들어가요';
  const stale=tk&&Number.isInteger(tk.now)&&Number.isInteger(tk.at)&&tk.now-tk.at>FUTSTALE;
  /* ---- 1) 확정 봉 신호: 가장 최근 것 하나 ---- */
  const all=b.sig.concat(b.blk).sort((x,y)=>x.i-y.i),last=all.length?all[all.length-1]:null;
@@ -353,33 +354,47 @@ function futSig(S,arr,cfg,tk,st,nowMs){
    if(st)st.sig=arr[i].time;
    const side=last.side,g=sg.gate(side,b,cfg),act=sg.decide(side,r.blk,cfg),p=futPos(S,who);
    r.side=side;r.src='bar';
+   /* 차례: 시세 멈춤 → 손으로 연 포지션이면 손대지 않음 → 같은 방향이면 유지 → 반대 포지션(xm → 심판 → 청산) → 배열 필터 → 새 진입.
+      자동매매는 **자기가 연 포지션(auto:1)만** 청산·관리한다. 손으로 연 포지션(auto 0)은 반대 신호가 와도 닫지 않는다(2026-12-19).
+      배열 필터(gate)는 **새 진입만** 막는다. 들고 있던 반대 포지션은 '신호 반전'으로 닫는다.
+      근거(btc-pon 실제 기록): 12-17 01:45 롱 신호가 배열 −1로 막혔는데 들고 있던 숏은 '신호 반전' +57.25로 청산됐다.
+      xm(반전 문턱)을 먼저 본다 — 꺾임 폭이 xm보다 작으면 필터와 상관없이 그대로 들고 있는다(semi autoTrade와 같은 차례). */
    if(stale){r.act='skip';r.why='시세가 30초 넘게 멈춰 주문하지 않아요'}
-   else if(g){r.act='skip';r.why=g}
+   else if(p&&!p.auto){r.act='skip';r.why=MANU}    /* 손으로 연 포지션(auto 0)은 닫지도, 새로 열지도 않는다 */
    else if(p&&p.side===side){r.act='hold';r.why='이미 보유 — 유지'}
    else if(p){
     const xm=Number(cfg.xm)||0;
     if(xm>0&&r.mg<xm){r.act='hold';r.why=`반대 신호지만 꺾임 폭 ${r.mg.toFixed(1)} < ${xm} — 유지`}
     else if(act==='skip'){r.act='skip';r.why='심판이 막았어요: '+r.blk}
     else{r.closed=futClose(S,who,'신호 반전',tk&&tk.px,tk);
-     if(act==='exitOnly'){r.act='exitOnly';r.why='청산만 하고 새로 들어가지 않아요 (심판: '+r.blk+')'}
+     if(g){r.act='exitOnly';r.why='청산만 하고 새로 들어가지 않아요 — '+g}
+     else if(act==='exitOnly'){r.act='exitOnly';r.why='청산만 하고 새로 들어가지 않아요 (심판: '+r.blk+')'}
      else open(side)}}
+   else if(g){r.act='skip';r.why=g}
    else if(act==='enter')open(side);
    else{r.act=act==='exitOnly'?'exitOnly':'skip';r.why='심판이 막았어요: '+r.blk}
   }}
  else r.why='진입 신호가 없어요';
  /* ---- 2) 봉 진행 중 진입(ib) — preSide + ibArm. st는 ibArm이 제자리 갱신한다 ---- */
+ /* 확정 봉 길과 같다: 배열 필터(gate)는 **새 진입만** 막고, 들고 있던 반대 포지션은 '신호 반전'으로 닫는다.
+    그래서 ok에서 gate를 빼고 아래에서 따로 본다(2026-12-19). */
  if(cfg.ib&&st){
   const pre=sg.preSide(b,cfg),dec=pre.side?sg.decide(pre.side,pre.blk,cfg):'skip';
-  const ok=!!(pre.side&&pre.ok&&dec==='enter'&&!sg.gate(pre.side,b,cfg));
+  const g2=pre.side?sg.gate(pre.side,b,cfg):null;
+  const ok=!!(pre.side&&pre.ok&&dec==='enter');
   const arm=sg.ibArm(st,nowMs,arr[n-1].time,span,ok?pre.side:0,cfg);
-  r.pre={side:pre.side,mg:pre.mg,blk:pre.blk,ok,arm:!!arm};
+  r.pre={side:pre.side,mg:pre.mg,blk:pre.blk,ok,gate:g2||null,arm:!!arm};
   if(arm&&r.act!=='enter'&&r.act!=='exitOnly'){
    const p=futPos(S,who);
    if(stale){r.act='skip';r.why='시세가 30초 넘게 멈춰 주문하지 않아요'}
+   else if(p&&!p.auto){r.act='skip';r.why=MANU}    /* ib 길도 같다 — 손 포지션은 자동매매가 건드리지 않는다 */
    else if(p&&p.side===pre.side){r.act='hold';r.why='이미 보유 — 유지'}
    else if(p){const xm=Number(cfg.xm)||0;
     if(xm>0&&pre.mg<xm){r.act='hold';r.why=`반대 신호지만 꺾임 폭 ${pre.mg.toFixed(1)} < ${xm} — 유지`}
-    else{r.closed=futClose(S,who,'신호 반전',tk&&tk.px,tk);r.src='ib';r.mg=pre.mg;open(pre.side)}}
+    else{r.closed=futClose(S,who,'신호 반전',tk&&tk.px,tk);r.src='ib';r.mg=pre.mg;
+     if(g2){r.act='exitOnly';r.why='청산만 하고 새로 들어가지 않아요 — '+g2}
+     else open(pre.side)}}
+   else if(g2){r.act='skip';r.why=g2}
    else{r.src='ib';r.mg=pre.mg;open(pre.side)}}}
  return r}
 /* 화면에 보여 줄 값 한 묶음 */

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 모의 자동매매</title>
-<link rel="stylesheet" href="lux_ui.css?v=09ec52ef"><style>.band{display:none}</style></head>
+<link rel="stylesheet" href="lux_ui.css?v=8119218b"><style>.band{display:none}</style></head>
 <body hidden>
 <div id="hd"></div>
 <main class="wrap tm"><div class="sub" id="subhd"></div>
@@ -31,7 +31,7 @@
 </aside></div></main>
 <dialog id="dlg"><p id="dm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="dn" type="button">취소</button><button id="dy" type="button">확인</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7334cd5d"></script><script src="lux_store.js?v=bbe6bd91"></script><script src="lux_ui.js?v=5efc6a53"></script><script src="lux_bot_run.js?v=3d446bc4"></script><script src="lux_hist.js?v=ff1e6b9c"></script><script src="lux_sig.js?v=cb60db1a"></script><script src="lux_chart_lib.js?v=8a330b91"></script><script src="lux_chart.js?v=426c580e"></script>
+<script src="lux_engine.js?v=e65b99c2"></script><script src="lux_store.js?v=bbe6bd91"></script><script src="lux_ui.js?v=5efc6a53"></script><script src="lux_bot_run.js?v=3d446bc4"></script><script src="lux_hist.js?v=ff1e6b9c"></script><script src="lux_sig.js?v=cb60db1a"></script><script src="lux_chart_lib.js?v=8a330b91"></script><script src="lux_chart.js?v=426c580e"></script>
 <script>
 const{$,E,N,toast}=LuxUI;
 const U=v=>Lux.fmt('tUSDT',v),B=v=>Lux.fmt('tBTC',v),sg=v=>(v>0?'+':v<0?'−':'')+U(Math.abs(v)),cls=v=>v>0?'up':v<0?'dn':'';
@@ -59,7 +59,7 @@ function card(S,b){const{v,unk}=figs(S,b),k=ST[b.st],sw=S.ex.cfg.botOn;
  ${b.st==='closed'?`<div class="mut dates">만든 날 <b>${E(String(b.created||'').slice(0,16)||'미확인')}</b> · 종료 날 <b>${E(endAt(S,b))}</b></div>`:''}${reasons(S,b)}<div class="row bb">${btn.join('')}</div></div>`}
 const visBots=()=>myBots().filter(b=>!b.hidden);
 function renderList(){const[S]=cur,bs=visBots(),op=bs.filter(b=>b.st!=='closed').sort((a,c)=>c.id-a.id),cl=bs.filter(b=>b.st==='closed').sort((a,c)=>(c.closedAt||0)-(a.closedAt||0)||c.id-a.id);
- $('list').innerHTML=op.map(b=>card(S,b)).join('');const n=$('none');n.hidden=op.length>0;n.textContent=mode?(cl.length?'운영 중인 봇이 없습니다. [새 봇]으로 만들거나, 아래 종료된 봇을 볼 수 있습니다.':'아직 만든 봇이 없습니다. 위 [새 봇]으로 만들어 보세요.'):cl.length?'운영 중인 봇이 없습니다. [만들기]에서 새로 만들거나, 아래 종료된 봇을 볼 수 있습니다.':'아직 만든 봇이 없습니다. 위 [만들기]에서 만들어 보세요.';
+ $('list').innerHTML=op.map(b=>card(S,b)).join('');const n=$('none');n.hidden=op.length>0;n.textContent=cl.length?'운영 중인 봇이 없습니다. [만들기]에서 새로 만들거나, 아래 종료된 봇을 볼 수 있습니다.':'아직 만든 봇이 없습니다. 위 [만들기]에서 만들어 보세요.';
  const cb=$('closedbox');cb.hidden=!cl.length;$('closed-sum').textContent=`종료된 봇 (${cl.length})`;const h=cl.map(b=>card(S,b)).join('');const el=$('closed-list');if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}}
 function renderNew(){const[S]=cur,bs=myBots();const sw=S.ex.cfg.botOn;$('off-note').hidden=sw;$('nbody').hidden=!sw;
  const used=bs.filter(b=>b.st!=='closed').length,mx=S.ex.cfg.botMax??5,mi=S.ex.cfg.botMinMin??15;$('nb-limit').textContent=`봇 ${used}/${mx}개 사용 중 · 분할매수 최소 간격 ${mi}분 · 봇 수수료 ${((S.ex.cfg.botFeeBp??10)/100).toFixed(2)}% · 예산은 현물 계정 시험 USDT에서 봇 계정으로 옮겨집니다.`;$('nb-iv').placeholder=`${mi} 이상`;nameChk()}
@@ -77,7 +77,7 @@ function renderBar(){if(!cur)return;const[S]=cur,st=BotRun.status(S),px=pxNow(),
  const bs=(S.ex.bots||[]),on=bs.filter(b=>b.st==='on').length,mine=bs.filter(b=>b.st==='on'&&b.who===cur[1]).length;$('radm').textContent=`전체 스위치 ${S.ex.cfg.botOn?'켜짐':'꺼짐'} · 켜진 봇 ${on}개 (내 봇 ${mine}개)`;
  const n=LuxChart.candles.length;$('ncd').textContent=n?`캔들 ${n.toLocaleString()}개 · ${LuxChart.iv}`:'캔들 불러오는 중…'}
 /* 상세 */
-function renderDetail(){const[S]=cur,b=myBots().find(x=>x.id===sel);if(!b){$('detail').innerHTML=(mode?'<div class="mut" id="d-none">[자동매매]에서 봇을 고르면':'<div class="mut" id="d-none">[내 봇]에서 봇을 고르면')+' 손익과 체결 내역이 여기에 나옵니다.</div>';return}
+function renderDetail(){const[S]=cur,b=myBots().find(x=>x.id===sel);if(!b){$('detail').innerHTML='<div class="mut" id="d-none">[내 봇]에서 봇을 고르면'+' 손익과 체결 내역이 여기에 나옵니다.</div>';return}
  const{v,unk}=figs(S,b),k=ST[b.st],c=b.cfg,F=(S.ex.bt||[]).filter(f=>f.bot===b.id).sort((a,d)=>d.id-a.id).slice(0,60);
  let setx;if(b.type==='dca'){const nx=b.state.nextAt&&b.st==='on'?new Date(b.state.nextAt).toLocaleTimeString('ko-KR'):'—';const tr=c.trig||'time',dn=tr!=='time'&&b.state.lastPx!=null?Math.floor(b.state.lastPx*(10000-c.dropBp)/10000):null;setx=`매수 조건 ${tr==='time'?'시간 간격':tr==='drop'?'하락률':'둘 중 먼저'} · ${tr==='drop'?'':`간격 ${c.intervalMin}분 · `}${tr==='time'?'':`하락 ${(c.dropBp/100).toFixed(2)}%(직전 매수가 대비) · 하락 매수 ${c.dropMult}배 · 다음 하락 매수가 ${dn==null?'—':U(dn)} · `}1회 ${U(c.perUsdt)} · 익절 ${c.tpBp?'+'+(c.tpBp/100).toFixed(2)+'%':'없음'} · 첫 매수 ${c.firstNow?'켠 즉시':'다음 간격부터'} ${tr==='drop'?'':` · 다음 매수 ${nx}`} · 남은 횟수 ${Math.floor(v.cash/c.perUsdt)}회 · 평균단가 ${b.state.heldSat>0?U(Math.floor(b.state.costU*1e8/b.state.heldSat)):'—'}`}
  else{const hc=b.state.cells.filter(x=>x.held).length;setx=`범위 ${U(c.low)}~${U(c.high)} · ${c.cells}칸(${c.mode==='pct'?'같은 % 간격':'같은 금액 간격'}) · 칸당 ${U(c.perCell)} · 손절 ${c.stopPx?U(c.stopPx):'없음'} · 보유 칸 ${hc}/${c.cells}`}
@@ -100,7 +100,7 @@ $('ftabs').addEventListener('click',e=>{const b=e.target.closest('[data-ft]');if
 $('tzsel').value=tz;$('tzsel').addEventListener('change',()=>{tz=$('tzsel').value;svk(TZ_KEY,tz);if(cur)renderFills()});
 const setHtml=(el,h)=>{if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}};
 /* 체결 내역(한 건씩) · 거래 이력(진입→청산 한 줄), 둘 다 선택한 봇 기준 */
-function renderFills(){const[S]=cur,b=myBots().find(x=>x.id===sel),box=$('fillbox');if(!b){box.hidden=true;$('fp-fills').innerHTML='';$('fp-hist').innerHTML='';$('fp-fills').dataset.h='';$('fp-hist').dataset.h='';return}
+function renderFills(){const[S]=cur,b=bnow(),box=$('fillbox');if(!b){box.hidden=true;$('fp-fills').innerHTML='';$('fp-hist').innerHTML='';$('fp-fills').dataset.h='';$('fp-hist').dataset.h='';return}
  const F=(S.ex.bt||[]).filter(f=>f.bot===b.id).sort((a,d)=>d.id-a.id).slice(0,60),L=['시각','방향','수량 BTC','체결가','금액','수수료','사유','칸 가격 차이'];
  const rows=F.map(f=>{const c=[E(f.at),f.side==='buy'?'매수':'매도',B(f.sat),Lux.fmt('tUSDT',f.px),U(f.usdt),f.feeAsset==='tBTC'?B(f.fee)+' BTC':U(f.fee),E(f.reason)+(f.cell!=null?` · 칸${f.cell+1}`:''),f.slip==null?'—':sg(f.slip)];
   return `<tr>${c.map((x,i)=>`<td data-l="${L[i]}"${i===1?` class="${f.side==='buy'?'up':'dn'}"`:''}>${x}</td>`).join('')}</tr>`}).join('');
@@ -121,22 +121,34 @@ function renderFills(){const[S]=cur,b=myBots().find(x=>x.id===sel),box=$('fillbo
  box.hidden=false;setFt(ftab,false);setHtml($('fp-fills'),h);setHtml($('fp-hist'),hh)}
 /* 선택한 봇 · 탭 */
 function pickSel(){const bs=visBots();if(sel!=null&&bs.some(b=>b.id===sel))return;const op=bs.filter(b=>b.st!=='closed').sort((a,c)=>c.id-a.id),on=op.filter(b=>b.st==='on')[0];sel=(on||op[0]||{}).id??null}
-/* ---- 선물 오른쪽 패널. cfg.futOn 이 켜져 있을 때만 만든다. 꺼져 있으면 아래는 하나도 쓰이지 않고 화면은 그대로다 ---- */
-const RT_KEY='lux_right_tab',RTS=['order','auto','adetail','semi'];
+/* ---- 선물 오른쪽 패널. cfg.futOn 이 켜져 있을 때만 만든다. 꺼져 있으면 아래는 하나도 쓰이지 않고 화면은 그대로다.
+   켜져 있으면 맨 위에 [현물 봇] [선물] 구분이 생긴다. [현물 봇]은 기존 세 탭(list·new·detail) 그대로,
+   [선물]은 자기 코드(order·auto·adetail·semi)와 자기 칸(pane-order·pane-fauto·pane-fadetail·pane-semi)만 쓴다.
+   [선물] 쪽은 lux_engine(futOpen·futClose·futTick·futBar·futSig·futView)과 lux_sig만 부른다. 현물 봇 함수는 부르지 않는다. ---- */
+const RT_KEY='lux_right_tab',SG_KEY='lux_right_seg',FA_KEY='lux_fauto',RTS=['order','auto','adetail','semi'];
 const fo=()=>!!(cur&&cur[0].ex.cfg.futOn);
-let rtab=ldk(RT_KEY,RTS,'order'),newOpen=false,mode=false,tabs0=null;
+let rtab=ldk(RT_KEY,RTS,'order'),seg=ldk(SG_KEY,['spot','fut'],'fut'),mode=false,tabs0=null;
+const inFut=()=>mode&&seg==='fut';
+const bnow=()=>inFut()?null:(myBots().find(x=>x.id===sel)||null);
 const FLIM='서버가 없어 화면이 열려 있는 동안에만 판정합니다. 닫혀 있던 동안의 움직임은 다시 열 때 마지막 가격으로 한 번에 판정합니다.';
-function syncMode(){const f=fo();if(f===mode)return;mode=f;const tb=$('tabs'),pn=$('pane-new'),host=tb.parentNode;
- if(f){tabs0=tb.innerHTML;tb.innerHTML=[['order','주문'],['auto','자동매매'],['adetail','자동 상세'],['semi','반자동']].map(([k,l])=>`<button type="button" data-tab="${k}" role="tab">${l}</button>`).join('');
-  const o=document.createElement('div');o.id='pane-order';o.hidden=true;o.innerHTML=orderHtml();host.insertBefore(o,$('pane-list'));
-  const sm=document.createElement('div');sm.id='pane-semi';sm.hidden=true;sm.innerHTML='<div class="mut" id="semi-note">준비 중입니다</div>';host.insertBefore(sm,$('pane-list'));
-  const nb=document.createElement('div');nb.id='newbar';nb.hidden=true;nb.innerHTML='<button type="button" id="newbtn" class="full">새 봇</button>';host.insertBefore(nb,$('pane-list'));host.insertBefore(pn,$('pane-list'));
-  rtab=ldk(RT_KEY,RTS,'order');if(/^#b\d+$/.test(location.hash))rtab='adetail';setTabF(rtab)}
- else{['pane-order','pane-semi','newbar'].forEach(i=>{const e=$(i);if(e)e.remove()});host.insertBefore(pn,$('pane-detail'));tb.innerHTML=tabs0;newOpen=false;setTab(tab)}}
-function setTabF(t){if(t==='new'){newOpen=true;t='auto'}else if(t==='list'){newOpen=false;t='auto'}else if(t==='detail')t='adetail';if(!RTS.includes(t))t='order';
- rtab=t;svk(RT_KEY,t);document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
- $('pane-order').hidden=t!=='order';$('pane-semi').hidden=t!=='semi';$('newbar').hidden=t!=='auto';$('pane-new').hidden=!(t==='auto'&&newOpen);$('pane-list').hidden=t!=='auto';$('pane-detail').hidden=t!=='adetail';
- $('newbtn').textContent=newOpen?'새 봇 접기':'새 봇';}
+const FTABS=[['order','주문'],['auto','자동매매'],['adetail','자동 상세'],['semi','반자동']];
+const FPANES={order:'pane-order',auto:'pane-fauto',adetail:'pane-fadetail',semi:'pane-semi'};
+function syncMode(){const f=fo();if(f===mode)return;mode=f;const tb=$('tabs'),host=tb.parentNode;
+ if(f){tabs0=tb.innerHTML;
+  const sg=document.createElement('div');sg.className='tabs';sg.id='seg';sg.setAttribute('role','tablist');sg.innerHTML='<button type="button" data-seg="spot" role="tab">현물 봇</button><button type="button" data-seg="fut" role="tab">선물</button>';host.insertBefore(sg,tb);
+  const mk=(id,h)=>{const e=document.createElement('div');e.id=id;e.hidden=true;e.innerHTML=h;host.insertBefore(e,$('pane-list'))};
+  mk('pane-order',orderHtml());mk('pane-fauto',faHtml());mk('pane-fadetail','<div id="fd"></div>');mk('pane-semi','<div class="mut" id="semi-note">5단계에서 만듭니다.</div>');
+  rtab=ldk(RT_KEY,RTS,'order');seg=ldk(SG_KEY,['spot','fut'],'fut');if(/^#b\d+$/.test(location.hash)){seg='spot';tab='detail'}faInit();applyView()}
+ else{['seg','pane-order','pane-fauto','pane-fadetail','pane-semi'].forEach(i=>{const e=$(i);if(e)e.remove()});tb.innerHTML=tabs0;$('hold').hidden=false;setTabS(tab)}}
+function applyView(){const f=seg==='fut';document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.seg===seg));$('hold').hidden=f;
+ $('tabs').innerHTML=f?FTABS.map(([k,l])=>`<button type="button" data-tab="${k}" role="tab">${l}</button>`).join(''):tabs0;
+ if(f)setTabF(rtab);else setTabS(tab)}
+function setTabF(t){if(!RTS.includes(t))t='order';rtab=t;svk(RT_KEY,t);document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+ ['list','new','detail'].forEach(k=>$('pane-'+k).hidden=true);for(const k in FPANES)$(FPANES[k]).hidden=k!==t}
+function setTabS(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));['list','new','detail'].forEach(k=>$('pane-'+k).hidden=k!==t);
+ if(mode)for(const k in FPANES)$(FPANES[k]).hidden=true}
+function setTab(t){if(inFut())setTabF(t);else setTabS(t)}
+/* ---- [주문] ---- */
 function orderHtml(){return `<div class="ord-bal" id="o-bal"></div>
  <div class="mut ord-xf">현물 시험 USDT <b id="o-spot"></b> · <a href="transfer.html" id="o-xf">현물 ↔ 선물 이동</a></div>
  <form id="of" autocomplete="off"><div id="o-in"><div class="ord-g">
@@ -165,16 +177,76 @@ function ordSpec(){const num=(id,l)=>{const t=$(id).value.trim();if(t==='')retur
 async function ordEnter(side){let o;try{o=ordSpec()}catch(x){return toast(x.message)}const tk=tkNow(),me=cur[1];
  await app.run(s=>Lux.futOpen(s,me,side,o,tk),(side>0?'롱':'숏')+' 포지션을 열었습니다. (시험용)');render()}
 async function ordClose(){const tk=tkNow(),me=cur[1];await app.run(s=>Lux.futClose(s,me,'수동 청산',tk&&tk.px,tk),'청산했습니다. (시험용)');render()}
+/* ---- [선물] [자동매매] · [자동 상세]: btc-pon식 신호 자동매매(모의). 프리셋은 LuxSig.PRESETS, 판정은 Lux.futSig ---- */
+const FIV={'1m':'1','5m':'5','15m':'15','30m':'30','1h':'60','4h':'240','1d':'D'},KLU='https://api.bybit.com/v5/market/kline?category=spot&symbol=BTCUSDT';
+const ACT={enter:'진입',hold:'유지',skip:'진입하지 않음',exitOnly:'청산만',none:'신호 없음'};
+let fa=null,faLast=null,fst={},faBusy=false,fc={tf:null,at:0,arr:null};
+const faMax=()=>cur[0].ex.cfg.maxLev??20;
+const faDef=k=>{const p=LuxSig.preset(k);return{who:cur[1],p:k,on:false,mg:String(p.mg),lev:String(Math.min(p.lev,faMax()))}};
+function faInit(){let o=null;try{o=JSON.parse(localStorage.getItem(FA_KEY))}catch{}
+ fa=o&&o.who===cur[1]&&LuxSig.PRESETS[o.p]&&typeof o.on==='boolean'&&typeof o.mg==='string'&&typeof o.lev==='string'?o:faDef(LuxSig.DEFAULT)}
+const faSave=()=>svk(FA_KEY,JSON.stringify(fa));
+function faHtml(){return `<div class="mut ord-xf">선물(모의) 계정의 시험 USDT로만 움직입니다. 현물 봇과는 따로 돕니다.</div>
+ <div class="ord-g"><div class="ord-w"><label for="fa-pre">프리셋</label><select id="fa-pre">${Object.keys(LuxSig.PRESETS).map(k=>{const p=LuxSig.PRESETS[k];return `<option value="${k}">${k} · ${p.tf} · ${p.lev}배${k===LuxSig.DEFAULT?' (기본)':''}</option>`}).join('')}</select></div>
+ <div><label for="fa-mg">증거금 (USDT)</label><input id="fa-mg" inputmode="decimal"></div>
+ <div><label for="fa-lev">레버리지 (1~<span id="fa-max">20</span>)</label><input id="fa-lev" inputmode="numeric"></div></div>
+ <div class="mut ord-note" id="fa-desc"></div><div class="dn ord-note" id="fa-err" hidden></div>
+ <div class="row ord-b"><button type="button" id="fa-on" class="full">켜기</button></div>
+ <div id="fa-pos"></div><div id="fa-sig"></div><div class="mut ord-lim">${FLIM} 자동매매는 자기가 연 포지션만 청산·관리합니다. 손으로 연 포지션이 있으면 건드리지 않고 새로 열지도 않습니다. 직접 청산하면 다음 신호부터 자동으로 들어갑니다. 손으로 연 포지션의 강제청산·익절·손절은 자동매매와 상관없이 계속 판정합니다.</div>`}
+const tfn=v=>v?'켜짐':'꺼짐';
+function faDesc(p){return `봉 ${p.tf} · 신호 ${p.sm} · 배열 필터 ${tfn(p.stk)} · 익절 ${p.tp?p.tp+'%':'없음'} · 손절 ${p.sl?p.sl+'%':'없음'} · 프리셋 배율 ${p.lev}배`}
+function renderFa(){if(!fa)return;const[S,id]=cur,px=pxNow(),p=LuxSig.preset(fa.p),v=Lux.futView(S,id,px),q=v.pos;
+ $('fa-max').textContent=faMax();if(!fa.on&&Number(fa.lev)>faMax()&&document.activeElement!==$('fa-lev')){fa.lev=String(faMax());faSave()}const f=(i,val)=>{const e=$(i);if(e.value!==val&&document.activeElement!==e)e.value=val;e.disabled=fa.on};f('fa-pre',fa.p);f('fa-mg',fa.mg);f('fa-lev',fa.lev);
+ const bt=$('fa-on');bt.textContent=fa.on?'끄기':'켜기';bt.className='full'+(fa.on?' g':'');
+ $('fa-desc').textContent=faDesc(p)+(fa.on?' · 켜져 있는 동안은 바꿀 수 없습니다. 끄고 바꾸세요.':'');
+ setHtml($('fa-pos'),`<div class="ord-pos"><div class="ord-ph"><b>지금 포지션</b><span class="mut">${q?(q.auto?'자동매매':'수동')+' 진입':''}</span></div>`+(q?`<div class="ord-pg"><div><small>방향</small><b id="fa-side" class="${q.side>0?'up':'dn'}">${q.side>0?'롱':'숏'} ${q.lev}배</b></div><div><small>진입가</small><b id="fa-ep">${Lux.fmt('tUSDT',q.ep)}</b></div>
+  <div><small>미실현손익</small><b id="fa-up" class="${v.hasPx?cls(v.up):''}">${v.hasPx?sg(v.up):'시세 없음'}</b></div><div><small>청산가</small><b id="fa-liq">${Lux.fmt('tUSDT',q.liq)}</b></div></div>`:'<div class="mut" id="fa-nopos">열린 포지션이 없습니다.</div>')+'</div>');
+ setHtml($('fa-sig'),faSigHtml())}
+function faSigHtml(){const L=faLast;let b;
+ if(!L)b=fa.on?'아직 판정 전입니다. 다음 확인 때 채워집니다.':'꺼져 있어 판정하지 않습니다.';
+ else{const r=L.r,t=tzf(L.at,tz);
+  if(!r)b=`${t} · ${E(L.why||'판정하지 못했습니다')}`;
+  else b=`${t} · <b>${ACT[r.act]||r.act}</b>${r.side?` (${r.side>0?'롱':'숏'} 신호${r.age!=null?` · ${r.age}봉 전`:''})`:''}${r.closed?' · 반대 포지션을 신호 반전으로 청산':''}<br>${E(r.why||'')}`}
+ return `<div class="ord-pos" id="fa-sigbox"><div class="ord-ph"><b>마지막 신호</b><span class="mut">${fa.on?'켜짐':'꺼짐'}</span></div><div id="fa-sigtx">${b}</div></div>`}
+async function faBars(tf){const n=Date.now();if(fc.tf===tf&&fc.arr&&n-fc.at<10000)return fc.arr;
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);let j;try{const r=await fetch(`${KLU}&interval=${FIV[tf]}&limit=400`,{signal:c.signal,cache:'no-store'});j=await r.json()}finally{clearTimeout(t)}
+ const a=(j&&j.result&&j.result.list||[]).map(k=>({time:Math.floor(+k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4],volume:+k[5]||0})).filter(d=>d.time>0&&d.open>0&&d.high>0&&d.low>0&&d.close>0).sort((x,y)=>x.time-y.time);
+ if(a.length<3)throw new Error('캔들이 모자랍니다');fc={tf,at:n,arr:a};return a}
+function faCfg(){const p=LuxSig.preset(fa.p),mg=Number(fa.mg),lev=Number(fa.lev);
+ if(!/^\d+(\.\d{1,6})?$/.test(fa.mg)||!(mg>0))throw new Error('증거금은 0보다 큰 숫자로 입력하세요.');
+ if(!/^\d+$/.test(fa.lev)||lev<1||lev>faMax())throw new Error(`레버리지는 1~${faMax()} 사이의 정수로 입력하세요.`);
+ return Object.assign(p,{who:cur[1],mg,lev})}
+/* 늘 도는 고리: 열린 선물 포지션이 하나라도 있으면 자동매매 켜짐과 상관없이 강제청산·익절·손절·추적을 본다 */
+let ftBusy=false;
+async function ftStep(){if(!cur||!mode||ftBusy)return;const S=cur[0];if(!(S.ex.pos||[]).some(x=>x.st==='open'))return;
+ const tk=tkNow();if(!tk)return;ftBusy=true;try{await app.run(s=>{Lux.futTick(s,tk)},'')}catch(e){}finally{ftBusy=false}}
+async function faStep(){if(!cur||!mode||!fa||!fa.on||faBusy)return;faBusy=true;try{
+ const tk=tkNow();if(!tk){faLast={at:Date.now(),why:'시세가 없어 판정하지 않았습니다.'};return}
+ const cfg=faCfg();let arr;try{arr=await faBars(cfg.tf)}catch{faLast={at:Date.now(),why:'캔들을 받지 못해 판정하지 않았습니다.'};return}
+ let r=null;const ok=await app.run(s=>{Lux.futBar(s,arr,cfg.tf,tk);r=Lux.futSig(s,arr,cfg,tk,fst,Date.now())},'');
+ faLast=ok&&r?{at:Date.now(),r}:{at:Date.now(),why:'판정하지 못했습니다.'}}
+ catch(e){faLast={at:Date.now(),why:e.message}}finally{faBusy=false}}
+function renderFd(){const[S,id]=cur,p=LuxSig.preset(fa.p),px=pxNow();
+ const pv=[['프리셋',fa.p+(fa.p===LuxSig.DEFAULT?' (기본)':'')],['매매 기준 봉',p.tf],['신호 방식',p.sm],['과매도·과매수',p.os+' · '+p.ob],['꺾임 폭',p.mb],['RSI·스토캐스틱',`${p.pr}·${p.ps}·${p.pk}·${p.pd}`],['EMA200 필터',tfn(p.t200)],['배열 필터',tfn(p.stk)],['배열 변경 청산',tfn(p.stkx)],['EMA 교차 청산',tfn(p.xe)],['반전 문턱(xm)',p.xm],['봉 중간 진입',tfn(p.ib)],['심판',tfn(p.arb)+' · '+p.arbm],['추적 발동·되돌림',p.trOn?`${p.trOn}% · ${p.trBk}%`:'꺼짐'],['익절·손절',`${p.tp?p.tp+'%':'없음'} · ${p.sl?p.sl+'%':'없음'}`],['프리셋 배율·증거금',`${p.lev}배 · ${p.mg} USDT`],['수수료(한쪽)',p.fee+'%'],['내 설정',`증거금 ${fa.mg} USDT · ${fa.lev}배 · ${fa.on?'켜짐':'꺼짐'}`]];
+ const P=(S.ex.pos||[]).filter(x=>x.who===id&&x.auto).sort((a,b)=>b.id-a.id),cl=P.filter(x=>x.st!=='open'),net=x=>x.pnl-(x.feeIn||0)-(x.feeOut||0),tot=cl.reduce((a,x)=>a+net(x),0);
+ const rows=P.slice(0,100).map(x=>{const o=x.st==='open',n=o?null:net(x);return `<div class="fh${o?' op':''}"><div class="ord-ph"><b class="${x.side>0?'up':'dn'}">${x.side>0?'롱':'숏'} ${x.lev}배</b><span class="mut">${tzf(x.atMs,tz)} → ${o?'<b class="prog">진행 중</b>':tzf(x.closedAt,tz)}</span></div>
+  <div class="ord-pg"><div><small>진입가</small><b>${Lux.fmt('tUSDT',x.ep)}</b></div><div><small>청산가격</small><b>${o?'—':Lux.fmt('tUSDT',x.cpx)}</b></div><div><small>사유</small><b>${o?'진행 중':E(x.why)}</b></div><div><small>순손익</small><b class="${o?'':cls(n)}">${o?(v=>v.hasPx?'평가 '+sg(v.up):'시세 없음')(Lux.futView(S,id,px)):sg(n)}</b></div></div></div>`}).join('');
+ setHtml($('fd'),`<h2>선택한 프리셋 설정값</h2><div class="ord-pg" id="fd-set">${pv.map(([l,v])=>`<div><small>${l}</small><b>${E(String(v))}</b></div>`).join('')}</div>
+  <h2 id="fd-title" style="margin-top:14px">자동매매 거래 이력 (${cl.length}건 · 순손익 합계 ${sg(tot)} USDT)</h2><div id="fd-rows">${rows||'<div class="mut" id="fd-none">아직 자동매매 거래가 없습니다.</div>'}</div>
+  <div class="mut ord-lim">순손익은 진입·청산 수수료를 뺀 값입니다. 진행 중 줄의 평가손익은 합계에 넣지 않습니다. 시각은 ${TZN[tz]} 기준입니다.</div>`)}
 document.addEventListener('click',e=>{if(!mode)return;const t=e.target;
+ const sb=t.closest('[data-seg]');if(sb){seg=sb.dataset.seg;svk(SG_KEY,seg);applyView();render();return}
  if(t.closest('#o-long'))ordEnter(1);else if(t.closest('#o-short'))ordEnter(-1);else if(t.closest('#o-close'))ordClose();
- else if(t.closest('#newbtn')){newOpen=!newOpen;setTabF('auto')}});
-document.addEventListener('input',e=>{if(e.target.id==='o-fee')e.target.dataset.t='1'});
-function setTab(t){if(mode)return setTabF(t);tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));['list','new','detail'].forEach(k=>$('pane-'+k).hidden=k!==t)}
+ else if(t.closest('#fa-on')){if(!fa)return;$('fa-err').hidden=true;if(!fa.on){try{faCfg()}catch(x){$('fa-err').textContent=x.message;$('fa-err').hidden=false;return}}
+  fa.on=!fa.on;fst={};faLast=null;faSave();if(fa.on)faStep().then(()=>cur&&render());render()}});
+document.addEventListener('input',e=>{const i=e.target.id;if(i==='o-fee')e.target.dataset.t='1';
+ if(mode&&fa&&(i==='fa-mg'||i==='fa-lev')){$('fa-err').hidden=true;fa[i==='fa-mg'?'mg':'lev']=e.target.value.trim();faSave()}});
+document.addEventListener('change',e=>{if(mode&&fa&&e.target.id==='fa-pre'){$('fa-err').hidden=true;fa.p=e.target.value;fa.lev=String(Math.min(LuxSig.preset(fa.p).lev,faMax()));fst={};faLast=null;faSave();render()}});
 function choose(id,toDetail){sel=id;if(toDetail){setTab('detail');try{history.replaceState(null,'','#b'+id)}catch(e){}}render()}
-function route(){const m=/^#b(\d+)$/.exec(location.hash);if(m){sel=+m[1];setTab('detail')}else setTab(mode?rtab:tab)}
+function route(){const m=/^#b(\d+)$/.exec(location.hash);if(m){sel=+m[1];if(mode&&seg!=='spot'){seg='spot';applyView()}setTab('detail')}else setTab(inFut()?rtab:tab)}
 addEventListener('hashchange',()=>{route();if(cur)render()});
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;setTab(b.dataset.tab);try{history.replaceState(null,'',(b.dataset.tab==='detail'||b.dataset.tab==='adetail')&&sel!=null?'#b'+sel:location.pathname+location.search)}catch(x){}});
-function render(){if(!cur)return;syncMode();pickSel();renderBar();renderHold();renderList();renderNew();renderDetail();if(mode)renderOrder();renderFills();LuxChart.show($('chslot'),cur[0],myBots().find(x=>x.id===sel)||null,pxNow())}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;setTab(b.dataset.tab);try{history.replaceState(null,'',b.dataset.tab==='detail'&&sel!=null?'#b'+sel:location.pathname+location.search)}catch(x){}});
+function render(){if(!cur)return;syncMode();pickSel();renderBar();if(inFut()){renderOrder();renderFa();renderFd()}else{renderHold();renderList();renderNew();renderDetail()}renderFills();LuxChart.show($('chslot'),cur[0],bnow(),pxNow())}
 /* 확인 창 */
 function ask(html,yes='확인'){return new Promise(res=>{$('dm').innerHTML=html;$('dy').textContent=yes;const d=$('dlg');const done=v=>{d.close();$('dy').onclick=$('dn').onclick=null;res(v)};$('dy').onclick=()=>done(true);$('dn').onclick=()=>done(false);d.oncancel=()=>res(false);d.showModal()})}
 const tkNow=()=>{const p=LuxUI.priceInfo();return p.px&&p.at?{now:Date.now(),px:p.px,at:p.at}:null};
@@ -215,5 +287,5 @@ $('nf').onsubmit=async e=>{e.preventDefault();let s;try{s=spec()}catch(x){return
  const ok=await ask(`<b>${E(s.name.trim()||(s.type==='dca'?'분할매수 봇':'그리드 봇'))}</b> 만들기<br>${E(describe(s))}<br><span class="mut">만들면 <b>꺼진 상태</b>로 생기고, 예산 ${U(s.budget)} 시험 USDT가 현물 계정에서 봇 계정으로 옮겨집니다. 켜는 건 따로 합니다.</span>`,'만들기');if(!ok)return;
  if(await app.run(c=>Lux.botCreate(c,cur[1],s,Date.now()),'봇을 만들었습니다. 꺼진 상태입니다. 켜 주세요.')){for(const i of['nb-name','nb-budget','nb-iv','nb-per','nb-tp','nb-cells','nb-cell','nb-low','nb-high','nb-stop'])$(i).value='';$('nb-prev').hidden=true;const mine=myBots();if(mine.length)sel=Math.max(...mine.map(x=>x.id));setTab('list');try{history.replaceState(null,'',location.pathname+location.search)}catch(x){}render()}};
 const app=LuxUI.boot({title:'모의 자동매매',draw:(S,id)=>{cur=[S,id];render()}});
-if(app){BotRun.start(app);const poll=async()=>{await LuxUI.fetchBybit();await BotRun.step();render()};poll();setInterval(poll,BotRun.TICK);setInterval(renderBar,1000);route()}
+if(app){BotRun.start(app);const poll=async()=>{await LuxUI.fetchBybit();await BotRun.step();await ftStep();await faStep();render()};poll();setInterval(poll,BotRun.TICK);setInterval(renderBar,1000);route()}
 </script></body></html>
