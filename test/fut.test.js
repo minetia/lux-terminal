@@ -408,4 +408,40 @@ const atBar=(arr,i,cfg,plus)=>(arr[i].time+(G.TFSEC[cfg.tf]||0)+(plus||0))*1000;
  T(Lux.check(S2)&&Lux.futPos(S2,1).id===1,'저장했다 다시 읽어도 그대로');
  Lux.futTick(S2,tk(2,92700*U));T(okLed(S2)&&Lux.futPos(S2,1)===null,'다시 읽은 자료로도 청산 판정이 된다');}
 
+/* ===================== 16. 관리자 설정이 futOpen에 그대로 들어간다 (3단계) ===================== */
+{const S=world();
+ /* 최대 배율: 저장한 값이 곧 진입 한도 */
+ Lux.setCfg(S,{maxLev:10});
+ T(throws(()=>Lux.futOpen(S,1,1,{margin:1000*U,lev:11,tpPct:0,slPct:0},tk(1,P0)),/1~10배/),'maxLev를 10으로 바꾸면 11배 진입은 거절(안내도 1~10배)');
+ T(Lux.futPos(S,1)===null,'거절된 뒤에도 포지션이 없다');
+ const i10=Lux.futOpen(S,1,1,{margin:1000*U,lev:10,tpPct:0,slPct:0},tk(1,P0));
+ T(S.ex.pos.find(p=>p.id===i10).lev===10,'maxLev와 같은 10배는 진입된다');
+ Lux.setCfg(S,{maxLev:100});
+ T(Lux.futOpen(S,2,1,{margin:1000*U,lev:100,tpPct:0,slPct:0},tk(1,P0))>0,'maxLev를 100으로 올리면 100배도 진입된다');
+ T(throws(()=>Lux.futOpen(S,3,1,{margin:1000*U,lev:101,tpPct:0,slPct:0},tk(1,P0)),/배율/),'maxLev가 100이어도 101배는 거절');
+ /* 선물 수수료: 칸에 안 적으면 관리자 값을 그대로 쓴다 */
+ Lux.setCfg(S,{futFeeBp:80});
+ const i3=Lux.futOpen(S,3,1,{margin:1000*U,lev:20,tpPct:0,slPct:0},tk(1,P0)),p3=S.ex.pos.find(p=>p.id===i3);
+ T(p3.feeBp===80&&p3.feeIn===Number(BI(p3.qty)*BI(P0)*80n/(E8*100000n)),`futFeeBp 80(=0.080%)이 그대로 쓰인다 (수수료 ${p3.feeIn/U} 시험 USDT)`);
+ Lux.setCfg(S,{futFeeBp:0});
+ const i4=Lux.futOpen(S,4,-1,{margin:1000*U,lev:20,tpPct:0,slPct:0},tk(1,P0)),p4=S.ex.pos.find(p=>p.id===i4);
+ T(p4.feeBp===0&&p4.feeIn===0,'futFeeBp 0이면 수수료를 받지 않는다');
+ /* 주문 칸에 적은 수수료는 관리자 값보다 우선 */
+ Lux.setCfg(S,{futFeeBp:55});
+ const i5=Lux.futOpen(S,5,1,{margin:1000*U,lev:20,tpPct:0,slPct:0,feeBp:100},tk(1,P0)),p5=S.ex.pos.find(p=>p.id===i5);
+ T(p5.feeBp===100,'주문 칸의 수수료(0.100%)가 관리자 기본값보다 우선');
+ /* 이미 열린 포지션은 열 때의 수수료를 그대로 쓴다 */
+ Lux.setCfg(S,{futFeeBp:1000});
+ const bf=Lux.futBal(S,4);Lux.futClose(S,4,'설정 확인',P0,tk(2,P0));
+ T(Lux.futBal(S,4)===bf+1000*U,'열 때 수수료 0이던 포지션은 설정을 바꿔도 청산 수수료가 0');
+ T(okLed(S),'설정을 여러 번 바꿔도 장부 합 0 · check 통과');
+ /* 범위를 어기면 아무것도 바뀌지 않는다 */
+ const before=JSON.stringify(S.ex.cfg);
+ T(throws(()=>Lux.setCfg(S,{maxLev:0}))&&throws(()=>Lux.setCfg(S,{maxLev:101}))&&throws(()=>Lux.setCfg(S,{futFeeBp:1001}))&&JSON.stringify(S.ex.cfg)===before,'범위 밖 설정은 거절되고 cfg가 그대로다');
+ /* 스위치를 끄면 새 진입만 막히고 열린 포지션은 그대로 판정된다 */
+ Lux.futSwitch(S,false);
+ T(throws(()=>Lux.futOpen(S,3,1,{margin:1*U,lev:1,tpPct:0,slPct:0},tk(3,P0)),/꺼 두었습니다/),'끄면 새 진입이 막힌다');
+ T(Lux.futPos(S,3)!==null,'끄기 전에 연 포지션은 남아 있다');
+ Lux.futClose(S,3,'수동 청산',P0,tk(4,P0));T(Lux.futPos(S,3)===null&&okLed(S),'꺼진 뒤에도 열린 포지션은 청산할 수 있다');}
+
 console.log(`검사 ${n}개`);console.log(bad?`실패 ${bad}건`:'전체 통과');process.exit(bad?1:0);
