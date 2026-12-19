@@ -101,7 +101,7 @@ with sync_playwright() as p:
     # --- 가격 없음: 시세 끊김 60초 이상
     MODE['v']='fail';t0=time.time();M.wait_for_function("document.querySelector('#list .bot[data-st=noprice]')",timeout=90000);ok(time.time()-t0>45,'시세를 60초 넘게 못 받으면 "가격 없음"으로 멈춤 (%.0f초 뒤)'%(time.time()-t0))
     c=txt(M,'#list .bot[data-st=noprice]');ok('가격 없음' in c and '직접 다시 켜세요' in c,'가격 없음 이유가 카드에 보임');ok('BTC 가격 없음' in txt(M,'#rpx'),'상태 띠에도 가격 오류')
-    M.click('[data-tab=list]');M.click('#list .bot[data-st=noprice] [data-act=close]');M.wait_for_timeout(500);ok('시세를 받지 못해' in txt(M,'#toast') and M.evaluate("app.S.ex.bots.filter(b=>b.st==='noprice').length")==1,'시세 없이는 정산을 막고 안내')
+    M.click('[data-tab=list]');M.click('#list .bot[data-st=noprice] [data-act=close]');M.wait_for_function("document.querySelector('#toast').innerText.includes('시세를 받지 못해')");ok('시세를 받지 못해' in txt(M,'#toast') and M.evaluate("app.S.ex.bots.filter(b=>b.st==='noprice').length")==1,'시세 없이는 정산을 막고 안내')
     setprice(90000.5);MODE['v']='ok';M.wait_for_function("document.querySelector('#px').innerText.includes('90,000.50')",timeout=15000)
     M.click('[data-tab=list]');M.click('#list .bot[data-st=noprice] [data-act=on]');M.wait_for_function("document.querySelector('#list .bot[data-st=on]')");ok(True,'시세가 돌아오면 사용자가 직접 다시 켬')
     # --- 관리자가 스위치를 끄면

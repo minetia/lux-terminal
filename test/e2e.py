@@ -28,7 +28,7 @@ with sync_playwright() as p:
     # 틀린 비번
     B.fill('#c','L001');B.fill('#p','1111');B.click('#go');B.wait_for_function("document.querySelector('#err').innerText.length>0")
     ok('맞지 않습니다' in B.inner_text('#err'),'틀린 비밀번호 거부');ok('login.html' in B.url,'로그인 화면에 머묾')
-    B.fill('#c','L999');B.fill('#p','0000');B.click('#go');B.wait_for_timeout(300);ok('login.html' in B.url,'없는 회원 코드 거부')
+    B.fill('#c','L999');B.fill('#p','0000');B.click('#go');B.wait_for_function("document.querySelector('#err').innerText.length>0");ok('login.html' in B.url,'없는 회원 코드 거부')
     B.fill('#c','l001');B.fill('#p','0000');B.click('#go');B.wait_for_url('**/main.html');B.goto(U+'wallet.html');B.wait_for_selector('#bal:not(:empty)')
     ok(num(B.inner_text('#bal'))==11000,'L001 LUX 11,000 (탭 B 내 지갑)')
     ok('330,000' in B.inner_text('#krw').replace(' ','') or '330,000' in B.inner_text('#krw'),'원화 환산 330,000원: '+B.inner_text('#krw'))
@@ -60,7 +60,7 @@ with sync_playwright() as p:
     A.wait_for_selector('[data-ok]',timeout=8000);A.click('[data-ok]');B.wait_for_function("document.querySelector('#hist').innerText.includes('승인 완료')",timeout=8000);ok(num(B.inner_text('#bal'))==10000,'승인되면 잔액 10,000 그대로')
     # 잔액 초과, 형식 오류
     B.fill('#to',ca);B.fill('#amt','999999');B.click('#sf button:not(.g)');B.click('#dy');B.wait_for_function("document.querySelector('#toast').innerText.includes('부족')");ok(True,'잔액 초과 거부: '+B.inner_text('#toast'))
-    B.fill('#to','0x12');B.fill('#amt','1');B.click('#sf button:not(.g)');B.wait_for_timeout(300);ok('42자리' in B.inner_text('#toast'),'주소 형식 오류 거부')
+    B.fill('#to','0x12');B.fill('#amt','1');B.click('#sf button:not(.g)');B.wait_for_function("document.querySelector('#toast').innerText.includes('42자리')");ok('42자리' in B.inner_text('#toast'),'주소 형식 오류 거부')
     # 합계
     ok(num(A.inner_text('#sumline').split('합계 ')[-1])==1_000_000_000,'LUX 합계 1,000,000,000: '+A.inner_text('#sumline'))
     # 시험 비밀번호 바꾸기
@@ -70,7 +70,7 @@ with sync_playwright() as p:
     # 로그아웃 후 뒤로
     B.click('#out');B.wait_for_url('**/login.html');B.go_back();B.wait_for_timeout(700);ok('main.html' not in B.url,'로그아웃 후 뒤로 가기: 메인으로 못 돌아감 ('+B.url+')')
     E=cx.new_page();E.goto(U+'login.html');E.fill('#c','L004');E.fill('#p','0000');E.click('#go');E.wait_for_url('**/main.html');E.goto(U+'wallet.html');E.wait_for_selector('#bal:not(:empty)')
-    E.goto(U+'admin.html');E.evaluate("sessionStorage.removeItem('lux_login')");E.go_back();E.wait_for_timeout(1200);ok('login.html' in E.url,'메인을 거친 뒤 로그아웃 상태로 뒤로 가기 → 로그인으로 보냄 ('+E.url+')')
+    E.goto(U+'admin.html');E.evaluate("sessionStorage.removeItem('lux_login')");E.go_back();E.wait_for_url('**/login.html');ok('login.html' in E.url,'메인을 거친 뒤 로그아웃 상태로 뒤로 가기 → 로그인으로 보냄 ('+E.url+')')
     # 두 창 동시 저장: B 로그인 상태 만들고 낡은 상태 저장 시도
     D=cx.new_page();D.goto(U+'login.html');D.fill('#c','L003');D.fill('#p','0000');D.click('#go');D.wait_for_url('**/main.html');D.goto(U+'wallet.html');D.wait_for_selector('#bal:not(:empty)')
     D.evaluate("window._s=app.sync");D.evaluate("window.removeEventListener('focus',()=>{})")

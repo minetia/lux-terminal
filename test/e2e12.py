@@ -86,7 +86,7 @@ with sync_playwright() as p:
     ok(M.evaluate("document.querySelector('#fp-fills').hidden&&!document.querySelector('#fp-hist').hidden"),'[거래 이력] 탭 전환이 그대로 됨')
     M.click('[data-ft=fills]');M.wait_for_function("!document.querySelector('#fp-fills').hidden")
     # futOpen은 꺼짐 상태에서 거절
-    M.evaluate("app.run(s=>Lux.futOpen(s,1,1,{margin:1000000,lev:5,tpPct:0,slPct:0},{now:Date.now(),px:Math.round(LuxUI.price()*1e6),at:Date.now()}),'열림')")
+    M.evaluate("app.run(s=>Lux.futOpen(s,1,1,{margin:1000000,lev:5,tpPct:0,slPct:0},{now:Date.now(),px:LuxUI.price(),at:Date.now()}),'열림')")
     M.wait_for_function("document.querySelector('#toast')&&document.querySelector('#toast').innerText.includes('꺼 두었습니다')",timeout=15000)
     ok(M.evaluate("(app.S.ex.pos||[]).length")==0,'꺼짐 상태에서 futOpen 거절, 포지션 0건: '+M.inner_text('#toast'))
     # ---------- 3. 저장한 값이 엔진에 들어가는지 ----------
@@ -115,15 +115,15 @@ with sync_playwright() as p:
     M.wait_for_function("app.S&&app.S.ex.cfg.futOn===true&&LuxUI.price&&LuxUI.price()>0",timeout=20000)
     M.evaluate("app.run(s=>Lux.xfer(s,1,'s2f',500000000),'')")
     M.wait_for_function("Lux.futBal(app.S,1)>=500000000",timeout=15000)
-    M.evaluate("app.run(s=>Lux.futOpen(s,1,1,{margin:100000000,lev:11,tpPct:0,slPct:0},{now:Date.now(),px:Math.round(LuxUI.price()*1e6),at:Date.now()}),'열림')")
+    M.evaluate("app.run(s=>Lux.futOpen(s,1,1,{margin:100000000,lev:11,tpPct:0,slPct:0},{now:Date.now(),px:LuxUI.price(),at:Date.now()}),'열림')")
     M.wait_for_function("document.querySelector('#toast').innerText.includes('1~10배')",timeout=15000)
     ok(M.evaluate("(app.S.ex.pos||[]).filter(p=>p.st==='open').length")==0,'저장한 최대 배율(10배)을 넘으면 거절: '+M.inner_text('#toast'))
-    M.evaluate("app.run(s=>Lux.futOpen(s,1,1,{margin:100000000,lev:10,tpPct:0,slPct:0},{now:Date.now(),px:Math.round(LuxUI.price()*1e6),at:Date.now()}),'열림')")
+    M.evaluate("app.run(s=>Lux.futOpen(s,1,1,{margin:100000000,lev:10,tpPct:0,slPct:0},{now:Date.now(),px:LuxUI.price(),at:Date.now()}),'열림')")
     M.wait_for_function("(app.S.ex.pos||[]).filter(p=>p.st==='open').length===1",timeout=15000)
     pos=M.evaluate("app.S.ex.pos.find(p=>p.st==='open')")
     ok(pos['lev']==10 and pos['feeBp']==80,'열린 포지션이 저장한 값을 따름: 배율 %s · 수수료 %s(0.080%%)'%(pos['lev'],pos['feeBp']))
     exp=M.evaluate("(p=>Number(BigInt(p.qty)*BigInt(p.ep)*80n/(100000000n*100000n)))(app.S.ex.pos.find(p=>p.st==='open'))")
-    ok(pos['feeIn']==exp and pos['feeIn']>0,'진입 수수료가 0.080%%로 계산됨: %.6f 시험 USDT'%(pos['feeIn']/1e6))
+    ok(pos['feeIn']==exp and abs(pos['feeIn']/1e6-0.8)<0.001 and int(pos['qty'])>1000000,'진입 수수료 0.8±0.001·수량 100만 사토시 이상: 수수료 %.6f 수량 %s / '%(pos['feeIn']/1e6,pos['qty'])+'진입 수수료가 0.080%%로 계산됨: %.6f 시험 USDT'%(pos['feeIn']/1e6))
     ok(M.evaluate("Lux.check(app.S)"),'회원 화면 자료 검사(Lux.check) 통과')
     # 다시 끄면 새 진입이 막힌다
     A.evaluate("app.run(s=>Lux.futSwitch(s,false),'')");A.wait_for_function("app.S.ex.cfg.futOn===false")

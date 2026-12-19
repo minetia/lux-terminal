@@ -85,7 +85,7 @@ with sync_playwright() as p:
     M.click('[data-tab=list]');M.evaluate("document.querySelector('#closed-list #bot-%d [data-act=hide]').click()"%cid);M.wait_for_selector('#dlg[open]');ok('지우지 않고' in M.inner_text('#dm'),'지우기 전에 확인 창: '+M.inner_text('#dm')[:50].replace('\n',' '));M.click('#dn');M.wait_for_timeout(300)
     ok(M.evaluate("app.S.ex.bots.find(b=>b.id==%d).hidden")%cid if False else M.evaluate("!app.S.ex.bots.find(b=>b.id==%d).hidden"%cid),'취소하면 그대로')
     M.evaluate("document.querySelector('#closed-list #bot-%d [data-act=hide]').click()"%cid);M.wait_for_selector('#dlg[open]');M.click('#dy');M.wait_for_function("app.S.ex.bots.find(b=>b.id==%d).hidden===true"%cid,timeout=8000)
-    M.wait_for_timeout(600);ok('종료된 봇 (1)' in M.inner_text('#closed-sum') and M.evaluate("document.querySelectorAll('#closed-list .bot').length")==1,'지우면 종료된 봇 (1)로 줄어듦')
+    M.wait_for_function("document.querySelector('#closed-sum').innerText.includes('종료된 봇 (1)')&&document.querySelectorAll('#closed-list .bot').length===1");ok('종료된 봇 (1)' in M.inner_text('#closed-sum') and M.evaluate("document.querySelectorAll('#closed-list .bot').length")==1,'지우면 종료된 봇 (1)로 줄어듦')
     ok(M.evaluate("app.S.ex.bt.length")==bt0 and M.evaluate("app.S.ex.led.length")==led0 and M.evaluate("app.S.ex.bots.some(b=>b.id==%d)"%cid),'자료는 지워지지 않음(봇·체결·장부 그대로, 표시만 숨김)')
     ok(M.evaluate("sel")==on,'선택하고 있던 종료 봇을 지우면 운영 중인 봇이 다시 선택됨')
     # 옛 자료: closedAt·hidden 없는 종료 봇

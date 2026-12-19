@@ -66,7 +66,7 @@ with sync_playwright() as p:
     ok(M.is_visible('#ftabs [data-ft=hist]') and '거래 이력' in M.inner_text('#ftabs') and not M.is_visible('#tzbox'),'탭 두 개 [체결 내역] [거래 이력], 시간대 선택은 거래 이력에서만')
     M.locator('#fillbox').screenshot(path='/tmp/shots/tab_fills_pc.png')
     nrows=M.evaluate("document.querySelectorAll('#d-fills tbody tr:not(.none)').length");ok(nrows==5,'체결 내역은 지금 표 그대로 체결 한 건씩 (5건): %d'%nrows)
-    M.click('#ftabs [data-ft=hist]');M.wait_for_timeout(300)
+    M.click('#ftabs [data-ft=hist]');M.wait_for_selector('#fp-hist',state='visible');M.wait_for_selector('#tzbox',state='visible')
     ok(M.is_visible('#fp-hist') and not M.is_visible('#fp-fills') and M.is_visible('#tzbox'),'[거래 이력] 탭으로 바뀌고 시간대 선택이 나타남')
     def num(t):return float(t.replace('−','-').replace(',','').replace('+',''))
     def title():
@@ -101,6 +101,6 @@ with sync_playwright() as p:
     M.set_viewport_size({'width':390,'height':844});M.wait_for_timeout(500)
     ok(not M.is_visible('#d-hist thead') and M.evaluate("getComputedStyle(document.querySelector('#d-hist tbody tr')).display")=='grid' and not M.evaluate("document.documentElement.scrollWidth>innerWidth"),'휴대폰: 표 머리줄 없이 카드, 가로 넘침 없음')
     M.locator('#fillbox').screenshot(path='/tmp/shots/tab_hist_phone.png')
-    M.click('#ftabs [data-ft=fills]');M.wait_for_timeout(300);ok(M.is_visible('#fp-fills'),'휴대폰에서도 탭 전환');M.locator('#fillbox').screenshot(path='/tmp/shots/tab_fills_phone.png')
+    M.click('#ftabs [data-ft=fills]');M.wait_for_selector('#fp-fills',state='visible');ok(M.is_visible('#fp-fills'),'휴대폰에서도 탭 전환');M.locator('#fillbox').screenshot(path='/tmp/shots/tab_fills_phone.png')
     b.close()
 print('실패 %d → %s'%(bad,'전체 통과' if bad==0 else '있음'))

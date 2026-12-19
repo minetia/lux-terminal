@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 모의 자동매매</title>
-<link rel="stylesheet" href="lux_ui.css?v=e0baef04"><style>.band{display:none}</style></head>
+<link rel="stylesheet" href="lux_ui.css?v=09ec52ef"><style>.band{display:none}</style></head>
 <body hidden>
 <div id="hd"></div>
 <main class="wrap tm"><div class="sub" id="subhd"></div>
@@ -31,7 +31,7 @@
 </aside></div></main>
 <dialog id="dlg"><p id="dm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="dn" type="button">취소</button><button id="dy" type="button">확인</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7334cd5d"></script><script src="lux_store.js?v=bbe6bd91"></script><script src="lux_ui.js?v=5efc6a53"></script><script src="lux_bot_run.js?v=3d446bc4"></script><script src="lux_hist.js?v=ff1e6b9c"></script><script src="lux_chart_lib.js?v=8a330b91"></script><script src="lux_chart.js?v=426c580e"></script>
+<script src="lux_engine.js?v=7334cd5d"></script><script src="lux_store.js?v=bbe6bd91"></script><script src="lux_ui.js?v=5efc6a53"></script><script src="lux_bot_run.js?v=3d446bc4"></script><script src="lux_hist.js?v=ff1e6b9c"></script><script src="lux_sig.js?v=cb60db1a"></script><script src="lux_chart_lib.js?v=8a330b91"></script><script src="lux_chart.js?v=426c580e"></script>
 <script>
 const{$,E,N,toast}=LuxUI;
 const U=v=>Lux.fmt('tUSDT',v),B=v=>Lux.fmt('tBTC',v),sg=v=>(v>0?'+':v<0?'−':'')+U(Math.abs(v)),cls=v=>v>0?'up':v<0?'dn':'';
@@ -59,7 +59,7 @@ function card(S,b){const{v,unk}=figs(S,b),k=ST[b.st],sw=S.ex.cfg.botOn;
  ${b.st==='closed'?`<div class="mut dates">만든 날 <b>${E(String(b.created||'').slice(0,16)||'미확인')}</b> · 종료 날 <b>${E(endAt(S,b))}</b></div>`:''}${reasons(S,b)}<div class="row bb">${btn.join('')}</div></div>`}
 const visBots=()=>myBots().filter(b=>!b.hidden);
 function renderList(){const[S]=cur,bs=visBots(),op=bs.filter(b=>b.st!=='closed').sort((a,c)=>c.id-a.id),cl=bs.filter(b=>b.st==='closed').sort((a,c)=>(c.closedAt||0)-(a.closedAt||0)||c.id-a.id);
- $('list').innerHTML=op.map(b=>card(S,b)).join('');const n=$('none');n.hidden=op.length>0;n.textContent=cl.length?'운영 중인 봇이 없습니다. [만들기]에서 새로 만들거나, 아래 종료된 봇을 볼 수 있습니다.':'아직 만든 봇이 없습니다. 위 [만들기]에서 만들어 보세요.';
+ $('list').innerHTML=op.map(b=>card(S,b)).join('');const n=$('none');n.hidden=op.length>0;n.textContent=mode?(cl.length?'운영 중인 봇이 없습니다. [새 봇]으로 만들거나, 아래 종료된 봇을 볼 수 있습니다.':'아직 만든 봇이 없습니다. 위 [새 봇]으로 만들어 보세요.'):cl.length?'운영 중인 봇이 없습니다. [만들기]에서 새로 만들거나, 아래 종료된 봇을 볼 수 있습니다.':'아직 만든 봇이 없습니다. 위 [만들기]에서 만들어 보세요.';
  const cb=$('closedbox');cb.hidden=!cl.length;$('closed-sum').textContent=`종료된 봇 (${cl.length})`;const h=cl.map(b=>card(S,b)).join('');const el=$('closed-list');if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}}
 function renderNew(){const[S]=cur,bs=myBots();const sw=S.ex.cfg.botOn;$('off-note').hidden=sw;$('nbody').hidden=!sw;
  const used=bs.filter(b=>b.st!=='closed').length,mx=S.ex.cfg.botMax??5,mi=S.ex.cfg.botMinMin??15;$('nb-limit').textContent=`봇 ${used}/${mx}개 사용 중 · 분할매수 최소 간격 ${mi}분 · 봇 수수료 ${((S.ex.cfg.botFeeBp??10)/100).toFixed(2)}% · 예산은 현물 계정 시험 USDT에서 봇 계정으로 옮겨집니다.`;$('nb-iv').placeholder=`${mi} 이상`;nameChk()}
@@ -77,7 +77,7 @@ function renderBar(){if(!cur)return;const[S]=cur,st=BotRun.status(S),px=pxNow(),
  const bs=(S.ex.bots||[]),on=bs.filter(b=>b.st==='on').length,mine=bs.filter(b=>b.st==='on'&&b.who===cur[1]).length;$('radm').textContent=`전체 스위치 ${S.ex.cfg.botOn?'켜짐':'꺼짐'} · 켜진 봇 ${on}개 (내 봇 ${mine}개)`;
  const n=LuxChart.candles.length;$('ncd').textContent=n?`캔들 ${n.toLocaleString()}개 · ${LuxChart.iv}`:'캔들 불러오는 중…'}
 /* 상세 */
-function renderDetail(){const[S]=cur,b=myBots().find(x=>x.id===sel);if(!b){$('detail').innerHTML='<div class="mut" id="d-none">[내 봇]에서 봇을 고르면 손익과 체결 내역이 여기에 나옵니다.</div>';return}
+function renderDetail(){const[S]=cur,b=myBots().find(x=>x.id===sel);if(!b){$('detail').innerHTML=(mode?'<div class="mut" id="d-none">[자동매매]에서 봇을 고르면':'<div class="mut" id="d-none">[내 봇]에서 봇을 고르면')+' 손익과 체결 내역이 여기에 나옵니다.</div>';return}
  const{v,unk}=figs(S,b),k=ST[b.st],c=b.cfg,F=(S.ex.bt||[]).filter(f=>f.bot===b.id).sort((a,d)=>d.id-a.id).slice(0,60);
  let setx;if(b.type==='dca'){const nx=b.state.nextAt&&b.st==='on'?new Date(b.state.nextAt).toLocaleTimeString('ko-KR'):'—';const tr=c.trig||'time',dn=tr!=='time'&&b.state.lastPx!=null?Math.floor(b.state.lastPx*(10000-c.dropBp)/10000):null;setx=`매수 조건 ${tr==='time'?'시간 간격':tr==='drop'?'하락률':'둘 중 먼저'} · ${tr==='drop'?'':`간격 ${c.intervalMin}분 · `}${tr==='time'?'':`하락 ${(c.dropBp/100).toFixed(2)}%(직전 매수가 대비) · 하락 매수 ${c.dropMult}배 · 다음 하락 매수가 ${dn==null?'—':U(dn)} · `}1회 ${U(c.perUsdt)} · 익절 ${c.tpBp?'+'+(c.tpBp/100).toFixed(2)+'%':'없음'} · 첫 매수 ${c.firstNow?'켠 즉시':'다음 간격부터'} ${tr==='drop'?'':` · 다음 매수 ${nx}`} · 남은 횟수 ${Math.floor(v.cash/c.perUsdt)}회 · 평균단가 ${b.state.heldSat>0?U(Math.floor(b.state.costU*1e8/b.state.heldSat)):'—'}`}
  else{const hc=b.state.cells.filter(x=>x.held).length;setx=`범위 ${U(c.low)}~${U(c.high)} · ${c.cells}칸(${c.mode==='pct'?'같은 % 간격':'같은 금액 간격'}) · 칸당 ${U(c.perCell)} · 손절 ${c.stopPx?U(c.stopPx):'없음'} · 보유 칸 ${hc}/${c.cells}`}
@@ -121,12 +121,60 @@ function renderFills(){const[S]=cur,b=myBots().find(x=>x.id===sel),box=$('fillbo
  box.hidden=false;setFt(ftab,false);setHtml($('fp-fills'),h);setHtml($('fp-hist'),hh)}
 /* 선택한 봇 · 탭 */
 function pickSel(){const bs=visBots();if(sel!=null&&bs.some(b=>b.id===sel))return;const op=bs.filter(b=>b.st!=='closed').sort((a,c)=>c.id-a.id),on=op.filter(b=>b.st==='on')[0];sel=(on||op[0]||{}).id??null}
-function setTab(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));['list','new','detail'].forEach(k=>$('pane-'+k).hidden=k!==t)}
+/* ---- 선물 오른쪽 패널. cfg.futOn 이 켜져 있을 때만 만든다. 꺼져 있으면 아래는 하나도 쓰이지 않고 화면은 그대로다 ---- */
+const RT_KEY='lux_right_tab',RTS=['order','auto','adetail','semi'];
+const fo=()=>!!(cur&&cur[0].ex.cfg.futOn);
+let rtab=ldk(RT_KEY,RTS,'order'),newOpen=false,mode=false,tabs0=null;
+const FLIM='서버가 없어 화면이 열려 있는 동안에만 판정합니다. 닫혀 있던 동안의 움직임은 다시 열 때 마지막 가격으로 한 번에 판정합니다.';
+function syncMode(){const f=fo();if(f===mode)return;mode=f;const tb=$('tabs'),pn=$('pane-new'),host=tb.parentNode;
+ if(f){tabs0=tb.innerHTML;tb.innerHTML=[['order','주문'],['auto','자동매매'],['adetail','자동 상세'],['semi','반자동']].map(([k,l])=>`<button type="button" data-tab="${k}" role="tab">${l}</button>`).join('');
+  const o=document.createElement('div');o.id='pane-order';o.hidden=true;o.innerHTML=orderHtml();host.insertBefore(o,$('pane-list'));
+  const sm=document.createElement('div');sm.id='pane-semi';sm.hidden=true;sm.innerHTML='<div class="mut" id="semi-note">준비 중입니다</div>';host.insertBefore(sm,$('pane-list'));
+  const nb=document.createElement('div');nb.id='newbar';nb.hidden=true;nb.innerHTML='<button type="button" id="newbtn" class="full">새 봇</button>';host.insertBefore(nb,$('pane-list'));host.insertBefore(pn,$('pane-list'));
+  rtab=ldk(RT_KEY,RTS,'order');if(/^#b\d+$/.test(location.hash))rtab='adetail';setTabF(rtab)}
+ else{['pane-order','pane-semi','newbar'].forEach(i=>{const e=$(i);if(e)e.remove()});host.insertBefore(pn,$('pane-detail'));tb.innerHTML=tabs0;newOpen=false;setTab(tab)}}
+function setTabF(t){if(t==='new'){newOpen=true;t='auto'}else if(t==='list'){newOpen=false;t='auto'}else if(t==='detail')t='adetail';if(!RTS.includes(t))t='order';
+ rtab=t;svk(RT_KEY,t);document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+ $('pane-order').hidden=t!=='order';$('pane-semi').hidden=t!=='semi';$('newbar').hidden=t!=='auto';$('pane-new').hidden=!(t==='auto'&&newOpen);$('pane-list').hidden=t!=='auto';$('pane-detail').hidden=t!=='adetail';
+ $('newbtn').textContent=newOpen?'새 봇 접기':'새 봇';}
+function orderHtml(){return `<div class="ord-bal" id="o-bal"></div>
+ <div class="mut ord-xf">현물 시험 USDT <b id="o-spot"></b> · <a href="transfer.html" id="o-xf">현물 ↔ 선물 이동</a></div>
+ <form id="of" autocomplete="off"><div id="o-in"><div class="ord-g">
+ <div><label for="o-margin">증거금 (USDT)</label><input id="o-margin" inputmode="decimal" placeholder="예: 100"></div>
+ <div><label for="o-lev">레버리지 (1~<span id="o-max">20</span>)</label><input id="o-lev" inputmode="numeric" value="5"></div>
+ <div><label for="o-tp">익절 % (0이면 없음)</label><input id="o-tp" inputmode="decimal" value="0"></div>
+ <div><label for="o-sl">손절 % (0이면 없음)</label><input id="o-sl" inputmode="decimal" value="0"></div>
+ <div class="ord-w"><label for="o-fee">수수료 % (한쪽, 진입·청산 각각)</label><input id="o-fee" inputmode="decimal"></div></div>
+ <div class="mut ord-note">익절·손절은 가격 변동 기준입니다(레버리지는 곱하지 않습니다).</div>
+ <div class="row ord-b"><button type="button" id="o-long" class="olong">롱 진입</button><button type="button" id="o-short" class="oshort">숏 진입</button></div></div></form>
+ <div id="o-pos"></div><div id="o-warn"></div>
+ <div class="mut ord-lim" id="o-lim">${FLIM}</div>`}
+function renderOrder(){const[S,id]=cur,px=pxNow(),v=Lux.futView(S,id,px),c=S.ex.cfg,sg0=Lux.exBal(S,id,'spot','tUSDT');
+ setHtml($('o-bal'),`<div class="split ord-s"><div><small>선물 잔고</small><b id="o-fb">${U(v.bal)}</b></div><div><small>묶인 증거금</small><b id="o-lk">${U(v.margin)}</b></div><div><small>미실현손익</small><b id="o-up" class="${v.hasPx?cls(v.up):''}">${v.hasPx||!v.pos?sg(v.up):'—'}</b></div><div><small>평가자산</small><b id="o-eq">${U(v.equity)}</b></div></div>`);
+ $('o-spot').textContent=U(sg0);$('o-max').textContent=c.maxLev??20;
+ const fe=$('o-fee');if(!fe.dataset.t){const w=((c.futFeeBp??55)/1000).toFixed(3);if(fe.value!==w)fe.value=w}fe.dataset.def=((c.futFeeBp??55)/1000).toFixed(3);
+ $('o-in').hidden=!!v.pos;const p=v.pos;
+ setHtml($('o-pos'),p?`<div class="ord-pos" id="o-posbox"><div class="ord-ph"><b class="${p.side>0?'up':'dn'}">${p.side>0?'롱':'숏'} ${p.lev}배</b><span class="mut">열린 포지션</span></div>
+  <div class="ord-pg"><div><small>진입가</small><b id="op-ep">${Lux.fmt('tUSDT',p.ep)}</b></div><div><small>수량 (BTC)</small><b id="op-qty">${B(p.qty)}</b></div><div><small>청산가</small><b id="op-liq">${Lux.fmt('tUSDT',p.liq)}</b></div><div><small>증거금</small><b>${U(p.margin)}</b></div>
+  <div><small>익절가</small><b id="op-tp">${p.tp?Lux.fmt('tUSDT',p.tp):'없음'}</b></div><div><small>손절가</small><b id="op-sl">${p.sl?Lux.fmt('tUSDT',p.sl):'없음'}</b></div><div class="ord-w"><small>미실현손익${v.hasPx?` (${pct(v.roeBp)} · 증거금 대비)`:''}</small><b id="op-up" class="${v.hasPx?cls(v.up):''}">${v.hasPx?sg(v.up):'시세 없음'}</b></div></div>
+  <button type="button" class="full r" id="o-close">청산</button></div>`:'<div class="mut" id="o-nopos">열린 포지션이 없습니다.</div>')}
+function ordSpec(){const num=(id,l)=>{const t=$(id).value.trim();if(t==='')return 0;if(!/^\d+(\.\d+)?$/.test(t))throw new Error(l+': 숫자로 입력하세요.');return Number(t)};
+ const margin=pU('o-margin','증거금'),lt=$('o-lev').value.trim(),lev=lt===''?NaN:Number(lt),ft=$('o-fee').value.trim();let feeBp;
+ if(ft!==''){if(!/^\d+(\.\d{1,3})?$/.test(ft))throw new Error('수수료는 소수 셋째 자리까지 입력하세요.');feeBp=Math.round(Number(ft)*1000)}
+ return{margin,lev,tpPct:num('o-tp','익절 %'),slPct:num('o-sl','손절 %'),feeBp}}
+async function ordEnter(side){let o;try{o=ordSpec()}catch(x){return toast(x.message)}const tk=tkNow(),me=cur[1];
+ await app.run(s=>Lux.futOpen(s,me,side,o,tk),(side>0?'롱':'숏')+' 포지션을 열었습니다. (시험용)');render()}
+async function ordClose(){const tk=tkNow(),me=cur[1];await app.run(s=>Lux.futClose(s,me,'수동 청산',tk&&tk.px,tk),'청산했습니다. (시험용)');render()}
+document.addEventListener('click',e=>{if(!mode)return;const t=e.target;
+ if(t.closest('#o-long'))ordEnter(1);else if(t.closest('#o-short'))ordEnter(-1);else if(t.closest('#o-close'))ordClose();
+ else if(t.closest('#newbtn')){newOpen=!newOpen;setTabF('auto')}});
+document.addEventListener('input',e=>{if(e.target.id==='o-fee')e.target.dataset.t='1'});
+function setTab(t){if(mode)return setTabF(t);tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));['list','new','detail'].forEach(k=>$('pane-'+k).hidden=k!==t)}
 function choose(id,toDetail){sel=id;if(toDetail){setTab('detail');try{history.replaceState(null,'','#b'+id)}catch(e){}}render()}
-function route(){const m=/^#b(\d+)$/.exec(location.hash);if(m){sel=+m[1];setTab('detail')}else setTab(tab)}
+function route(){const m=/^#b(\d+)$/.exec(location.hash);if(m){sel=+m[1];setTab('detail')}else setTab(mode?rtab:tab)}
 addEventListener('hashchange',()=>{route();if(cur)render()});
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;setTab(b.dataset.tab);try{history.replaceState(null,'',b.dataset.tab==='detail'&&sel!=null?'#b'+sel:location.pathname+location.search)}catch(x){}});
-function render(){if(!cur)return;pickSel();renderBar();renderHold();renderList();renderNew();renderDetail();renderFills();LuxChart.show($('chslot'),cur[0],myBots().find(x=>x.id===sel)||null,pxNow())}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;setTab(b.dataset.tab);try{history.replaceState(null,'',(b.dataset.tab==='detail'||b.dataset.tab==='adetail')&&sel!=null?'#b'+sel:location.pathname+location.search)}catch(x){}});
+function render(){if(!cur)return;syncMode();pickSel();renderBar();renderHold();renderList();renderNew();renderDetail();if(mode)renderOrder();renderFills();LuxChart.show($('chslot'),cur[0],myBots().find(x=>x.id===sel)||null,pxNow())}
 /* 확인 창 */
 function ask(html,yes='확인'){return new Promise(res=>{$('dm').innerHTML=html;$('dy').textContent=yes;const d=$('dlg');const done=v=>{d.close();$('dy').onclick=$('dn').onclick=null;res(v)};$('dy').onclick=()=>done(true);$('dn').onclick=()=>done(false);d.oncancel=()=>res(false);d.showModal()})}
 const tkNow=()=>{const p=LuxUI.priceInfo();return p.px&&p.at?{now:Date.now(),px:p.px,at:p.at}:null};

@@ -52,7 +52,7 @@ with sync_playwright() as p:
     bid=int(A.get_attribute('#bl [data-boff]','data-boff'));A.click('#bl [data-boff]');A.wait_for_function(f"app.S.ex.bots.find(b=>b.id=={bid}).st==='off'",timeout=10000)
     ok(A.evaluate(f"app.S.ex.bots.find(b=>b.id=={bid}).why")=='관리자가 껐습니다' and not A.query_selector(f'#bl [data-boff="{bid}"]'),'강제 끄기: 그 봇이 꺼지고 이유가 "관리자가 껐습니다", 단추 사라짐')
     M.wait_for_function("document.querySelector('#list').innerText.includes('관리자가 껐습니다')",timeout=15000);ok(True,'회원 화면 카드에도 이유가 보임')
-    M.click('[data-tab=list]');M.click('#list .bot[data-st=off] [data-act=on]');M.wait_for_timeout(800);ok(M.evaluate("app.S.ex.bots.filter(b=>b.st==='on').length")>=1,'회원이 직접 다시 켤 수 있음')
+    M.click('[data-tab=list]');M.click('#list .bot[data-st=off] [data-act=on]');M.wait_for_function("app.S.ex.bots.filter(b=>b.st==='on').length>=1");ok(M.evaluate("app.S.ex.bots.filter(b=>b.st==='on').length")>=1,'회원이 직접 다시 켤 수 있음')
     # 스위치 끄기: 확인 창
     A.click('#b-swb');A.wait_for_selector('#bsd[open]');ok('모든 봇이 새 체결을 멈춥니다' in txt(A,'#bsd'),'스위치 끄기 확인 창');A.click('#bsn');ok(A.evaluate("app.S.ex.cfg.botOn")==True,'취소하면 그대로')
     A.click('#b-swb');A.wait_for_selector('#bsd[open]');A.click('#bsy');A.wait_for_function("document.querySelector('#b-sw').innerText==='꺼짐'")

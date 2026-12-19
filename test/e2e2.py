@@ -25,7 +25,7 @@ with sync_playwright() as p:
     ok('0.021428' in txt(A,'#kline'),'환율 1,400원 → 1 LUX = 0.021428 시험 USDT')
     A.select_option('#fs','tUSDT');A.fill('#fq','10');A.click('#ff button');A.wait_for_function("document.querySelector('#e-usdt').innerText.startsWith('1,000,010.00')");ok(True,'시험 USDT 10 채우기 → 1,000,010.00')
     A.select_option('#fs','tBTC');A.fill('#fq','0.5');A.click('#ff button');A.wait_for_function("document.querySelector('#e-btc').innerText.startsWith('20.50000000')");ok(True,'시험 BTC 0.5 채우기')
-    A.fill('#fq','1.123456789');A.click('#ff button');A.wait_for_timeout(300);ok('소수 8자리' in txt(A,'#toast') or '소수' in txt(A,'#toast'),'소수 자리 초과 거부: '+txt(A,'#toast'))
+    A.fill('#fq','1.123456789');A.click('#ff button');A.wait_for_function("document.querySelector('#toast').innerText.includes('소수')");ok('소수 8자리' in txt(A,'#toast') or '소수' in txt(A,'#toast'),'소수 자리 초과 거부: '+txt(A,'#toast'))
     A.select_option('#cm','1');A.fill('#cn','1000');A.click('#cf button');A.wait_for_function("document.querySelector('#ml tr td:nth-child(4)').innerText.replace(/\\D/g,'')=='11000'")
     cb0=int(re.sub(r'\D','',txt(A,'#cb').split(' ')[0]))
     B=pg();B.goto(U+'login.html');B.fill('#c','L001');B.fill('#p','0000');B.click('#go');B.wait_for_url('**/main.html');B.goto(U+'convert.html');B.wait_for_selector('#bal:not(:empty)')

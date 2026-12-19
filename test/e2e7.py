@@ -15,7 +15,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']);cx=b.new_context(viewport={'width':1280,'height':900});cx.route('https://api.bybit.com/**',tick)
     errs=[];P=cx.new_page();P.on('pageerror',lambda e:errs.append(str(e)[:200]))
     P.goto(U+'login.html');P.fill('#c','L001');P.fill('#p','0000');P.click('#go');P.wait_for_url('**/main.html')
-    P.wait_for_timeout(1200);ok(P.inner_text('#td-n')=='0' and P.inner_text('#td-u')=='0','변환 전 오늘 변환은 0건 · 0 LUX')
+    P.wait_for_function("document.querySelector('#td-n').innerText==='0'&&document.querySelector('#td-u').innerText==='0'",timeout=8000);ok(P.inner_text('#td-n')=='0' and P.inner_text('#td-u')=='0','변환 전 오늘 변환은 0건 · 0 LUX')
     P.goto(U+'admin.html');P.wait_for_selector('#ml tr');P.evaluate("app.run(s=>{Lux.setCfg(s,{dayMaxLux:0});Lux.fund(s,'tBTC',Lux.parse('tBTC','5'));Lux.fund(s,'tUSDT',Lux.parse('tUSDT','900000'))},'')");P.wait_for_timeout(300)
     P.goto(U+'convert.html');P.wait_for_selector('#cf option',state='attached')
     ok(P.eval_on_selector_all('#cf option','e=>e.map(x=>x.value)')==['LUX','tUSDT','tBTC'],'보내는 자산 목록에 LUX·시험 USDT·시험 BTC 세 가지')

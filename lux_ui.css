@@ -173,3 +173,14 @@ button,.tile,select,input{min-height:44px}
  .ftabs button{min-width:0;flex:1}.fhead{align-items:stretch}.tzbox{width:100%;justify-content:space-between}
 }
 .tzbox[hidden]{display:none}
+
+/* 선물 [주문] 탭 (bot.html, cfg.futOn 켜짐일 때만 만들어진다) */
+.ord-s{margin-top:0;grid-template-columns:1fr 1fr}.ord-s b{font-size:15px;overflow-wrap:anywhere}
+.ord-xf{margin-top:8px}
+.ord-g{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.ord-g>div{min-width:0}.ord-g .ord-w,.ord-pg .ord-w{grid-column:1/-1}
+.ord-note{margin-top:8px}.ord-b{margin-top:10px;flex-wrap:nowrap}.ord-b button{flex:1 1 0;min-width:0;white-space:nowrap}
+.olong{background:var(--up);border-color:var(--up);color:#0b0e11}.oshort{background:var(--dn);border-color:var(--dn);color:#fff}
+.ord-pos{margin-top:12px;border-top:1px solid var(--bd);padding-top:10px}.ord-ph{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}
+.ord-pg{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.ord-pg>div{min-width:0}.ord-pg small{display:block;color:var(--mu);font-size:12px}.ord-pg b{overflow-wrap:anywhere}
+.ord-pos .full{margin-top:10px}#o-nopos{margin-top:12px}.ord-lim{margin-top:12px;font-size:12px}
+#newbar{margin-bottom:10px}#semi-note{padding:8px 0}
