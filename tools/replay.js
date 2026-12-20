@@ -102,7 +102,11 @@ const r2=v=>Math.round(v*100)/100,r4=v=>Math.round(v*10000)/10000;
 
    전에 두었던 gateClose 손잡이는 치웠다(2026-12-19). 엔진 futSig가 고쳐져
    "배열 필터가 새 진입을 막아도 반대 포지션은 '신호 반전'으로 청산"하게 되었기 때문이다. */
-function run(o){
+/* 조각내어 돌리기 — runJob(o).step(봉수) 를 result 가 찰 때까지 부르면
+   run(o) 와 **같은 셈을 같은 차례로** 한다. 봉 훑기를 어디서 끊어도 결과는 글자까지 같다
+   (끊는 자리만 다를 뿐 건너뛰거나 되풀이하지 않는다). run(o) 는 이것을 한 번에 끝까지 돌린 것이라
+   되돌려 보기 셈 코드는 아래 **한 벌뿐**이다. */
+function runJob(o){
   o=o||{};
   const arr=o.arr||klines(o.rows||[]);
   const tf=o.tf||(o.cfg&&o.cfg.tf)||'15m',span=Sig.TFSEC[tf]||900;
@@ -112,8 +116,13 @@ function run(o){
   const base=o.base==null?10000:o.base;               /* 낙폭을 재는 기준 자본 */
   const seed=o.seed==null?Math.max(100000,marginU*200):o.seed;
   const from=o.from==null?-Infinity:o.from,to=o.to==null?Infinity:o.to;
-  if(arr.length<warm+3)return{trades:[],stat:stats([],base),stat0:stats([],base),
-    skipped:[],gapsUsed:gaps,bars:arr.length,err:'봉이 모자랍니다'};
+  const job={bars:arr.length,i:0,to:arr.length,hot:false,result:null,step:null};
+  if(arr.length<warm+3){
+    job.result={trades:[],stat:stats([],base),stat0:stats([],base),
+      skipped:[],gapsUsed:gaps,bars:arr.length,err:'봉이 모자랍니다'};
+    job.step=function(){return job};
+    return job;
+  }
 
   const cfg=Object.assign({},Sig.preset(o.preset||'srv'),o.cfg||{});
   cfg.tf=tf;
@@ -124,42 +133,61 @@ function run(o){
 
   const{S,who}=setup(seed);cfg.who=who;
   const st={};const blocked=[];let entries=0;
-  for(let i=warm;i<arr.length;i++){
-    const d=arr[i];
-    if(d.time>to)break;
-    const pathPx=barPath(d),sub=arr.slice(0,i+1);
-    const gap=inGap(d.time,span,gaps,pad);
-    if(gap)blocked.push({time:d.time,gap});
-    const canEnter=d.time>=from&&!gap;
-    for(let s=0;s<pathPx.length;s++){
-      const nowMs=(d.time+Math.round(span*s/pathPx.length))*1000;
-      const tk={now:nowMs,px:PX(pathPx[s]),at:nowMs};
-      Lux.futTick(S,tk,cfg);
-      if(s===0)Lux.futBar(S,sub,tf,tk);
-      if(canEnter&&(s===0||cfg.ib)){const r=Lux.futSig(S,sub,cfg,tk,st,nowMs);if(r.act==='enter')entries++}
+  let i=warm,over=false;                              /* i = 다음에 볼 봉. over = to 를 지나 멈췄다 */
+  job.i=i;job.hot=arr[i].time>=from;
+  /* 봉 nBars 개만 훑고 돌아온다. 끝까지 갔으면 last() 로 마무리하고 job.result 를 채운다 */
+  job.step=function(nBars){
+    if(job.result!==null)return job;
+    const lim=Math.min(arr.length,i+(nBars>0?nBars:1));
+    const cold0=arr[i].time<from;                     /* 이 조각은 데우기에서 시작했나 */
+    for(;i<lim;i++){
+      const d=arr[i];
+      if(d.time>to){over=true;break}
+      if(cold0&&d.time>=from&&i>job.i)break;           /* 데우기 → 신호 보기로 넘어가는 자리에서 조각을 끊는다
+                                                         (끊는 자리만 다를 뿐 셈은 그대로다 — 무거운 봉이 한 조각에 몰리지 않게) */
+      const pathPx=barPath(d),sub=arr.slice(0,i+1);
+      const gap=inGap(d.time,span,gaps,pad);
+      if(gap)blocked.push({time:d.time,gap});
+      const canEnter=d.time>=from&&!gap;
+      for(let s=0;s<pathPx.length;s++){
+        const nowMs=(d.time+Math.round(span*s/pathPx.length))*1000;
+        const tk={now:nowMs,px:PX(pathPx[s]),at:nowMs};
+        Lux.futTick(S,tk,cfg);
+        if(s===0)Lux.futBar(S,sub,tf,tk);
+        if(canEnter&&(s===0||cfg.ib)){const r=Lux.futSig(S,sub,cfg,tk,st,nowMs);if(r.act==='enter')entries++}
+      }
     }
-  }
+    job.i=i;
+    job.hot=i<arr.length&&arr[i].time>=from;     /* from 앞 봉은 데우기만 해 가볍다 — 조각 크기를 정할 때 쓴다 */
+    if(over||i>=arr.length)job.result=last();
+    return job;
+  };
+  return job;
   /* 기간 끝에 열려 있으면 마지막 종가로 닫고 'cutoff'로 표시한다 */
-  const lastIdx=arr.length-1,last=arr[lastIdx];
-  if(Lux.futPos(S,who)){const nowMs=(last.time+span)*1000;
-    Lux.futClose(S,who,'기간끝',PX(last.close),{now:nowMs,at:nowMs,px:PX(last.close)})}
+  function last(){
+    const lastIdx=arr.length-1,last=arr[lastIdx];
+    if(Lux.futPos(S,who)){const nowMs=(last.time+span)*1000;
+      Lux.futClose(S,who,'기간끝',PX(last.close),{now:nowMs,at:nowMs,px:PX(last.close)})}
 
-  /* 거래 목록 */
-  const all=(S.ex.pos||[]).filter(p=>p.st==='closed').map(p=>({
-    id:p.id,side:p.side,t:p.t,xt:p.closedAt==null?null:Math.floor(p.closedAt/1000),
-    ep:U(p.ep),xp:U(p.cpx),why:p.why,lev:p.lev,
-    margin:U(p.margin),pnl:U(p.pnl),feeIn:U(p.feeIn),feeOut:U(p.feeOut),
-    net:r4(U(p.pnl-p.feeIn-p.feeOut)),
-    pctOfMargin:r4(U(p.pnl-p.feeIn-p.feeOut)/U(p.margin)*100),
-    bars:(p.closedAt==null?0:Math.round((Math.floor(p.closedAt/1000)-p.t)/span)),
-    cutoff:p.why==='기간끝'}));
-  const skipped=[],keep=[];
-  for(const t of all){const g=tradeInGap(t,span,gaps,pad);
-    if(g){t.skip=g;skipped.push(t)}else keep.push(t)}
-  return{trades:keep,all,skipped,blocked,entries,
-    stat:stats(keep,base),stat0:stats(all,base),
-    gapsUsed:gaps,pad,span,tf,cfg,bars:arr.length,
-    ledgerOk:Lux.check(S),S,who};
+    /* 거래 목록 */
+    const all=(S.ex.pos||[]).filter(p=>p.st==='closed').map(p=>({
+      id:p.id,side:p.side,t:p.t,xt:p.closedAt==null?null:Math.floor(p.closedAt/1000),
+      ep:U(p.ep),xp:U(p.cpx),why:p.why,lev:p.lev,
+      margin:U(p.margin),pnl:U(p.pnl),feeIn:U(p.feeIn),feeOut:U(p.feeOut),
+      net:r4(U(p.pnl-p.feeIn-p.feeOut)),
+      pctOfMargin:r4(U(p.pnl-p.feeIn-p.feeOut)/U(p.margin)*100),
+      bars:(p.closedAt==null?0:Math.round((Math.floor(p.closedAt/1000)-p.t)/span)),
+      cutoff:p.why==='기간끝'}));
+    const skipped=[],keep=[];
+    for(const t of all){const g=tradeInGap(t,span,gaps,pad);
+      if(g){t.skip=g;skipped.push(t)}else keep.push(t)}
+    return{trades:keep,all,skipped,blocked,entries,
+      stat:stats(keep,base),stat0:stats(all,base),
+      gapsUsed:gaps,pad,span,tf,cfg,bars:arr.length,
+      ledgerOk:Lux.check(S),S,who};
+  }
 }
+/* 한 번에 끝까지 (전과 같은 손잡이). 조각을 봉 전체로 잡아 runJob 을 한 번 돌린 것이다 */
+function run(o){const j=runJob(o);while(j.result===null)j.step(Infinity);return j.result}
 
-module.exports={GAPS,klines,findGaps,inGap,tradeInGap,barPath,stats,setup,run,Lux,Sig};
+module.exports={GAPS,klines,findGaps,inGap,tradeInGap,barPath,stats,setup,run,runJob,Lux,Sig};

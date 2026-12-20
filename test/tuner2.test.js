@@ -324,4 +324,27 @@ const row1=L.rowOf(res1,Object.assign({},L.DEMOMETA,{at:Date.UTC(2026,11,19,1,2,
   C(L.whatDiffers(rn,rp).some(d=>d.what==='프리셋'),'⑥ 한쪽에만 프리셋이 있으면 프리셋이 다르다고 한다');
 }
 
+/* ===================== 7. 조각 하나가 화면을 오래 붙잡지 않는가 (2026-12-21) =====================
+   관리자 화면을 그날 처음 열면 학습기가 돈다. 조각 하나가 오래 돌면 그동안 브라우저 주 가닥이 멈춘다
+   — "페이지가 응답하지 않습니다"의 원인이었다(후보 하나가 통째로 한 조각이라 3.5초씩 얼어붙었다).
+   3,000봉(실제 화면과 같은 수)으로 plan()을 끝까지 돌리며 **가장 긴 조각**을 잰다.
+   문턱은 기계가 느릴 수 있어 넉넉히 80ms. 셈이 바뀌면 안 되므로 결과도 run()과 견준다. */
+{
+  const arr=T.synth(3000,Date.UTC(2026,10,1)/1000,900);
+  /* 후보는 mb 하나(±1칸 = 2개)로 줄여 시험 시간을 아낀다 — 조각 크기는 봉 수가 정하므로 가장 긴 조각은 그대로 드러난다
+     (지금 값·고르는 창·장세 구간 3,000봉 전체·확인 기간을 모두 거친다) */
+  const inp={arr,cur:Object.assign({},L.DEMOCFG),day:0,N:14,M:5,margin:100,gaps:null,keys:['mb']};
+  const job=T.plan(inp);
+  let cnt=0,worst=0,tot=0,where='';
+  while(job.result===null&&cnt<200000){
+    const t0=process.hrtime.bigint();job.step();
+    const ms=Number(process.hrtime.bigint()-t0)/1e6;
+    tot+=ms;cnt++;if(ms>worst){worst=ms;where=job.phase}
+  }
+  C(job.result!==null,'3,000봉 일감이 끝까지 돈다');
+  C(cnt>=200,`조각이 잘게 나뉜다 (${cnt}조각 · 합계 ${Math.round(tot)}ms)`);
+  C(worst<=80,`가장 긴 조각 ${worst.toFixed(1)}ms ≤ 80ms (${where})`);
+  C(T.canon(job.result.rows)===T.canon(T.run(inp).rows),'잘게 나눠도 관문 기록이 한 번에 돌린 것과 같다');
+}
+
 console.log(`검사 ${n}개`);console.log(bad?`실패 ${bad}건`:'전체 통과');process.exit(bad?1:0);

@@ -271,16 +271,37 @@ function synth(N,t0,span){
 }
 
 /* ---------- 5. 한 판 ---------- */
+/* 조각 크기 — 한 조각에 훑을 봉 수.
+   봉 하나를 재는 값은 뒤로 갈수록 무거워진다(지표를 봉 처음부터 다시 재므로 i에 거의 비례한다).
+   그래서 봉 수를 i에 따라 줄여 **조각 하나가 어디서나 비슷한 시간**이 되게 한다.
+   어디서 끊어도 셈과 차례는 같다 — 끊는 자리만 다를 뿐 건너뛰거나 되풀이하지 않는다.
+   시계를 보지 않는다(Date.now 없음) → 늘 같은 자리에서 끊긴다.
+   데우기만 하는 봉(from 앞)은 신호를 묻지 않아 훨씬 가볍다 → hot 이 아니면 더 크게 잡는다. */
+const SLICE_BARS=100, SLICE_DIV=600, SLICE_MIN=8, SLICE_COLD=2;
+function sliceBars(i,hot){
+  const n=Math.floor(SLICE_BARS*(hot?1:SLICE_COLD)/(1+(i>0?i:0)/SLICE_DIV));
+  return n<SLICE_MIN?SLICE_MIN:n;
+}
 /* o = {arr|rows, cur, day, state, N, M, margin, base, gaps, keys, tf, maxKeys, cutoff}
    plan(o) = **조각내어 돌리는 일감**. 화면이 진행 줄을 보일 수 있게 step()을 나누어 부른다.
      job = {phase, done, total, keys, rows, result, step()}
      step()을 result 가 찰 때까지 부르면 run(o)와 **글자까지 같은 결과**가 나온다(run이 그렇게 돈다).
+   한 조각은 **후보 하나가 아니라 봉 몇 십 개**다 — 되돌려 보기 가운데에서도 멈췄다 이어 간다.
    cutoff(마감, 초)를 주면 그때까지 닫힌 봉만 쓴다. */
 function plan(o){
   o=o||{};
   const job={phase:'준비',done:0,total:null,keys:null,rows:null,result:null,step:null};
-  let S=null,i=0;
-  function prep(){
+  let S=null,PH='준비';
+  /* 되돌려 보기 하나를 조각내어 — R.runJob 과 셈은 똑같고 돌아오는 값도 똑같다 */
+  function* runG(opt,lab){
+    const j=R.runJob(opt);
+    while(j.result===null){
+      j.step(sliceBars(j.i,j.hot));
+      if(j.result===null){job.phase=PH+' · '+lab+' '+j.i+'/'+j.to+'봉';yield j}
+    }
+    return j.result;
+  }
+  function* prep(){
     const arr0=o.arr||R.klines(o.rows||[]);
     const cur=Object.assign({},o.cur);
     const tf=cur.tf||o.tf||'15m',span=Sig.TFSEC[tf]||900;
@@ -294,32 +315,33 @@ function plan(o){
     const mFrom=last-M*DAY, nFrom=mFrom-N*DAY;
     const W=window_(arr,span,nFrom,mFrom,cur.late), O=window_(arr,span,mFrom,last+span,cur.late);
     const segs=o.segs||AB.segments(arr,span);
-    const rep=(cfg,w)=>R.run({arr,cfg,from:w.from,to:w.to,margin,base,gaps,warm});
+    /* 되돌려 보기에 넘길 값 — 전과 글자까지 같다. 돌리는 일만 조각으로 나눈다 */
+    const repO=(cfg,w)=>({arr,cfg,from:w.from,to:w.to,margin,base,gaps,warm});
     const segStatsOf=trades=>{const out={};for(const k of ['상승','하락','횡보']){
       const sub=trades.filter(t=>AB.segOf(t.t,segs)===k);out[k]=sub.length?R.stats(sub,base):null}return out};
-    const full=cfg=>R.run({arr,cfg,from:arr[Math.min(arr.length-1,warm+((cur.late==null?2:cur.late)+1))].time,margin,base,gaps,warm});
-    const curRun=rep(cur,W), curSc=scoreOf(curRun.stat), day=o.day==null?0:o.day;
+    const fullO=cfg=>({arr,cfg,from:arr[Math.min(arr.length-1,warm+((cur.late==null?2:cur.late)+1))].time,margin,base,gaps,warm});
+    const curRun=yield* runG(repO(cur,W),'지금 값'), curSc=scoreOf(curRun.stat), day=o.day==null?0:o.day;
     const keys=o.keys||pickKeys(cur,o.state,day,o.maxKeys);
-    S={arr,cur,span,W,O,segs,rep,segStatsOf,full,curRun,curSc,keys,rows:[],nbs:neighbors(cur,keys)};
+    S={arr,cur,span,W,O,segs,repO,segStatsOf,fullO,curRun,curSc,keys,rows:[],nbs:neighbors(cur,keys)};
     job.keys=keys;job.rows=S.rows;job.total=S.nbs.length+1;
   }
   /* 후보 하나 — 관문을 차례로 */
-  function one(nb){
+  function* one(nb){
     const cur=S.cur,span=S.span,rows=S.rows,curRun=S.curRun,curSc=S.curSc;
     const row={key:nb.key,from:nb.from,to:nb.to,gate:null,why:null,score:null};
     const bad=limitWhy(cur,nb.cfg)||constraints(nb.cfg);
     if(bad){row.gate='범위·이동폭';row.why=bad;rows.push(row);return}
-    const rr=S.rep(nb.cfg,S.W),sc=scoreOf(rr.stat);
+    const rr=yield* runG(S.repO(nb.cfg,S.W),'고르는 창'),sc=scoreOf(rr.stat);
     row.score=sc.score;row.n=rr.stat.n;row.sum=rr.stat.sum;row.mddPct=rr.stat.mddPct;
     let why=gateSample(rr.stat);
     if(why){row.gate='표본';row.why=why;rows.push(row);return}
     const d=deltaTrades(curRun.trades,rr.trades,span);row.dn=d.dn;row.topShare=d.topShare;
     why=gateDelta(d,curRun.stat.n||rr.stat.n);
     if(why){row.gate='바뀐 거래 수';row.why=why;rows.push(row);return}
-    const fr=S.full(nb.cfg),g=gateSeg(S.segStatsOf(fr.trades),sc.score);row.seg=g.verdict;row.segWhy=g.reason;
+    const fr=yield* runG(S.fullO(nb.cfg),'장세 구간'),g=gateSeg(S.segStatsOf(fr.trades),sc.score);row.seg=g.verdict;row.segWhy=g.reason;
     if(g.verdict!=='pass'){row.gate='장세 구간';row.why=g.reason;rows.push(row);return}
     row.scoreSeg=g.scoreSeg;
-    const oo=S.rep(nb.cfg,S.O);row.oosSum=oo.stat.sum;
+    const oo=yield* runG(S.repO(nb.cfg,S.O),'확인 기간');row.oosSum=oo.stat.sum;
     why=gateOos(oo.stat);
     if(why){row.gate='확인 기간';row.why=why;rows.push(row);return}
     why=gateImprove(g.scoreSeg,curSc.score);
@@ -327,7 +349,7 @@ function plan(o){
     row.gate=null;row.why='통과';rows.push(row);
   }
   /* 통과한 것 가운데 좋은 것을 하나씩 쌓는다(최대 3개). 차례는 점수 → PRIORITY라 늘 같다 */
-  function finish(){
+  function* finish(){
     const cur=S.cur,span=S.span,rows=S.rows,curRun=S.curRun,curSc=S.curSc;
     const pass=rows.filter(r=>r.gate===null).sort((a,b)=>(b.scoreSeg-a.scoreSeg)||(PRIORITY.indexOf(a.key)-PRIORITY.indexOf(b.key)));
     let reco=null,diff={},perKey={};
@@ -343,8 +365,9 @@ function plan(o){
       }
       if(!Object.keys(diff).length)rows.push({key:'(쌓은 것)',gate:'마지막 확인',why:'통과한 후보를 하나도 쌓지 못했습니다'});
       if(Object.keys(diff).length){
-        const rr=S.rep(cfg,S.W),sc=scoreOf(rr.stat),fr=S.full(cfg),g=gateSeg(S.segStatsOf(fr.trades),sc.score);
-        const d=deltaTrades(curRun.trades,rr.trades,span),oo=S.rep(cfg,S.O);
+        const rr=yield* runG(S.repO(cfg,S.W),'고르는 창'),sc=scoreOf(rr.stat),
+              fr=yield* runG(S.fullO(cfg),'장세 구간'),g=gateSeg(S.segStatsOf(fr.trades),sc.score);
+        const d=deltaTrades(curRun.trades,rr.trades,span),oo=yield* runG(S.repO(cfg,S.O),'확인 기간');
         const why=limitWhy(cur,cfg)||constraints(cfg)||gateSample(rr.stat)||gateDelta(d,curRun.stat.n||rr.stat.n)
           ||(g.verdict!=='pass'?g.reason:null)||gateOos(oo.stat)||gateImprove(g.verdict==='pass'?g.scoreSeg:sc.score,curSc.score);
         if(why)reco=null,diff={},perKey={},rows.push({key:'(쌓은 것)',gate:'마지막 확인',why});
@@ -356,11 +379,23 @@ function plan(o){
       bars:S.arr.length,cutoff:o.cutoff==null?null:+o.cutoff,
       counts:rows.reduce((m,r)=>{const k=r.gate||'통과';m[k]=(m[k]||0)+1;return m},{})};
   }
-  job.step=function(){
-    if(!S){prep();job.phase='후보 0/'+S.nbs.length;return job}
-    if(i<S.nbs.length){one(S.nbs[i]);i++;job.done=i;job.phase='후보 '+i+'/'+S.nbs.length;return job}
-    finish();job.done=job.total;job.phase='끝';return job;
-  };
+  /* 일감 한 가닥 — 준비 → 후보 → 쌓기. yield 마다 주 가닥을 놓아 준다 */
+  function* main(){
+    yield* prep();
+    job.phase=PH='후보 0/'+S.nbs.length;
+    yield job;
+    for(let i=0;i<S.nbs.length;i++){
+      PH='후보 '+(i+1)+'/'+S.nbs.length;
+      yield* one(S.nbs[i]);
+      job.done=i+1;job.phase=PH;
+      yield job;
+    }
+    PH='쌓은 것';job.phase=PH;
+    yield* finish();
+    job.done=job.total;job.phase='끝';
+  }
+  const g=main();
+  job.step=function(){if(job.result===null)g.next();return job};
   return job;
 }
 /* 한 번에 끝까지 (node·시험용). plan()을 끝까지 돌린 것과 같다 */

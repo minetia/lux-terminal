@@ -7,7 +7,10 @@ def fix(m):
     n=m.group(2);v=h(n)
     if m.group(3)!=v:bad.append(n)
     return f'{m.group(1)}{n}?v={v}"'
-PAT=r'((?:src|href)=")(lux_[A-Za-z0-9_.]+\.(?:js|css))(?:\?v=([0-9a-f]+))?"'
+# lux_*.js·lux_*.css 와 tools/ 밑 js 를 모두 다룬다.
+# tools/ 를 넣은 까닭: admin.html 의 학습기가 tools/tuner.js·replay.js·ab_trail.js 를 읽는데
+# ?v= 가 없으면 고쳐 올려도 브라우저가 캐시의 옛 파일을 그대로 쓴다.
+PAT=r'((?:src|href)=")((?:lux_[A-Za-z0-9_.]+|tools/[A-Za-z0-9_.]+)\.(?:js|css))(?:\?v=([0-9a-f]+))?"'
 for f in sorted(glob.glob(os.path.join(root,'*.html'))):
     s=open(f,encoding='utf-8').read();b0=len(bad)
     t=re.sub(PAT,fix,s);n+=len(re.findall(PAT,s))
