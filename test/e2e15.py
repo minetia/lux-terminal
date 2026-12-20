@@ -67,14 +67,18 @@ with sync_playwright() as p:
     cx.on('request',lambda r:hosts.add(re.sub(r'^(https?://[^/]+).*',r'\1',r.url)))
     A=cx.new_page();A.on('pageerror',lambda e:errs.append('admin:'+str(e)))
     admhelp.enter(A,U);A.wait_for_selector('#ml tr');A.wait_for_function("document.querySelector('#fmax').value!==''")
-    A.evaluate("app.run(s=>{Lux.setCfg(s,{dayMaxLux:0});Lux.botSwitch(s,true);Lux.credit(s,1,2000000,'시험')},'')")
-    A.wait_for_function("app.S.ex.cfg.botOn===true&&Lux.bal(app.S,1)>=2000000")
+    A.fill('#lmax','0');A.click('#lf button');A.wait_for_function("app.S.ex.cfg.dayMaxLux===0",timeout=15000)   # 변환 한도 저장 단추
+    if not A.evaluate("app.S.ex.cfg.botOn"): A.click('#b-swb')   # 자동매매 전체 스위치 단추
+    A.wait_for_function("app.S.ex.cfg.botOn===true",timeout=15000)
+    admhelp.runk_def(A);A.evaluate("runK(s=>Lux.credit(s,1,2000000,'시험'),'')")   # 단추 없음: 회원에게 LUX 넣기
+    A.wait_for_function("Lux.bal(app.S,1)>=2000000",timeout=15000)
     M=cx.new_page();M.on('pageerror',lambda e:errs.append('member:'+str(e)))
     M.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
     M.goto(U+'login.html');M.fill('#c','L001');M.fill('#p','0000');M.click('#go');M.wait_for_url('**/main.html')
     M.wait_for_function("app.S&&app.S.ex")
     M.goto(U+'convert.html');M.wait_for_selector('#bal:not(:empty)')
-    M.evaluate("(async()=>{const t=Date.now();await app.run(s=>Lux.convert(s,1,Lux.quote(s,1,'LUX','tUSDT',2000000,{btc:null,now:t}),t+1),'')})()")
+    M.select_option('#cf','LUX');M.select_option('#ct','tUSDT');M.fill('#ca','2000000');M.click('#qb')
+    M.wait_for_selector('#qbox:not([hidden])');M.click('#qgo');M.wait_for_selector('#cd[open]');M.click('#cy')   # 변환 화면 단추
     M.wait_for_function("Lux.exBal(app.S,1,'spot','tUSDT')>1000000000")
     # 꺼진 채로 현물 봇 하나를 만들어 둔다(선물이 켜지면 [현물 봇] 쪽에서 보여야 하고 [자동매매]에는 없어야 한다)
     M.goto(U+'bot.html'+Q);M.wait_for_selector('#tabs');M.wait_for_function("LuxUI.price&&LuxUI.price()>0",timeout=15000)
@@ -88,26 +92,28 @@ with sync_playwright() as p:
     M.evaluate("document.querySelector('#bot-%d [data-act=on]').click()"%bid)
     M.wait_for_function("app.S.ex.bt.length>=1",timeout=20000)
     # 선물 켜기 + 자금
-    A.evaluate("app.run(s=>Lux.futSwitch(s,true),'')");A.wait_for_function("app.S.ex.cfg.futOn===true")
+    A.select_option('#fon','on');A.click('#fcf button')   # 선물 설정 저장 단추(켬만. 배율·수수료 칸은 그대로)
+    A.wait_for_function("app.S.ex.cfg.futOn===true",timeout=15000)
     A.fill('#fmax','10');A.fill('#ffee','0.080');A.click('#fcf button')
     A.wait_for_function("app.S.ex.cfg.maxLev===10&&app.S.ex.cfg.futFeeBp===80",timeout=15000)
-    M.evaluate("app.run(s=>Lux.xfer(s,1,'s2f',500000000),'')")
-    M.wait_for_function("Lux.futBal(app.S,1)>=500000000",timeout=15000)
+    admhelp.xfer_s2f(cx,M,U,500)   # 이체 화면 단추(새 탭)
+    M.wait_for_function("Lux.futBal(app.S,1)>=500000000",timeout=30000)
     M.wait_for_function("document.querySelectorAll('#tabs [data-tab]').length===4",timeout=20000)
     # ---------- 선물 이력 (차트 아래) ----------
     BEFORE=os.environ.get('BEFORE')=='1'
     M.wait_for_function("document.querySelectorAll('#tabs [data-tab]').length===4",timeout=20000)
     M.wait_for_function("LuxChart.state==='ok'",timeout=20000)
     # 자동 2건 + 손 2건을 엔진에 직접 만든다 (시각은 몇 시간 전으로)
+    admhelp.runk_def(M)   # 단추 없음: 옛 시각의 자동·수동 포지션과 틱
     M.evaluate("""(async()=>{const p=LuxUI.priceInfo(),T=h=>({px:p.px,at:Date.now()-h*3600e3,now:Date.now()-h*3600e3}),X=(h,f)=>({px:Math.round(p.px*f),at:Date.now()-h*3600e3,now:Date.now()-h*3600e3});
-     const o=(h,side,auto,tf)=>app.run(s=>{Lux.futOpen(s,1,side,{margin:100000000,lev:5,auto:auto,tf:tf},T(h))},'');
-     const c=(h,why,f)=>app.run(s=>{const t=X(h,f);Lux.futClose(s,1,why,t.px,t)},'');
+     const o=(h,side,auto,tf)=>runK(s=>{Lux.futOpen(s,1,side,{margin:100000000,lev:5,auto:auto,tf:tf},T(h))},'');
+     const c=(h,why,f)=>runK(s=>{const t=X(h,f);Lux.futClose(s,1,why,t.px,t)},'');
      await o(6,1,1,'15m');await c(5.5,'신호 반전',1.01);
      await o(5,-1,0,null);await c(4.5,'수동 청산',1.02);
      await o(4,-1,1,'1h');await c(3.5,'추적청산',0.99);
      await o(3,1,0,null);await c(2.5,'강제청산',0.8);
-     const ot=(h,side,tp,sl)=>app.run(s=>{Lux.futOpen(s,1,side,{margin:100000000,lev:5,auto:1,tf:'15m',tpPct:tp,slPct:sl},T(h))},'');
-     const tk=(h,f)=>app.run(s=>{Lux.futTick(s,X(h,f),null)},'');
+     const ot=(h,side,tp,sl)=>runK(s=>{Lux.futOpen(s,1,side,{margin:100000000,lev:5,auto:1,tf:'15m',tpPct:tp,slPct:sl},T(h))},'');
+     const tk=(h,f)=>runK(s=>{Lux.futTick(s,X(h,f),null)},'');
      await ot(2.4,1,1,0);await tk(2.2,1.02);
      await ot(2.1,1,0,1);await tk(2.0,0.98);
      await o(1.5,1,1,'15m');})()""")
@@ -195,7 +201,7 @@ with sync_playwright() as p:
     ok('롱' not in sp and '숏' not in sp and '강제청산' not in sp and '신호 반전' not in sp,'[현물 봇] 표에 선물 방향·사유가 섞이지 않음')
     # 끄고 현물 상태와 같은지: 선물 끄기
     M.click('#seg [data-seg=fut]');M.wait_for_function("document.querySelector('#seg .on').dataset.seg==='fut'")
-    A.evaluate("app.run(s=>Lux.futSwitch(s,false),'')");A.wait_for_function("app.S.ex.cfg.futOn===false")
+    A.select_option('#fon','off');A.click('#fcf button');A.wait_for_function("app.S.ex.cfg.futOn===false",timeout=15000)   # 선물 설정 저장 단추(끔)
     M.reload();M.wait_for_selector('#ftabs',timeout=20000);M.wait_for_function("!document.querySelector('#seg')",timeout=20000)
     M.wait_for_function("!!document.querySelector('#d-fills')",timeout=20000)
     ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력' and M.evaluate("!document.querySelector('#f-hist')&&!document.querySelector('#f-fills')"),'선물 꺼짐: 지금과 똑같음 (탭 이름 그대로, 선물 표 없음)')

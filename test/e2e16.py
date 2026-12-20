@@ -67,14 +67,18 @@ with sync_playwright() as p:
     cx.on('request',lambda r:hosts.add(re.sub(r'^(https?://[^/]+).*',r'\1',r.url)))
     A=cx.new_page();A.on('pageerror',lambda e:errs.append('admin:'+str(e)))
     admhelp.enter(A,U);A.wait_for_selector('#ml tr');A.wait_for_function("document.querySelector('#fmax').value!==''")
-    A.evaluate("app.run(s=>{Lux.setCfg(s,{dayMaxLux:0});Lux.botSwitch(s,true);Lux.credit(s,1,2000000,'시험')},'')")
-    A.wait_for_function("app.S.ex.cfg.botOn===true&&Lux.bal(app.S,1)>=2000000")
+    A.fill('#lmax','0');A.click('#lf button');A.wait_for_function("app.S.ex.cfg.dayMaxLux===0",timeout=15000)   # 변환 한도 저장 단추
+    if not A.evaluate("app.S.ex.cfg.botOn"): A.click('#b-swb')   # 자동매매 전체 스위치 단추
+    A.wait_for_function("app.S.ex.cfg.botOn===true",timeout=15000)
+    admhelp.runk_def(A);A.evaluate("runK(s=>Lux.credit(s,1,2000000,'시험'),'')")   # 단추 없음: 회원에게 LUX 넣기
+    A.wait_for_function("Lux.bal(app.S,1)>=2000000",timeout=15000)
     M=cx.new_page();M.on('pageerror',lambda e:errs.append('member:'+str(e)))
     M.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
     M.goto(U+'login.html');M.fill('#c','L001');M.fill('#p','0000');M.click('#go');M.wait_for_url('**/main.html')
     M.wait_for_function("app.S&&app.S.ex")
     M.goto(U+'convert.html');M.wait_for_selector('#bal:not(:empty)')
-    M.evaluate("(async()=>{const t=Date.now();await app.run(s=>Lux.convert(s,1,Lux.quote(s,1,'LUX','tUSDT',2000000,{btc:null,now:t}),t+1),'')})()")
+    M.select_option('#cf','LUX');M.select_option('#ct','tUSDT');M.fill('#ca','2000000');M.click('#qb')
+    M.wait_for_selector('#qbox:not([hidden])');M.click('#qgo');M.wait_for_selector('#cd[open]');M.click('#cy')   # 변환 화면 단추
     M.wait_for_function("Lux.exBal(app.S,1,'spot','tUSDT')>1000000000")
     # 꺼진 채로 현물 봇 하나를 만들어 둔다(선물이 켜지면 [현물 봇] 쪽에서 보여야 하고 [자동매매]에는 없어야 한다)
     M.goto(U+'bot.html'+Q);M.wait_for_selector('#tabs');M.wait_for_function("LuxUI.price&&LuxUI.price()>0",timeout=15000)
@@ -88,11 +92,12 @@ with sync_playwright() as p:
     M.evaluate("document.querySelector('#bot-%d [data-act=on]').click()"%bid)
     M.wait_for_function("app.S.ex.bt.length>=1",timeout=20000)
     # 선물 켜기 + 자금
-    A.evaluate("app.run(s=>Lux.futSwitch(s,true),'')");A.wait_for_function("app.S.ex.cfg.futOn===true")
+    A.select_option('#fon','on');A.click('#fcf button')   # 선물 설정 저장 단추(켬만. 배율·수수료 칸은 그대로)
+    A.wait_for_function("app.S.ex.cfg.futOn===true",timeout=15000)
     A.fill('#fmax','10');A.fill('#ffee','0.080');A.click('#fcf button')
     A.wait_for_function("app.S.ex.cfg.maxLev===10&&app.S.ex.cfg.futFeeBp===80",timeout=15000)
-    M.evaluate("app.run(s=>Lux.xfer(s,1,'s2f',500000000),'')")
-    M.wait_for_function("Lux.futBal(app.S,1)>=500000000",timeout=15000)
+    admhelp.xfer_s2f(cx,M,U,500)   # 이체 화면 단추(새 탭)
+    M.wait_for_function("Lux.futBal(app.S,1)>=500000000",timeout=30000)
     M.wait_for_function("document.querySelectorAll('#tabs [data-tab]').length===4",timeout=20000)
     # ---------- 선물 거래를 차트에 표시 ----------
     BEFORE=os.environ.get('BEFORE')=='1'
@@ -101,10 +106,11 @@ with sync_playwright() as p:
     ok(M.evaluate("document.querySelector('#seg .on').dataset.seg")=='fut','[선물] 선택')
     PX=M.evaluate("LuxUI.priceInfo().px")
     # 자동 롱(15m, 익절·손절 없음) 1건을 3시간 전에 열고 1시간 전에 닫은 뒤, 수동 숏을 지금 연다. 시세는 열린 포지션 선이 보이도록 같은 값
+    admhelp.runk_def(M)   # 단추 없음: 옛 시각의 자동 롱 한 건 + 수동 숏
     M.evaluate("""(async()=>{const p=LuxUI.priceInfo(),h=3600e3,T=k=>({px:p.px,at:Date.now()-k*h,now:Date.now()-k*h});
-     await app.run(s=>{Lux.futOpen(s,1,1,{margin:100000000,lev:5,auto:1,tf:'15m'},T(3))},'');
-     await app.run(s=>{const t={px:Math.round(p.px*1.01),at:Date.now()-h,now:Date.now()-h};Lux.futClose(s,1,'신호 반전',t.px,t)},'');
-     await app.run(s=>{Lux.futOpen(s,1,-1,{margin:100000000,lev:10,auto:0,tpPct:2,slPct:1},{px:p.px,at:Date.now()-600e3,now:Date.now()-600e3})},'');})()""")
+     await runK(s=>{Lux.futOpen(s,1,1,{margin:100000000,lev:5,auto:1,tf:'15m'},T(3))},'');
+     await runK(s=>{const t={px:Math.round(p.px*1.01),at:Date.now()-h,now:Date.now()-h};Lux.futClose(s,1,'신호 반전',t.px,t)},'');
+     await runK(s=>{Lux.futOpen(s,1,-1,{margin:100000000,lev:10,auto:0,tpPct:2,slPct:1},{px:p.px,at:Date.now()-600e3,now:Date.now()-600e3})},'');})()""")
     M.wait_for_function("(app.S.ex.pos||[]).filter(p=>p.who===1).length===2",timeout=15000)
     if BEFORE:
         M.wait_for_timeout(2500)
@@ -203,7 +209,7 @@ with sync_playwright() as p:
     M.screenshot(path='/tmp/shots/ch2_phone.png')
     M.set_viewport_size({'width':1280,'height':900});M.wait_for_function("innerWidth===1280")
     # 숏 청산하면 선이 사라진다 (표시 × 는 생긴다)
-    M.evaluate("""app.run(s=>{const t={px:LuxUI.priceInfo().px,at:Date.now(),now:Date.now()};Lux.futClose(s,1,'수동 청산',t.px,t)},'')""")
+    M.click('#tabs [data-tab=order]');M.click('#o-close')   # 청산 단추
     M.wait_for_function("app.S.ex.pos.filter(p=>p.who===1&&p.st==='open').length===0",timeout=15000)
     M.wait_for_function("window.FutChart.lines().length===0",timeout=10000)
     ok(lines()==[],'포지션을 닫으면 선(진입가·청산가·익절·손절)이 모두 사라진다')
@@ -212,7 +218,8 @@ with sync_playwright() as p:
     S1n=M.evaluate("(p=>({cpx:p.cpx,net:p.pnl-(p.feeIn||0)-(p.feeOut||0)}))(app.S.ex.pos.find(p=>p.id===%d))"%S1['id'])
     tx2=tip_at(sx['time']);ok(all(s in tx2 for s in [EPF(S1n['cpx']),'수동',sgn(S1n['net'])]),'수동 청산 × 설명: '+tx2.replace('\n',' / '));M.mouse.move(5,5)
     # 새 열린 포지션을 만들어 선이 다시 생기는지 / [현물 봇]으로 바꾸면 선물 표시 사라지고 현물이 돌아오는지
-    M.evaluate("""app.run(s=>{const p=LuxUI.priceInfo();Lux.futOpen(s,1,1,{margin:100000000,lev:5,auto:1,tf:'15m'},{px:p.px,at:Date.now(),now:Date.now()})},'')""")
+    admhelp.runk_def(M)   # 단추 없음: 자동(auto:1) 롱
+    M.evaluate("""runK(s=>{const p=LuxUI.priceInfo();Lux.futOpen(s,1,1,{margin:100000000,lev:5,auto:1,tf:'15m'},{px:p.px,at:Date.now(),now:Date.now()})},'')""")
     M.wait_for_function("window.FutChart.lines().length>=2",timeout=10000)
     ok(sorted(l['key'] for l in lines())==['entry','liq'] and abs(lines()[0]['price']*1e6-M.evaluate("app.S.ex.pos.find(p=>p.st==='open').ep"))<1,'새 자동 롱: 진입가·청산가 선만 (익절·손절 없음)')
     ok([l for l in lines() if l['key']=='entry'][0]['color']=='#20e3a0','롱 진입가 선은 초록')
