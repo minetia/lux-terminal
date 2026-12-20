@@ -39,9 +39,11 @@ python3 test/stamp.py --check
 금지어 검사 두 개가 비어 있어야 한다.
 
 ```
-grep -nE "localStorage\.clear|sessionStorage\.clear|X-BAPI|api_key|apiKey|order/create|/v5/order|/v5/position|secret|실거래" *.html *.js *.css
+grep -rnE "localStorage\.clear|sessionStorage\.clear|X-BAPI|api_key|apiKey|order/create|/v5/order|/v5/position|secret|service_role|SUPABASE_SERVICE_ROLE_KEY|실거래" *.html *.js *.css server/
 grep -n "coingo" *.html *.js | grep -v "^lux_bridge.js"
 ```
+
+첫 검사는 `server/`(lux 서버 코드)까지 본다. 서비스 키(`service_role`)는 **Edge Function 안에서 환경값으로만** 쓰고 저장소에 적지 않는다. 브라우저에는 공개 키만 간다.
 
 시험용 서버는 `(python3 -m http.server 8765 >/dev/null 2>&1 & echo $! > /tmp/http.pid)`로 띄우고 그 pid만 끈다.
 
