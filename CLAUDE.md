@@ -36,14 +36,17 @@ python3 test/e2e.py  e2e2 ~ e2e11  responsive.py
 python3 test/stamp.py --check
 ```
 
-금지어 검사 두 개가 비어 있어야 한다.
+금지어 검사 세 개가 비어 있어야 한다.
 
 ```
-grep -rnE "localStorage\.clear|sessionStorage\.clear|X-BAPI|api_key|apiKey|order/create|/v5/order|/v5/position|secret|SUPABASE_SERVICE_ROLE_KEY|eyJ[A-Za-z0-9_-]{20,}|sb_secret_|실거래" *.html *.js *.css server/
+grep -rnE "localStorage\.clear|sessionStorage\.clear|X-BAPI|api_key|apiKey|order/create|/v5/order|/v5/position|SUPABASE_SERVICE_ROLE_KEY|eyJ[A-Za-z0-9_-]{20,}|sb_secret_|실거래" *.html *.js *.css server/
+grep -rn "secret" *.html *.js *.css server/ | grep -vE "vault\.secrets|decrypted_secret|create_secret|update_secret"
 grep -n "coingo" *.html *.js | grep -v "^lux_bridge.js"
 ```
 
 첫 검사는 `server/`(lux 서버 코드와 `server/migrations/`의 SQL)까지 본다. 잡는 것은 **키 값 자체**다 — `eyJ…`(JWT)와 `sb_secret_…`, 그리고 환경값 이름 `SUPABASE_SERVICE_ROLE_KEY`. 서비스 키는 **Edge Function 안에서 환경값으로만** 쓰고 저장소에 적지 않는다. 브라우저에는 공개 키만 간다.
+
+둘째 검사가 낱말 `secret`을 따로 보는 까닭: Vault를 쓰려면 그 이름 넷(`vault.secrets`·`decrypted_secret`·`create_secret`·`update_secret`)이 SQL에 꼭 있어야 해서 예외로 뺐다. **그 예외를 첫 검사에 섞지 않는다** — 섞으면 그 이름이 적힌 줄에 진짜 키를 숨길 수 있다. 키 값 검사는 예외 없이 모든 줄을 본다.
 
 `service_role`이라는 **낱말 자체는 금지어가 아니다.** 그것은 Postgres 역할 이름일 뿐이라 `grant … to service_role` 줄이 마이그레이션 SQL에 꼭 있어야 하고, 적혀 있어도 새는 것이 없다.
 
