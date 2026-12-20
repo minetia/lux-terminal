@@ -16,33 +16,81 @@ function ema(a,n){const k=2/(n+1);let e=null;return a.map(v=>{e=e==null?v:v*k+e*
 function atr(n,arr){const o=[];let a=null;for(let i=0;i<arr.length;i++){const d=arr[i],pc=i?arr[i-1].close:d.open,tr=Math.max(d.high-d.low,Math.abs(d.high-pc),Math.abs(d.low-pc));a=a==null?tr:(a*(n-1)+tr)/n;o.push(a)}return o}
 
 /* ---------- 2. 프리셋 (5.8) ---------- */
-/* 공통: tl='K', pr/ps/pk/pd=14/14/3/3, mb=3, os/ob=25/75, rf=false, t50=false, stkx=true,
-   fee=0.055, mg=1000, ibm=1(ib 진입 봉 진행률 문턱 %), late=2(semi 프로필 값 그대로 옮긴 것) */
-const COMMON={tl:'K',pr:14,ps:14,pk:3,pd:3,mb:3,os:25,ob:75,rf:false,t50:false,stkx:true,fee:0.055,mg:1000,ibm:1,late:2};
+/* 프리셋은 **신호 조건만** 담는다 (주군 결정 2026-12-20).
+   배율(lev)·익절(tp)·손절(sl)·증거금(mg)은 프리셋에서 뺐다 — 그것은 회원의 주문값이고
+   [자동매매] 탭의 자기 칸(lux_fauto)에서 온다. 비우면 "없음"이다.
+   조건만 남기니 서로 다른 프리셋은 10개뿐이었다: ma15m=t15, t1h10=t1h20=ma1h=t1h.
+   겹치는 넷(ma15m·t1h10·t1h20·ma1h)은 지우고 ALIAS로 바꿔 읽는다.
+   공통: tl='K', pr/ps/pk/pd=14/14/3/3, mb=3, os/ob=25/75, rf=false, t50=false, stkx=true,
+   fee=0.055, ibm=1(ib 진입 봉 진행률 문턱 %), late=2(semi 프로필 값 그대로 옮긴 것) */
+const COMMON={tl:'K',pr:14,ps:14,pk:3,pd:3,mb:3,os:25,ob:75,rf:false,t50:false,stkx:true,fee:0.055,ibm:1,late:2};
 /* arbm — 심판이 막았을 때 무엇을 하는가: 'skip'=진입 안 함, 'exit'=반대 포지션만 청산, 'trade'=기록만 하고 그대로 매매.
-   trOn·trBk — 추적(트레일링) 발동 %·되돌림 %. semi 프로필 14개 중 t15_tr·t1h_tr만 0.3/0.15이고 나머지는 꺼짐(0). */
-const P=(tf,sm,t200,arb,spk,stk,xe,xm,ib,lev,tp,sl,arbm,trOn,trBk)=>
-  Object.assign({},COMMON,{tf,sm,t200,stk,xe,xm,arb,spk,lev,tp,sl,ib,arbm,trOn:trOn||0,trBk:trBk||0});
+   trOn·trBk — 추적(트레일링) 발동 %·되돌림 %. semi 프로필 가운데 t15_tr·t1h_tr만 0.3/0.15이고 나머지는 꺼짐(0). */
+const P=(tf,sm,t200,arb,spk,stk,xe,xm,ib,arbm,trOn,trBk)=>
+  Object.assign({},COMMON,{tf,sm,t200,stk,xe,xm,arb,spk,ib,arbm,trOn:trOn||0,trBk:trBk||0});
 const PRESETS={
-  /*            봉     sm     t200  arb   spk   stk   xe    xm  ib    lev tp sl  arbm     trOn trBk */
-  srv:          P('15m','both',false,true ,true ,false,false, 0,true , 20,3,3,'skip' ,0   ,0   ),
-  srv_stk:      P('15m','both',false,true ,true ,true ,false, 0,true , 20,3,3,'skip' ,0   ,0   ),
-  t15:          P('15m','any' ,true ,false,false,false,false,10,false,  1,0,0,'trade',0   ,0   ),
-  t15_tr:       P('15m','any' ,true ,false,false,false,false,10,false,  1,0,0,'trade',0.3 ,0.15),
-  t15_stk:      P('15m','any' ,false,false,false,true ,false,10,false,  1,0,0,'trade',0   ,0   ),
-  t15_stk_xe:   P('15m','any' ,false,false,false,true ,true ,10,false,  1,0,0,'trade',0   ,0   ),
-  t1h:          P('1h' ,'any' ,true ,false,false,false,false,10,false,  1,0,0,'trade',0   ,0   ),
-  t1h_tr:       P('1h' ,'any' ,true ,false,false,false,false,10,false,  1,0,0,'trade',0.3 ,0.15),
-  t1h_stk:      P('1h' ,'any' ,false,false,false,true ,false,10,false,  1,0,0,'trade',0   ,0   ),
-  t1h_stk_xe:   P('1h' ,'any' ,false,false,false,true ,true ,10,false,  1,0,0,'trade',0   ,0   ),
-  t1h10:        P('1h' ,'any' ,true ,false,false,false,false,10,false, 10,3,3,'trade',0   ,0   ),
-  t1h20:        P('1h' ,'any' ,true ,false,false,false,false,10,false, 20,3,3,'trade',0   ,0   ),
-  ma15m:        P('15m','any' ,true ,false,false,false,false,10,false,  5,0,8,'trade',0   ,0   ),
-  ma1h:         P('1h' ,'any' ,true ,false,false,false,false,10,false,  5,0,8,'trade',0   ,0   )
+  /*            봉     sm     t200  arb   spk   stk   xe    xm  ib    arbm     trOn trBk */
+  srv:          P('15m','both',false,true ,true ,false,false, 0,true ,'skip' ,0   ,0   ),
+  srv_stk:      P('15m','both',false,true ,true ,true ,false, 0,true ,'skip' ,0   ,0   ),
+  t15:          P('15m','any' ,true ,false,false,false,false,10,false,'trade',0   ,0   ),
+  t15_tr:       P('15m','any' ,true ,false,false,false,false,10,false,'trade',0.3 ,0.15),
+  t15_stk:      P('15m','any' ,false,false,false,true ,false,10,false,'trade',0   ,0   ),
+  t15_stk_xe:   P('15m','any' ,false,false,false,true ,true ,10,false,'trade',0   ,0   ),
+  t1h:          P('1h' ,'any' ,true ,false,false,false,false,10,false,'trade',0   ,0   ),
+  t1h_tr:       P('1h' ,'any' ,true ,false,false,false,false,10,false,'trade',0.3 ,0.15),
+  t1h_stk:      P('1h' ,'any' ,false,false,false,true ,false,10,false,'trade',0   ,0   ),
+  t1h_stk_xe:   P('1h' ,'any' ,false,false,false,true ,true ,10,false,'trade',0   ,0   )
 };
 const DEFAULT='srv';
-const preset=k=>Object.assign({},PRESETS[(k in PRESETS)?k:DEFAULT]);
-
+/* 옛 이름 → 같은 조건의 남는 이름. 저장된 lux_fauto·학습기 이력·시험 어디서 들어와도 이것으로 바꿔 읽는다 */
+const ALIAS={ma15m:'t15',t1h10:'t1h',t1h20:'t1h',ma1h:'t1h'};
+/* 지우기 전 프리셋이 들고 있던 주문값 — **옮겨 담기(한 번만)에만** 쓴다.
+   조건을 바꿔 읽는 것(ALIAS)과는 별개다. lux_fauto에 tp·sl이 없는 옛 회원의 값을 여기서 한 번 옮겨 담는다. */
+const LEGACY={
+  srv:        {mg:1000,lev:20,tp:3,sl:3},
+  srv_stk:    {mg:1000,lev:20,tp:3,sl:3},
+  t15:        {mg:1000,lev: 1,tp:0,sl:0},
+  t15_tr:     {mg:1000,lev: 1,tp:0,sl:0},
+  t15_stk:    {mg:1000,lev: 1,tp:0,sl:0},
+  t15_stk_xe: {mg:1000,lev: 1,tp:0,sl:0},
+  t1h:        {mg:1000,lev: 1,tp:0,sl:0},
+  t1h_tr:     {mg:1000,lev: 1,tp:0,sl:0},
+  t1h_stk:    {mg:1000,lev: 1,tp:0,sl:0},
+  t1h_stk_xe: {mg:1000,lev: 1,tp:0,sl:0},
+  t1h10:      {mg:1000,lev:10,tp:3,sl:3},
+  t1h20:      {mg:1000,lev:20,tp:3,sl:3},
+  ma15m:      {mg:1000,lev: 5,tp:0,sl:8},
+  ma1h:       {mg:1000,lev: 5,tp:0,sl:8}
+};
+/* 아는 이름인가 — 남은 10개 + 옛 이름 4개 */
+const known=k=>typeof k==='string'&&(Object.prototype.hasOwnProperty.call(PRESETS,k)||Object.prototype.hasOwnProperty.call(ALIAS,k));
+/* 정규 이름 — 옛 이름은 바꿔 읽고, 모르는 이름은 기본(srv) */
+const preName=k=>(typeof k==='string'&&Object.prototype.hasOwnProperty.call(PRESETS,k))?k
+  :(typeof k==='string'&&Object.prototype.hasOwnProperty.call(ALIAS,k))?ALIAS[k]:DEFAULT;
+const preset=k=>Object.assign({},PRESETS[preName(k)]);
+/* 그 이름이 쓰던 옛 주문값 한 벌(복사본). 모르는 이름이면 기본(srv) 것 */
+const ordOf=k=>Object.assign({},LEGACY[known(k)?k:DEFAULT]);
+const ORD=Object.assign({},LEGACY[DEFAULT]);   /* 새 회원 기본 주문값 = 옛 srv 값 */
+/* 익절·손절 칸 값 → %. 비었거나 숫자가 아니면 0 = "없음" */
+const pct=v=>{if(v===''||v==null)return 0;const x=Number(v);return isFinite(x)&&x>0?x:0};
+/* 저장된 lux_fauto 에 tp·sl 이 없으면 **그 회원이 고른 옛 프리셋의 값을 한 번만** 옮겨 담는다.
+   {fa:새 객체, moved:옮겨 담았는가, from:어느 옛 이름에서} 를 돌려준다. 저장은 부르는 쪽이 한다.
+   한 번 담겨 tp·sl 칸이 생기면(빈 글자 ''도 칸이다) 다시는 덮지 않는다 — 그 뒤로는 회원 값만 쓴다. */
+function faFill(o){
+  const src=(o&&typeof o==='object'&&!Array.isArray(o))?o:{};
+  const nm=typeof src.p==='string'?src.p:DEFAULT;      /* 옛 이름 그대로 — 옮겨 담기는 옛 이름의 값으로 */
+  const L=ordOf(nm),fa=Object.assign({},src);
+  const has=k=>Object.prototype.hasOwnProperty.call(src,k)&&(typeof src[k]==='string'||typeof src[k]==='number');
+  let moved=false;
+  for(const k of ['mg','lev','tp','sl']){
+    if(has(k))fa[k]=String(src[k]);
+    else{fa[k]=String(L[k]);if(k==='tp'||k==='sl')moved=true}
+  }
+  fa.p=preName(nm);                                     /* 조건 이름은 새 이름으로 */
+  return{fa,moved,from:moved?nm:null};
+}
+/* 배율 10배 이상인데 손절이 비어 있는가 — 경고 한 줄을 보일지 판정만 한다(막지 않는다) */
+const slWarn=(lev,sl)=>{const L=Number(lev);return isFinite(L)&&L>=10&&pct(sl)<=0};
 const TFSEC={'1m':60,'5m':300,'15m':900,'30m':1800,'1h':3600,'4h':14400,'1d':86400,'1w':604800,'1M':2592000,'3M':7776000,'6M':15552000,'12M':31104000};
 const stkName=v=>v>0?'정배열':v<0?'역배열':'혼조';
 
@@ -219,6 +267,6 @@ function explain(side,b,i,cfg){
   return o;
 }
 
-return {sma,rsi,stoch,ema,atr,stkOf,stkName,TFSEC,PRESETS,DEFAULT,preset,build,preSide,ibArm,decide,gate,trCfg,trTick,exitAt,exitBar,explain};
+return {sma,rsi,stoch,ema,atr,stkOf,stkName,TFSEC,PRESETS,DEFAULT,ALIAS,LEGACY,ORD,known,preName,preset,ordOf,pct,faFill,slWarn,build,preSide,ibArm,decide,gate,trCfg,trTick,exitAt,exitBar,explain};
 })();
 if(typeof module!=='undefined')module.exports=LuxSig;

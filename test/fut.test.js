@@ -163,7 +163,9 @@ function mkCandles(N){
 }
 const CAN=mkCandles(2200);                      /* sig.test.js와 같은 캔들 */
 const PX=a=>Math.round(a[a.length-1].close*U); /* 마지막 종가를 µUSDT 정수로 */
-const C=(k,o)=>Object.assign({},G.preset(k),{who:1},o||{});
+/* 프리셋은 신호 조건만 담는다(2026-12-20) — 주문값(lev·tp·sl·mg)은 회원 값이라 따로 얹는다.
+   여기서는 그 프리셋이 지우기 전에 쓰던 주문값(G.ordOf)을 그대로 얹어 정리 전과 같은 판정을 본다. */
+const C=(k,o)=>Object.assign({},G.preset(k),G.ordOf(k),{who:1},o||{});
 /* 조건에 맞는 자리를 찾아 준다 */
 const findLast=(cfg,test)=>{for(let cut=320;cut<CAN.length;cut++){const arr=CAN.slice(0,cut),b=G.build(arr,cfg);
   const all=b.sig.concat(b.blk);if(!all.length)continue;const i=Math.max(...all.map(x=>x.i));

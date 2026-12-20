@@ -1,4 +1,4 @@
-import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
 # 학습기 화면 (4단계): 관리자 화면에서만 돌고, 기록만 하며, 설정에는 아무것도 적용하지 않는다. Bybit은 모의.
 # BEFORE=1 이면 고치기 전 상태(이력이 안 쌓임)만 확인한다.
 import json,re,os,sys,math,subprocess,time
@@ -7,8 +7,11 @@ from playwright.sync_api import sync_playwright
 U=os.environ.get('U','http://localhost:8765/')
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 bad=0
+skip=0
 def ok(c,m):
-    global bad
+    global bad,skip
+    if not c and luxskip.blocked(m):
+        skip+=1;print('건너뜀(Bybit 막힘): '+m,flush=True);return
     print(('통과' if c else '실패')+': '+m,flush=True)
     if not c: bad+=1
 MODE={'fail':False};REQ={'n':0}
@@ -136,11 +139,15 @@ with sync_playwright() as p:
         c5,R,re_,txt,cell=preset_case('srv 직접',FA(p='srv',mg='1000',lev='20'))
         ok(re_.get('fp') and re_['fp']==fpb and re_['pre']['dflt'] is False,'srv를 직접 골랐으면 dflt=false지만 기본값일 때와 지문은 같음(dflt는 지문에 안 들어감)')
         c5.close()
+        c6a,R,rh,txt,cell=preset_case('t1h 3·3',FA(p='t1h',tp='3',sl='3'));c6a.close()
         c6,R,rf,txt,cell=preset_case('t1h',FA(p='t1h20'))
-        ok(rf.get('fp') and rf['fp']!=fpa and rf['pre']['name']=='t1h20','프리셋 이름이 바뀌면(t1h20) 지문이 달라 다른 입력으로 읽힘')
+        ok(rf.get('fp') and rf['fp']==rh['fp'] and rf['fp']!=fpa and rf['pre']['name']=='t1h','옛 이름 t1h20은 t1h로 읽히고 옮겨 담은 3·3이라 t1h 3·3과 지문이 같다(t1h 0·0과는 다름: 익절·손절이 지문에 들어감): %s'%rf.get('pre'))
         c6.close()
+        c7,R,rg,txt,cell=preset_case('옛 ma1h',FA(p='ma1h'))
+        ok(rg.get('fp') and rg['pre']['name']=='t1h','옛 이름 ma1h도 t1h로 적힘(익절 0·손절 8로 옮겨 담음, 지문은 %s)'%('t1h 3·3과 다름' if rg['fp']!=fpa else '같음'))
+        c7.close()
     if os.environ.get('BEFORE_PRE') or os.environ.get('ONLYPRE'):
-        presets();print('실패 %d건'%bad);b.close();sys.exit(1 if bad else 0)
+        presets();print('실패 %d건'%bad);b.close();luxskip.finish(bad,skip)
     if os.environ.get('BEFORE'):
         cx=newcx();P=pg(cx);admhelp.enter(P,U)
         P.wait_for_timeout(3000)
@@ -148,7 +155,7 @@ with sync_playwright() as p:
         ok(P.evaluate("!!document.getElementById('tn')"),'관리자 화면에 학습기 칸(#tn)이 있음')
         ok(k is not None and len(json.loads(k).get('hist',[]))>=1,'관리자 화면을 열면 lux_tuner 이력에 오늘 줄이 쌓임 (지금 값: %s)'%(k if k is None else k[:60]))
         midnight('캔들 받음')
-        print('실패 %d건'%bad);b.close();sys.exit(1 if bad else 0)
+        print('실패 %d건'%bad);b.close();luxskip.finish(bad,skip)
     # ---- 일반 화면에서는 안 돈다 ----
     cx=newcx();P=pg(cx)
     P.goto(U+'login.html');P.evaluate("sessionStorage.setItem('lux_login',JSON.stringify({id:2,at:Date.now()}))")
@@ -256,4 +263,4 @@ with sync_playwright() as p:
     ok(Z.evaluate("document.documentElement.scrollWidth<=innerWidth"),'390px 가로 넘침 없음 (scrollWidth %d / %d)'%(Z.evaluate("document.documentElement.scrollWidth"),Z.evaluate("innerWidth")))
     ok(Z.evaluate("(()=>{const r=document.getElementById('tn').getBoundingClientRect();return r.right<=innerWidth+1&&r.left>=-1})()"),'390px 학습기 칸이 화면 폭 안에 있음')
     ok(errs==[],'(390px 포함) 화면 오류 없음: %s'%errs[:3])
-    print('실패 %d건'%bad);b.close();sys.exit(1 if bad else 0)
+    print('실패 %d건'%bad);b.close();luxskip.finish(bad,skip)

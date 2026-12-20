@@ -36,32 +36,33 @@ const J=o=>JSON.stringify(o);
   T(G.atr(14,[])[0]===undefined&&G.atr(14,[]).length===0,'atr: 봉이 없으면 빈 배열');
 }
 
-/* ===================== 2. 프리셋 (계획서 5.8) ===================== */
-{const tbl={        /* tf, sm, t200, arb, spk, stk, xe, xm, ib, lev, tp, sl, arbm, trOn, trBk */
-  srv:        ['15m','both',false,true ,true ,false,false, 0,true , 20,3,3,'skip' ,0  ,0   ],
-  srv_stk:    ['15m','both',false,true ,true ,true ,false, 0,true , 20,3,3,'skip' ,0  ,0   ],
-  t15:        ['15m','any' ,true ,false,false,false,false,10,false,  1,0,0,'trade',0  ,0   ],
-  t15_tr:     ['15m','any' ,true ,false,false,false,false,10,false,  1,0,0,'trade',0.3,0.15],
-  t15_stk:    ['15m','any' ,false,false,false,true ,false,10,false,  1,0,0,'trade',0  ,0   ],
-  t15_stk_xe: ['15m','any' ,false,false,false,true ,true ,10,false,  1,0,0,'trade',0  ,0   ],
-  t1h:        ['1h' ,'any' ,true ,false,false,false,false,10,false,  1,0,0,'trade',0  ,0   ],
-  t1h_tr:     ['1h' ,'any' ,true ,false,false,false,false,10,false,  1,0,0,'trade',0.3,0.15],
-  t1h_stk:    ['1h' ,'any' ,false,false,false,true ,false,10,false,  1,0,0,'trade',0  ,0   ],
-  t1h_stk_xe: ['1h' ,'any' ,false,false,false,true ,true ,10,false,  1,0,0,'trade',0  ,0   ],
-  t1h10:      ['1h' ,'any' ,true ,false,false,false,false,10,false, 10,3,3,'trade',0  ,0   ],
-  t1h20:      ['1h' ,'any' ,true ,false,false,false,false,10,false, 20,3,3,'trade',0  ,0   ],
-  ma15m:      ['15m','any' ,true ,false,false,false,false,10,false,  5,0,8,'trade',0  ,0   ],
-  ma1h:       ['1h' ,'any' ,true ,false,false,false,false,10,false,  5,0,8,'trade',0  ,0   ]};
- T(Object.keys(G.PRESETS).length===14,`프리셋 14개 (${Object.keys(G.PRESETS).length})`);
+/* ===================== 2. 프리셋 (계획서 5.8 · 주군 결정 2026-12-20) ===================== */
+/* 프리셋은 **신호 조건만** 담는다. lev·tp·sl·mg 는 회원 주문값이라 프리셋에서 뺐다.
+   조건만 남기니 서로 다른 것은 10개뿐이라 겹치는 넷(ma15m·t1h10·t1h20·ma1h)을 지우고 ALIAS로 바꿔 읽는다. */
+{const tbl={        /* tf, sm, t200, arb, spk, stk, xe, xm, ib, arbm, trOn, trBk */
+  srv:        ['15m','both',false,true ,true ,false,false, 0,true ,'skip' ,0  ,0   ],
+  srv_stk:    ['15m','both',false,true ,true ,true ,false, 0,true ,'skip' ,0  ,0   ],
+  t15:        ['15m','any' ,true ,false,false,false,false,10,false,'trade',0  ,0   ],
+  t15_tr:     ['15m','any' ,true ,false,false,false,false,10,false,'trade',0.3,0.15],
+  t15_stk:    ['15m','any' ,false,false,false,true ,false,10,false,'trade',0  ,0   ],
+  t15_stk_xe: ['15m','any' ,false,false,false,true ,true ,10,false,'trade',0  ,0   ],
+  t1h:        ['1h' ,'any' ,true ,false,false,false,false,10,false,'trade',0  ,0   ],
+  t1h_tr:     ['1h' ,'any' ,true ,false,false,false,false,10,false,'trade',0.3,0.15],
+  t1h_stk:    ['1h' ,'any' ,false,false,false,true ,false,10,false,'trade',0  ,0   ],
+  t1h_stk_xe: ['1h' ,'any' ,false,false,false,true ,true ,10,false,'trade',0  ,0   ]};
+ T(Object.keys(G.PRESETS).length===10,`프리셋 10개 (${Object.keys(G.PRESETS).length})`);
  T(J(Object.keys(G.PRESETS))===J(Object.keys(tbl)),'프리셋 이름·차례가 표와 같음');
  T(G.DEFAULT==='srv','기본 프리셋은 srv');
- T(G.preset('srv').tf==='15m'&&G.preset('srv').sm==='both'&&G.preset('srv').arb===true&&G.preset('srv').lev===20&&G.preset('srv').tp===3&&G.preset('srv').sl===3,'srv = 15분·both·심판·20배·익절 3%·손절 3%');
+ T(G.preset('srv').tf==='15m'&&G.preset('srv').sm==='both'&&G.preset('srv').arb===true,'srv = 15분·both·심판');
  T(G.preset('없는것').sm===G.preset('srv').sm,'모르는 이름이면 기본(srv)');
+ /* 프리셋에 주문값이 남아 있으면 안 된다 */
+ for(const k of Object.keys(G.PRESETS)){const p=G.PRESETS[k];
+  T(!('lev' in p)&&!('tp' in p)&&!('sl' in p)&&!('mg' in p),`프리셋 ${k}에 lev·tp·sl·mg 가 없다`)}
  for(const k in tbl){const p=G.PRESETS[k],v=tbl[k];
-  T(p.tf===v[0]&&p.sm===v[1]&&p.t200===v[2]&&p.arb===v[3]&&p.spk===v[4]&&p.stk===v[5]&&p.xe===v[6]&&p.xm===v[7]&&p.ib===v[8]&&p.lev===v[9]&&p.tp===v[10]&&p.sl===v[11],`프리셋 ${k}이 5.8 표와 같음`);
-  T(p.arbm===v[12],`프리셋 ${k}의 arbm은 ${v[12]} (${p.arbm})`);
-  T(p.trOn===v[13]&&p.trBk===v[14],`프리셋 ${k}의 추적 trOn·trBk = ${v[13]}/${v[14]} (${p.trOn}/${p.trBk})`);
-  T(p.tl==='K'&&p.pr===14&&p.ps===14&&p.pk===3&&p.pd===3&&p.mb===3&&p.os===25&&p.ob===75&&p.rf===false&&p.t50===false&&p.stkx===true&&p.fee===0.055&&p.mg===1000,`프리셋 ${k} 공통값`);
+  T(p.tf===v[0]&&p.sm===v[1]&&p.t200===v[2]&&p.arb===v[3]&&p.spk===v[4]&&p.stk===v[5]&&p.xe===v[6]&&p.xm===v[7]&&p.ib===v[8],`프리셋 ${k}이 5.8 표와 같음`);
+  T(p.arbm===v[9],`프리셋 ${k}의 arbm은 ${v[9]} (${p.arbm})`);
+  T(p.trOn===v[10]&&p.trBk===v[11],`프리셋 ${k}의 추적 trOn·trBk = ${v[10]}/${v[11]} (${p.trOn}/${p.trBk})`);
+  T(p.tl==='K'&&p.pr===14&&p.ps===14&&p.pk===3&&p.pd===3&&p.mb===3&&p.os===25&&p.ob===75&&p.rf===false&&p.t50===false&&p.stkx===true&&p.fee===0.055,`프리셋 ${k} 공통값`);
   T(p.ibm===1&&p.late===2,`프리셋 ${k}의 ibm=1·late=2`);}
  // semi 프로필에서 추적이 켜진 것은 t15_tr·t1h_tr 둘뿐이다
  const trOnKeys=Object.keys(G.PRESETS).filter(k=>G.PRESETS[k].trOn>0&&G.PRESETS[k].trBk>0);
@@ -73,6 +74,21 @@ const J=o=>JSON.stringify(o);
  // arbm은 srv·srv_stk만 skip
  const skipKeys=Object.keys(G.PRESETS).filter(k=>G.PRESETS[k].arbm==='skip');
  T(J(skipKeys)===J(['srv','srv_stk']),`arbm='skip'은 srv·srv_stk 둘뿐 (${J(skipKeys)})`);
+ /* 옛 이름 넷을 새 이름으로 바꿔 읽는다 — 조건이 글자까지 같아야 한다 */
+ for(const [a,b] of [['ma15m','t15'],['t1h10','t1h'],['t1h20','t1h'],['ma1h','t1h']]){
+  T(G.preName(a)===b,`옛 이름 ${a} → ${b}`);
+  T(J(G.preset(a))===J(G.preset(b)),`preset('${a}') 는 ${b} 조건과 글자까지 같음`);
+  T(G.known(a)===true&&!(a in G.PRESETS),`${a} 는 아는 이름이지만 프리셋 목록에는 없다`);}
+ T(G.known('zzz')===false&&G.preName('zzz')==='srv','모르는 이름은 known false · 기본(srv)으로 읽는다');
+ T(G.known(null)===false&&G.known(undefined)===false&&J(G.preset(null))===J(G.preset('srv')),'null·undefined 도 안 깨지고 기본으로');
+ /* 지운 프리셋의 주문값은 **옮겨 담기용 표**로 남아 있다 */
+ const leg={srv:[20,3,3],srv_stk:[20,3,3],t15:[1,0,0],t15_tr:[1,0,0],t15_stk:[1,0,0],t15_stk_xe:[1,0,0],
+   t1h:[1,0,0],t1h_tr:[1,0,0],t1h_stk:[1,0,0],t1h_stk_xe:[1,0,0],
+   t1h10:[10,3,3],t1h20:[20,3,3],ma15m:[5,0,8],ma1h:[5,0,8]};
+ for(const k in leg){const o=G.ordOf(k);
+  T(o.lev===leg[k][0]&&o.tp===leg[k][1]&&o.sl===leg[k][2]&&o.mg===1000,`옛 주문값 ${k} = ${leg[k].join('·')}배/익절/손절`)}
+ T(J(G.ordOf('zzz'))===J(G.ordOf('srv'))&&J(G.ORD)===J(G.ordOf('srv')),'모르는 이름의 주문값·기본 주문값은 srv 것');
+ {const a=G.ordOf('srv');a.lev=99;T(G.ordOf('srv').lev===20,'ordOf 는 복사본 — 고쳐도 표가 안 바뀐다')}
 }
 
 /* ===================== 3. 캔들 만들기 (씨앗 고정) ===================== */

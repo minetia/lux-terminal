@@ -98,13 +98,38 @@ function fixPre(p){
   const num=v=>typeof v==='number'&&isFinite(v)?v:null;
   return{name:p.name,mg:num(p.mg),lev:num(p.lev),dflt:p.dflt===true};
 }
-function preKey(p){const q=fixPre(p);return q?C_().canon({name:q.name,mg:q.mg,lev:q.lev}):null}
+/* lux_sig.js — 옛 프리셋 이름을 새 이름으로 바꿔 읽으려고 찾는다(브라우저는 전역, node는 require) */
+let SIGM=null;
+function sigMod(){
+  if(SIGM)return SIGM;
+  if(typeof LuxSig!=='undefined'&&LuxSig)return(SIGM=LuxSig);
+  const G=typeof globalThis!=='undefined'?globalThis:null;
+  if(G&&G.LuxSig)return(SIGM=G.LuxSig);
+  try{if(typeof require==='function'&&typeof __dirname!=='undefined')
+    return(SIGM=require(require('path').join(__dirname,'lux_sig.js')))}catch(e){}
+  return null;
+}
+/* 옛 이름(ma15m·t1h10·t1h20·ma1h)은 같은 조건의 남는 이름으로 읽는다 — 그래야 옛 줄과 새 줄의 **지문이 같다** */
+function preCanon(n){try{const M=sigMod();return(M&&M.preName)?M.preName(n):n}catch(e){return n}}
+/* raw=true 면 바꿔 읽지 않는다(옛 글자로 셈한 지문도 알아보려고 쓴다) */
+function preKey(p,raw){const q=fixPre(p);if(!q)return null;
+  return C_().canon({name:raw?q.name:preCanon(q.name),mg:q.mg,lev:q.lev})}
 /* 지문 = 마감 시각 + 지금 설정 (+ 창 길이·증거금) + 그날 쓴 프리셋.
    셈은 tools/tuner.js 것 그대로 쓰고(fpBody·hash), 프리셋만 뒤에 얹는다.
    프리셋이 없으면 글자가 그대로라 **옛 줄의 지문은 하나도 바뀌지 않는다.** */
-function fpOf(o){
-  const C=C_(),body=C.fpBody(o),k=preKey(o&&o.pre);
+function fpOf(o,raw){
+  const C=C_(),body=C.fpBody(o),k=preKey(o&&o.pre,raw);
   return k?C.hash(body+'|pre:'+k):C.hash(body);
+}
+/* 줄의 지문을 다시 셈한다(못 셈하면 null) — 옛 줄은 적힌 지문이 옛 글자로 셈한 것이라 다시 셈해 견준다 */
+function refp(row,raw){try{return fpOf(fpIn(row),raw)}catch(e){return null}}
+/* 두 줄이 같은 입력인가 — 적힌 지문이 같거나, 다시 셈한 지문이 같으면 같다 */
+function fpSame(a,b){
+  if(!isObj(a)||!isObj(b))return false;
+  if(a.fp&&b.fp&&a.fp===b.fp)return true;
+  const y=b.fp||refp(b);if(!y)return false;
+  const x=refp(a);
+  return !!(x&&x===y);
 }
 function fpIn(row){return{cutoff:row.cutoff,cfg:row.cur,N:row.N,M:row.M,margin:row.margin,base:row.base,
   keys:row.keys,pre:row.pre||null}}
@@ -214,13 +239,16 @@ function whatDiffers(a,b){
   /* 그날 쓴 프리셋 — 사람 말로 */
   const pa=a.pre||{},pb=b.pre||{};
   for(const kw of [['name','프리셋'],['mg','증거금'],['lev','배율']]){
-    const x=pa[kw[0]]==null?null:pa[kw[0]],y=pb[kw[0]]==null?null:pb[kw[0]];
+    let x=pa[kw[0]]==null?null:pa[kw[0]],y=pb[kw[0]]==null?null:pb[kw[0]];
+    /* 프리셋 이름은 옛 이름을 새 이름으로 바꿔 견준다 — t1h20 과 t1h 는 같은 조건이라 다르다고 하지 않는다 */
+    if(kw[0]==='name'){if(x!=null)x=preCanon(x);if(y!=null)y=preCanon(y)}
     if(x!==y)out.push({what:kw[1],from:x,to:y});
   }
   const ca=a.cur||{},cb=b.cur||{};
   const keys=Object.keys(ca).concat(Object.keys(cb)).filter((v,i,s)=>s.indexOf(v)===i).sort();
   for(const k of keys)if(ca[k]!==cb[k])out.push({what:'설정 '+k,from:ca[k],to:cb[k]});
-  if(!out.length&&a.fp!==b.fp)out.push({what:'지문',from:a.fp,to:b.fp});
+  /* 적힌 지문이 달라도 다시 셈해 같으면(옛 프리셋 이름으로 적힌 줄) 다른 데가 없는 것이다 */
+  if(!out.length&&a.fp!==b.fp&&!fpSame(a,b))out.push({what:'지문',from:a.fp,to:b.fp});
   return out;
 }
 
@@ -235,7 +263,7 @@ function put(st,row,opt){
   let status='새 줄';
   if(old){
     if(isSkip(old)&&!isSkip(row))status='채움';
-    else if(old.fp&&row.fp&&old.fp===row.fp)status='이미 있음';
+    else if(fpSame(old,row))status='이미 있음';
     else if(isSkip(row))status='이미 있음';
     else if(!opt.force)
       return{ok:false,status:'지문 다름',state:st,diff:whatDiffers(old,row),
@@ -280,7 +308,9 @@ function accept(st,text,opt){
   const cut=C.cutoffOf(row.day);
   if(row.cutoff!==cut)return{ok:false,why:'마감이 그 날짜의 0시(KST)가 아닙니다',state:st};
   const want=fpOf(fpIn(row));
-  if(row.fp!==want)return{ok:false,why:'지문이 안 맞습니다 (적힌 '+row.fp+' · 셈한 '+want+')',state:st};
+  /* 옛 프리셋 이름으로 적힌 줄은 그 옛 글자로 셈한 지문도 받는다(같은 조건이다) */
+  if(row.fp!==want&&row.fp!==fpOf(fpIn(row),true))
+    return{ok:false,why:'지문이 안 맞습니다 (적힌 '+row.fp+' · 셈한 '+want+')',state:st};
   row.src=o.row&&o.row.src==='skip'?'skip':'B';
   if(!row.reason)row.reason='붙여넣기 (기록만 · 설정은 안 바꿈)';
   const res=put(st,row,opt);
@@ -334,7 +364,7 @@ function demo(day){return exportJson(demoRow(runAll(demoInput(day))))}
 return{KEY,V,CAP,boot,calc,ready,r2,
   kstDay,cutoffOf,canon,fpOf,fpIn,
   empty,load,save,clear,fixRow,fixPre,preKey,
-  rowOf,skipRow,rowAt,isSkip,whatDiffers,put,fill,putResult,
+  rowOf,skipRow,rowAt,isSkip,whatDiffers,put,fill,putResult,preCanon,refp,fpSame,
   exportJson,accept,
   plan,runAll,
   shadow,trOnTop,recent,

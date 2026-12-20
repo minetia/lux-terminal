@@ -207,3 +207,6 @@ button,.tile,select,input{min-height:44px}
 
 .admb{background:#6a1b9a;color:#fff;border-radius:8px;padding:6px 10px;font-size:13px;font-weight:700;white-space:nowrap;text-decoration:none}
 @media(max-width:520px){.hr .g{white-space:nowrap;padding:6px 10px;font-size:13px}.hd{gap:6px}}
+
+/* [자동 상세] 판단 기록 표: 프리셋·판단 칸은 글자가 세로로 쪼개지지 않게 한다 */
+#fd-log td:nth-child(2),#fd-log td:nth-child(4),#fd-log th:nth-child(2),#fd-log th:nth-child(4){white-space:nowrap}

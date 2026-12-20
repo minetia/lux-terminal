@@ -1,12 +1,15 @@
-import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
 # 4단계 바로잡기: 자동매매는 선물 전용. 현물 봇은 [현물 봇] 쪽에만 있다. (Bybit은 모의)
 # 켜짐: 맨 위 [현물 봇]·[선물] 구분 · [선물]은 [주문][자동매매][자동 상세][반자동] · [자동매매]에 현물 봇 0개
 import re,json,math,time,os,sys
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/'
 bad=0
+skip=0
 def ok(c,m):
-    global bad
+    global bad,skip
+    if not c and luxskip.blocked(m):
+        skip+=1;print('건너뜀(Bybit 막힘): '+m,flush=True);return
     print(('통과' if c else '실패')+': '+m,flush=True)
     if not c: bad+=1
 PRICE={'v':90000.5};KL=[];SIGBARS={'on':False}
@@ -101,11 +104,11 @@ with sync_playwright() as p:
     ok(M.evaluate("[...document.querySelectorAll('#tabs [data-tab]')].map(b=>b.dataset.tab).join()")=='order,auto,adetail,semi','탭 코드는 order·auto·adetail·semi (list·detail 재사용 없음)')
     ok(M.evaluate("!document.querySelector('#newbtn,#newbar')"),'[자동매매]에 [새 봇] 단추가 없다')
     ok(M.evaluate("!!document.querySelector('#pane-fauto:not([hidden])')&&document.querySelector('#pane-list').hidden&&document.querySelector('#pane-detail').hidden&&document.querySelector('#pane-new').hidden"),'[자동매매]는 자기 칸(pane-fauto)만 열려 있고 현물 칸은 닫혀 있다')
-    # 프리셋 14개
+    # 프리셋 10개 (조건만. 배율·익절·손절은 회원 값)
     pk=M.evaluate("Object.keys(LuxSig.PRESETS)");op=M.evaluate("[...document.querySelectorAll('#fa-pre option')].map(o=>o.value)")
-    ok(len(pk)==14 and op==pk,'프리셋 14개가 고를 수 있게 있다 (LuxSig.PRESETS와 같은 순서): %d개'%len(op))
+    ok(len(pk)==10 and op==pk and 'undefined' not in M.inner_text('#fa-pre'),'프리셋 10개가 고를 수 있게 있다 (LuxSig.PRESETS와 같은 순서, undefined 없음): %d개'%len(op))
     ok(M.evaluate("document.querySelector('#fa-pre').value")==M.evaluate("LuxSig.DEFAULT")=='srv','기본 프리셋은 LuxSig.DEFAULT = srv')
-    ok(M.input_value('#fa-lev')=='10' and M.input_value('#fa-mg')==str(M.evaluate("LuxSig.preset('srv').mg")),'기본 배율은 프리셋 20배를 관리자 한도 10배로 줄인 값, 증거금은 프리셋 값: %s / %s'%(M.input_value('#fa-lev'),M.input_value('#fa-mg')))
+    ok(M.input_value('#fa-lev')==str(M.evaluate("LuxSig.ORD.lev")) and M.input_value('#fa-mg')==str(M.evaluate("LuxSig.ORD.mg")),'기본 배율은 회원 기본 배율 그대로(한도로 깎아 저장하지 않음, 진입 때만 한도 적용), 증거금은 프리셋 값: %s / %s'%(M.input_value('#fa-lev'),M.input_value('#fa-mg')))
     ok(M.inner_text('#fa-sigtx').strip().startswith('꺼져 있어'),'꺼져 있으면 마지막 신호 칸에 "꺼져 있어 판정하지 않습니다": '+M.inner_text('#fa-sigtx'))
     ok(M.evaluate("!!document.querySelector('#fa-nopos')"),'열린 포지션이 없으면 "열린 포지션이 없습니다"')
     chk(M,'PC 켜짐 [선물·자동매매]')
@@ -115,8 +118,8 @@ with sync_playwright() as p:
     for t in ['order','auto','adetail','semi']:
         M.click('#tabs [data-tab=%s]'%t)
     M.click('#tabs [data-tab=auto]')
-    M.fill('#fa-mg','100');M.select_option('#fa-pre','t1h10')
-    M.wait_for_function("document.querySelector('#fa-lev').value==='10'")
+    M.fill('#fa-mg','100');M.select_option('#fa-pre','t1h')
+    M.fill('#fa-lev','10')
     M.click('#fa-on')
     M.wait_for_function("document.querySelector('#fa-on').innerText==='끄기'&&document.querySelector('#fa-sigtx').innerText.trim()!==''&&!document.querySelector('#fa-sigtx').innerText.includes('아직 판정 전')",timeout=20000)
     sp=M.evaluate("window.__spot")
@@ -124,16 +127,17 @@ with sync_playwright() as p:
     sig=M.inner_text('#fa-sigtx').strip()
     ok(len(sig)>10,'마지막 신호 칸에 판정이 적힌다: '+sig.replace('\n',' / '))
     fa=json.loads(M.evaluate("localStorage.getItem('lux_fauto')"))
-    ok(fa['on']==True and fa['p']=='t1h10' and fa['mg']=='100' and fa['lev']=='10','설정이 lux_fauto 에 저장: %s'%fa)
+    ok(fa['on']==True and fa['p']=='t1h' and fa['mg']=='100' and fa['lev']=='10','설정(칸에 넣은 10)이 lux_fauto 에 저장: %s'%fa)
     ok(M.evaluate("['fa-pre','fa-mg','fa-lev'].every(i=>document.getElementById(i).disabled)"),'켜져 있으면 프리셋·증거금·배율 칸이 잠긴다')
     M.reload();M.wait_for_selector('#fa-on',timeout=20000)
     M.wait_for_function("document.querySelector('#fa-on')&&document.querySelector('#fa-on').innerText==='끄기'",timeout=20000)
-    ok(M.evaluate("document.querySelector('#fa-pre').value")=='t1h10','새로고침 뒤에도 켜짐·프리셋 t1h10 유지')
+    ok(M.evaluate("document.querySelector('#fa-pre').value")=='t1h','새로고침 뒤에도 켜짐·프리셋 t1h 유지')
     M.click('#fa-on');M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
     ok(json.loads(M.evaluate("localStorage.getItem('lux_fauto')"))['on']==False,'[끄기]가 저장된다')
     # 잘못된 값
-    M.fill('#fa-lev','11');M.click('#fa-on');M.wait_for_function("!document.querySelector('#fa-err').hidden")
-    ok('1~10' in M.inner_text('#fa-err') and M.evaluate("document.querySelector('#fa-on').innerText")=='켜기','배율 11 > 한도 10: 켜지지 않고 까닭이 보인다: '+M.inner_text('#fa-err'))
+    M.fill('#fa-lev','11');M.click('#fa-on');M.wait_for_function("document.querySelector('#fa-on').innerText==='끄기'")
+    ok(M.evaluate("document.querySelector('#fa-err').hidden")and json.loads(M.evaluate("localStorage.getItem('lux_fauto')"))['lev']=='11','배율 11 > 한도 10: 켜기는 막히지 않고 저장은 11 그대로: '+M.inner_text('#fa-err'))
+    M.click('#fa-on');M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
     M.fill('#fa-lev','10')
     # ---------- 3. 지금 포지션: 수동 진입도 [자동매매]에 보인다 ----------
     M.click('#tabs [data-tab=order]');M.fill('#o-margin','100');M.fill('#o-lev','10');M.click('#o-long')
@@ -170,7 +174,7 @@ with sync_playwright() as p:
     M.wait_for_function("(app.S.ex.pos||[]).filter(p=>p.st==='open').length===1",timeout=15000)
     mid=M.evaluate("app.S.ex.pos.find(p=>p.st==='open').id")
     SIGBARS['on']=True
-    M.click('#tabs [data-tab=auto]');M.select_option('#fa-pre','t1h10');M.click('#fa-on')
+    M.click('#tabs [data-tab=auto]');M.select_option('#fa-pre','t1h');M.click('#fa-on')
     try: M.wait_for_function("document.querySelector('#fa-sigtx').innerText.includes('손으로 연 포지션')",timeout=20000)
     except Exception: print('DBG',M.inner_text('#fa-sigtx'))
     ok(M.evaluate("app.S.ex.pos.filter(p=>p.st==='open'&&p.id==%d).length"%mid)==1,'3c: 켠 채 신호가 돌아도 손으로 연 포지션이 그대로 열려 있다')
@@ -191,8 +195,8 @@ with sync_playwright() as p:
     ok('(%d건 '%M.evaluate("app.S.ex.pos.filter(p=>p.who===1).length") in M.inner_text('#fhist-title'),'제목에 건수(손·자동 모두): '+M.inner_text('#fhist-title'))
     M.click('#tabs [data-tab=adetail]');M.wait_for_selector('#fd-set',state='visible')
     ok(M.evaluate("!document.querySelector('#fd-rows')&&!document.querySelector('#fd-title')"),'[자동 상세]에는 거래 이력 상자가 없다(차트 아래로 옮김)')
-    st=M.inner_text('#fd-set');p14=M.evaluate("LuxSig.preset('t1h10')")
-    ok('t1h10' in st and '1h' in st and '10배' in st,'프리셋 설정값 칸에 선택한 프리셋(t1h10 · 1h · 10배)이 보인다')
+    st=M.inner_text('#fd-set');p14=M.evaluate("LuxSig.preset('t1h')")
+    ok('t1h' in st and '1h' in st and '10배' in st,'프리셋 설정값 칸에 선택한 프리셋(t1h · 1h · 10배)이 보인다')
     ok(M.evaluate("!document.querySelector('#d-ret,#d-fills,#d-hist')"),'[자동 상세]에는 현물 봇 상세(수익률·체결·이력 표)가 없다')
     chk(M,'PC 켜짐 [자동 상세]')
     # ---------- 5. 반자동 ----------
@@ -258,3 +262,4 @@ with sync_playwright() as p:
     ok(errs==[],'화면 오류 없음: %s'%errs[:3])
     b.close()
 print('실패 %d → %s'%(bad,'전체 통과' if bad==0 else '있음'))
+luxskip.finish(bad,skip)

@@ -1,16 +1,19 @@
-import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
 import re,json
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/'
 res=[];bad=0
+skip=0
 def ok(c,m):
-    global bad
+    global bad,skip
+    if not c and luxskip.blocked(m):
+        skip+=1;res.append('건너뜀(Bybit 막힘): '+m);return
     res.append(('통과' if c else '실패')+': '+m)
     if not c: bad+=1
 txt=lambda P,s:P.inner_text(s)
 PRICE={'v':'90000.5'};MODE={'v':'ok'}
 COIN={'ETHUSDT':'3123.45','SOLUSDT':'142.5','XRPUSDT':'2.3456','ONDOUSDT':'0.912345','SUIUSDT':'3.21'}
-SEEN=set()
+SEEN=set();ALL=set()
 def bybit(route):
     if MODE['v']=='fail': return route.abort()
     sym=re.search(r'symbol=(\w+)',route.request.url).group(1);SEEN.add(route.request.url)
@@ -22,7 +25,7 @@ def login(P,c='L001',pw='0000'):
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     cx=b.new_context(viewport={'width':1280,'height':900},locale='ko-KR')
-    cx.route('https://api.bybit.com/**',bybit)
+    cx.route('https://api.bybit.com/**',bybit);cx.on('request',lambda r:ALL.add(r.url) if not r.url.startswith(('http://localhost:8765','data:','blob:')) else None)
     errs=[]
     def pg():
         P=cx.new_page();P.on('pageerror',lambda e:errs.append(str(e)));P.on('console',lambda m:m.type=='error' and 'google' not in m.text and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text));return P
@@ -70,7 +73,7 @@ with sync_playwright() as p:
     ok('0.912345' in txt(M,'#pr-ONDO') and '3.2100' in txt(M,'#pr-SUI'),'ONDO·SUI 가격(소수 자릿수 맞춤)')
     ok('시세 없음' in txt(M,'#pr-ZRX') and '가격' not in txt(M,'#pr-ZRX').replace('시세 없음',''),'ZRX: 시세가 없으면 없다고 표시(값을 지어내지 않음)')
     ok(len(M.query_selector_all('#coins .cp'))==6,'다른 코인 6줄')
-    ok(all(u.startswith('https://api.bybit.com/v5/market/tickers?category=spot&symbol=') for u in SEEN),'외부 주소는 Bybit 공개 시세(tickers)뿐: %d종'%len({u for u in SEEN}))
+    ok(all(re.match(r'^https://api\.bybit\.com/v5/market/(tickers|kline)\?',u) for u in SEEN|ALL),'외부 주소는 api.bybit.com 공개 시세(tickers·kline)뿐: %d종'%len({u for u in SEEN}))
     PRICE['v']='91234.5'
     M.wait_for_function("document.querySelector('#px-usd').innerText.includes('91,234.50')",timeout=12000);ok(True,'가격이 바뀌면 새로고침 없이 자동 갱신')
     PRICE['v']='90000.5'
@@ -114,3 +117,4 @@ with sync_playwright() as p:
     ok(len(errs)==0,'콘솔 오류 %d건 %s'%(len(errs),'; '.join(errs[:3])))
     b.close()
 print('\n'.join(res));print('실패',bad,'건' if bad else '→ 전체 통과')
+luxskip.finish(bad,skip)
