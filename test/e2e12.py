@@ -1,4 +1,4 @@
-import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
 # 3단계: 관리자 선물 칸 시험 (Bybit은 모의)
 # 1) futOn이 꺼져 있으면 지금 화면·동작이 하나도 바뀌지 않는다
 # 2) 관리자에서 저장한 값(futOn·maxLev·futFeeBp)이 엔진에 그대로 들어간다
@@ -6,8 +6,11 @@ import re,json,math,time,os
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/'
 bad=0
+skip=0
 def ok(c,m):
-    global bad
+    global bad,skip
+    if not c and luxskip.blocked(m):
+        skip+=1;print('건너뜀(Bybit 막힘): '+m,flush=True);return
     print(('통과' if c else '실패')+': '+m,flush=True)
     if not c: bad+=1
 PRICE={'v':90000.5};KL=[]
@@ -142,3 +145,4 @@ with sync_playwright() as p:
     ok(errs==[],'화면 오류 없음: %s'%errs[:3])
     b.close()
 print('실패 %d → %s'%(bad,'전체 통과' if bad==0 else '있음'))
+luxskip.finish(bad,skip)

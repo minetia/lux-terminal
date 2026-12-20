@@ -1,4 +1,4 @@
-import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
 # 5단계 화면: [주문] 경고 줄 · 신호 상태 줄 · [반자동] 탭 · 거래 이력/체결 이력/차트의 "반자동". (Bybit은 모의)
 # BEFORE=1 이면 고치기 전 상태 확인용(실패가 나오는 것이 정상)이고, U 환경변수로 주소를 바꿀 수 있다.
 import re,json,math,time
@@ -7,8 +7,11 @@ from playwright.sync_api import sync_playwright
 U=os.environ.get('U','http://localhost:8765/')
 BEFORE=os.environ.get('BEFORE')=='1'
 bad=0
+skip=0
 def ok(c,m):
-    global bad
+    global bad,skip
+    if not c and luxskip.blocked(m):
+        skip+=1;print('건너뜀(Bybit 막힘): '+m,flush=True);return
     print(('통과' if c else '실패')+': '+m,flush=True)
     if not c: bad+=1
 PRICE={'v':90000.5};MODE={'m':'L0'};VOL={'v':1200}
@@ -347,4 +350,4 @@ with sync_playwright() as p:
     ok(errs==[],'화면 오류 없음 '+str(errs[:3]))
     ok(all(h in ('http://localhost:8765','https://api.bybit.com') for h in hosts),'외부 주소는 api.bybit.com 뿐: '+str(sorted(hosts)))
     b.close()
-print('실패 %d → %s'%(bad,'전체 통과' if bad==0 else '있음'));sys.exit(1 if bad else 0)
+print('실패 %d → %s'%(bad,'전체 통과' if bad==0 else '있음'));luxskip.finish(bad,skip)

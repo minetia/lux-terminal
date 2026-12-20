@@ -1,4 +1,4 @@
-import json
+import json,sys
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/';bad=0
 import re
@@ -25,3 +25,4 @@ with sync_playwright() as p:
         cx.close()
     b.close()
 print('넘침',bad)
+sys.exit(1 if bad else 0)

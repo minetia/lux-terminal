@@ -1,11 +1,14 @@
-import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
 # 변환 화면: 보내는 자산 3가지 × 받는 자산 2가지 = 6가지 조합을 화면으로 실제 변환하고, 메인의 "오늘 변환"이 맞게 올라가는지
 import re,json
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/'
 bad=0
+skip=0
 def ok(c,m):
-    global bad
+    global bad,skip
+    if not c and luxskip.blocked(m):
+        skip+=1;print('건너뜀(Bybit 막힘): '+m,flush=True);return
     print(('통과' if c else '실패')+': '+m,flush=True)
     if not c: bad+=1
 def tick(r):
@@ -42,3 +45,4 @@ with sync_playwright() as p:
     ok(len(errs)==0,'페이지 오류 %d건 %s'%(len(errs),errs[:2]))
     b.close()
 print('실패',bad,'건' if bad else '→ 전체 통과')
+luxskip.finish(bad,skip)

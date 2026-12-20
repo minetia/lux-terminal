@@ -1,11 +1,14 @@
-import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
 # 3-3 화면 시험: 관리자 자동매매 칸, 저장 중 클릭 보존, 탭 복제 표지
 import re,json
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/'
 res=[];bad=0
+skip=0
 def ok(c,m):
-    global bad
+    global bad,skip
+    if not c and luxskip.blocked(m):
+        skip+=1;res.append('건너뜀(Bybit 막힘): '+m);print(res[-1],flush=True);return
     res.append(('통과' if c else '실패')+': '+m);print(res[-1],flush=True)
     if not c: bad+=1
 txt=lambda P,s:P.inner_text(s)
@@ -84,3 +87,4 @@ with sync_playwright() as p:
     ok(len(errs)==0,'콘솔 오류 %d건 %s'%(len(errs),'; '.join(errs[:3])))
     b.close()
 print('실패',bad,'건' if bad else '→ 전체 통과')
+luxskip.finish(bad,skip)

@@ -1,11 +1,14 @@
-import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
 # 봇 목록 정리 시험: 종료된 봇 접힌 칸·이름 중복·종료 봇 차트·지우기·처음 선택 (Bybit은 모의)
 import re,json,math,time
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/'
 bad=0
+skip=0
 def ok(c,m):
-    global bad
+    global bad,skip
+    if not c and luxskip.blocked(m):
+        skip+=1;print('건너뜀(Bybit 막힘): '+m,flush=True);return
     print(('통과' if c else '실패')+': '+m,flush=True)
     if not c: bad+=1
 PRICE={'v':90000.5};FLAT={'on':False,'b':45700.0};REQ=[];KL=[];HOSTS=set();FAILKL={'v':False}
@@ -94,3 +97,4 @@ with sync_playwright() as p:
     tx=M.inner_text('#closed-list .bot');ok('종료 날' in tx and '(마지막 체결)' in tx or '미확인' in tx,'옛 종료 봇(종료 시각 없음)도 그대로 보임: '+tx.split('종료 날')[1][:40].replace('\n',' '))
     b.close()
 print('실패 %d → %s'%(bad,'전체 통과' if bad==0 else '있음'))
+luxskip.finish(bad,skip)

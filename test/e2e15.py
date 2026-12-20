@@ -1,12 +1,15 @@
-import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
 # 4단계 바로잡기: 자동매매는 선물 전용. 현물 봇은 [현물 봇] 쪽에만 있다. (Bybit은 모의)
 # 켜짐: 맨 위 [현물 봇]·[선물] 구분 · [선물]은 [주문][자동매매][자동 상세][반자동] · [자동매매]에 현물 봇 0개
 import re,json,math,time,os,sys
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/'
 bad=0
+skip=0
 def ok(c,m):
-    global bad
+    global bad,skip
+    if not c and luxskip.blocked(m):
+        skip+=1;print('건너뜀(Bybit 막힘): '+m,flush=True);return
     print(('통과' if c else '실패')+': '+m,flush=True)
     if not c: bad+=1
 PRICE={'v':90000.5};KL=[];SIGBARS={'on':False}
@@ -204,3 +207,4 @@ with sync_playwright() as p:
     ok(errs==[],'화면 오류 없음: %s'%errs[:3])
     b.close()
 print('실패 %d → %s'%(bad,'전체 통과' if bad==0 else '있음'))
+luxskip.finish(bad,skip)

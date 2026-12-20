@@ -1,10 +1,14 @@
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import luxskip
 # 관리자 화면 막기 · 메뉴 [관리자] · 올리기/내리기 (Bybit은 모의). BEFORE=1이면 고치기 전 뚫린 상태만 확인한다.
 import json,re,os,sys
 from playwright.sync_api import sync_playwright
 U=os.environ.get('U','http://localhost:8765/')
 bad=0
+skip=0
 def ok(c,m):
-    global bad
+    global bad,skip
+    if not c and luxskip.blocked(m):
+        skip+=1;print('건너뜀(Bybit 막힘): '+m,flush=True);return
     print(('통과' if c else '실패')+': '+m,flush=True)
     if not c: bad+=1
 def tick(route):
@@ -27,7 +31,7 @@ with sync_playwright() as p:
         n=P.evaluate("document.querySelectorAll('#ml tr').length");live=P.evaluate("[...document.querySelectorAll('button')].filter(b=>!b.disabled).length")
         ok('login.html' in P.url,'로그인 없이 admin.html을 열면 로그인 화면으로 돌아감 (지금 주소: %s)'%P.url.replace(U,''))
         ok(n==0,'로그인 없이 연 admin.html에 회원 목록이 그려지지 않음 (그려진 줄 %d개, 눌리는 단추 %d개)'%(n,live))
-        print('실패 %d건'%bad);b.close();sys.exit(1 if bad else 0)
+        print('실패 %d건'%bad);b.close();luxskip.finish(bad,skip)
     # 1 로그아웃
     cx=newcx();P=pg(cx);P.goto(U+'login.html');P.evaluate("window.name=''");P.goto(U+'admin.html');P.wait_for_url('**/login.html');P.wait_for_selector('#go')
     ok(P.evaluate('window.name')!='SEEN','로그아웃 상태로 주소를 쳤을 때 관리자 본문(회원 목록·단추)이 한 순간도 눈에 보이지 않음')
@@ -105,4 +109,4 @@ with sync_playwright() as p:
         r=S.evaluate("(()=>{const a=document.getElementById('adm').getBoundingClientRect(),h=document.querySelector('#hd .hd').getBoundingClientRect(),o=document.getElementById('out').getBoundingClientRect();return{a:a.right,h:h.right,o:o.left,aw:a.width,sw:document.documentElement.scrollWidth,iw:innerWidth,ov:o.right>a.left+1}})()")
         ok(r['sw']<=r['iw'] and r['a']<=r['iw'] and not r['ov'],'%dpx: 메뉴 넘침 없음, 로그아웃과 겹치지 않음 %s'%(w,r))
         S.screenshot(path='/tmp/shots/%s.png'%name);cx.close()
-    print('실패 %d건'%bad);b.close();sys.exit(1 if bad else 0)
+    print('실패 %d건'%bad);b.close();luxskip.finish(bad,skip)

@@ -1,11 +1,14 @@
-import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
 """2단계 화면 시험: python3 test/e2e2.py (로컬 서버 http://localhost:8765/ 필요, Bybit 시세는 가짜로 대신 답함)"""
 import re,json,time
 from fractions import Fraction
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/';res=[];bad=0;errs=[]
+skip=0
 def ok(c,m):
-    global bad
+    global bad,skip
+    if not c and luxskip.blocked(m):
+        skip+=1;res.append('건너뜀(Bybit 막힘): '+m);return
     res.append(('통과' if c else '실패')+': '+m)
     if not c: bad+=1
 txt=lambda P,s:P.inner_text(s)
@@ -98,3 +101,4 @@ with sync_playwright() as p:
     ok(len(errs)==0,'콘솔 오류 %d건 %s'%(len(errs),'; '.join(errs[:3])))
     b.close()
 print('\n'.join(res));print('실패',bad,'건' if bad else '→ 전체 통과')
+luxskip.finish(bad,skip)

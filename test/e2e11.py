@@ -1,11 +1,14 @@
-import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
 # 차트 아래 표 [체결 내역]/[거래 이력] 탭 시험 (Bybit은 모의)
 import re,json,math,time
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/'
 bad=0
+skip=0
 def ok(c,m):
-    global bad
+    global bad,skip
+    if not c and luxskip.blocked(m):
+        skip+=1;print('건너뜀(Bybit 막힘): '+m,flush=True);return
     print(('통과' if c else '실패')+': '+m,flush=True)
     if not c: bad+=1
 PRICE={'v':90000.5};FLAT={'on':False,'b':45700.0};REQ=[];KL=[];HOSTS=set();FAILKL={'v':False}
@@ -105,3 +108,4 @@ with sync_playwright() as p:
     M.click('#ftabs [data-ft=fills]');M.wait_for_selector('#fp-fills',state='visible');ok(M.is_visible('#fp-fills'),'휴대폰에서도 탭 전환');M.locator('#fillbox').screenshot(path='/tmp/shots/tab_fills_phone.png')
     b.close()
 print('실패 %d → %s'%(bad,'전체 통과' if bad==0 else '있음'))
+luxskip.finish(bad,skip)

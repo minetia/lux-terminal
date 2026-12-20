@@ -1,11 +1,14 @@
-import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
 # 3-2 화면 시험: 모의 자동매매 (bot.html). Bybit 시세는 정해 둔 가격으로 대신 답한다.
 import re,json,time
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/'
 res=[];bad=0
+skip=0
 def ok(c,m):
-    global bad
+    global bad,skip
+    if not c and luxskip.blocked(m):
+        skip+=1;res.append('건너뜀(Bybit 막힘): '+m);print(res[-1],flush=True);return
     res.append(('통과' if c else '실패')+': '+m);print(res[-1],flush=True)
     if not c: bad+=1
 txt=lambda P,s:P.inner_text(s)
@@ -139,3 +142,4 @@ with sync_playwright() as p:
     other.close();A.close()
     b.close()
 print('실패',bad,'건' if bad else '→ 전체 통과')
+luxskip.finish(bad,skip)

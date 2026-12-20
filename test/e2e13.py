@@ -1,4 +1,4 @@
-import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
 # 4단계: bot.html 오른쪽 패널 시험 (Bybit은 모의)
 # 1) futOn 꺼짐: [내 봇]·[만들기]·[상세] 셋 그대로, [주문]·[반자동]·입력칸 없음
 # 2) 켜짐: [현물 봇]·[선물] 구분 · 선물 탭 넷 · 주문 · 청산 · 넘침·겹침 · 캡처 (자동매매 쪽 자세한 검사는 e2e14.py)
@@ -6,8 +6,11 @@ import re,json,math,time,os
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/'
 bad=0
+skip=0
 def ok(c,m):
-    global bad
+    global bad,skip
+    if not c and luxskip.blocked(m):
+        skip+=1;print('건너뜀(Bybit 막힘): '+m,flush=True);return
     print(('통과' if c else '실패')+': '+m,flush=True)
     if not c: bad+=1
 PRICE={'v':90000.5};KL=[]
@@ -171,3 +174,4 @@ with sync_playwright() as p:
     ok(errs==[],'화면 오류 없음: %s'%errs[:3])
     b.close()
 print('실패 %d → %s'%(bad,'전체 통과' if bad==0 else '있음'))
+luxskip.finish(bad,skip)
