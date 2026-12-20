@@ -77,7 +77,7 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 <div id="toast" hidden></div>
 <script src="lux_engine.js?v=8cb85b53"></script><script src="lux_store.js?v=2e971b00"></script><script src="lux_bridge.js?v=05aace07"></script>
 <script src="lux_sig.js?v=32736bd3"></script><script src="lux_tuner.js?v=63d02ac6"></script><script>LuxTuner.boot()</script>
-<script type="module" src="tools/replay.js"></script><script type="module" src="tools/ab_trail.js"></script><script type="module" src="tools/tuner.js"></script>
+<script type="module" src="tools/replay.js?v=f20ceca9"></script><script type="module" src="tools/ab_trail.js?v=90cf80dc"></script><script type="module" src="tools/tuner.js?v=13a1c650"></script>
 <script>
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>Number(n).toLocaleString('ko-KR');
 let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4500)};
@@ -91,6 +91,8 @@ async function gate(){const S=app.S,l=LuxStore.login.get();if(!S)return;
  if(await Lux.isPin0(S,l.id)){$('pg').hidden=false;$('pgp').focus();chk0=false;return}
  OK=1;$('pg').hidden=true;document.body.classList.remove('lock');draw()}
 const app=LuxStore.app(()=>{gate()},toast);
+const DF=new Set();for(const ev of ['input','change'])document.addEventListener(ev,e=>{const f=e.target.closest&&e.target.closest('form');if(f&&['kf','bf','lf','bcf','fcf'].includes(f.id))DF.add(f.id)});/* 고쳤지만 아직 저장 안 한 설정 칸은 그리기가 되돌리지 않는다 */
+const runK=async(f,ok,fid)=>{if(fid)DF.delete(fid);const s0=app.S;const r=await app.run(f,ok);if(!r&&app.S!==s0)return app.run(f,ok);return r};/* 다른 창이 먼저 저장해 거절되면(장부가 새로 불러와짐) 새 장부에 한 번 더 적용한다. 값을 정해 넣는 설정 칸에만 쓴다 */
 /* 뒤로 가기 캐시로 되살아나면: 먼저 숨기고, 저장 자료를 다시 읽고, 같은 gate()로 판정부터 다시 한다 */
 addEventListener('pageshow',async e=>{if(!e.persisted)return;document.body.classList.add('lock');OK=0;chk0=false;$('pg').hidden=true;try{await app.sync()}catch{}gate()});
 $('pgf').onsubmit=async e=>{e.preventDefault();const l=LuxStore.login.get(),p=$('pgp').value;if(!l)return go('login.html');
@@ -143,15 +145,15 @@ function drawEx(){const S=app.S;if(!S)return;const cf=S.ex.cfg,st=Lux.stats(S);
  $('e-usdt').textContent=fa('tUSDT',st.corp.tUSDT);$('e-btc').textContent=fa('tBTC',st.corp.tBTC);
  $('e-line').textContent=`LUX 1개 = ${cf.luxKrw}원 · 수수료 ${(cf.feeBp/100).toFixed(2)}% · 견적 ${cf.quoteSec}초 · 1회 최소 ${N(cf.minLux)} LUX 상당 · 하루 최대 ${cf.dayMaxLux?N(cf.dayMaxLux)+' LUX 상당':'한도 없음'} · 변환 ${st.conv}건`;
  $('kline').textContent=`지금 설정: ${N(cf.krwPerUsdt)}원/USDT → 1 LUX ≈ ${Lux.fmt('tUSDT',st.luxPx)} 시험 USDT (변환 계산은 이 값을 쓰지 않고 총액을 먼저 계산합니다). 환율을 바꾸면 그 뒤의 견적부터 새 가격을 씁니다(지난 변환 기록은 그때 가격 그대로).`;
- if(!exInit||document.activeElement!==$('kr'))$('kr').value=cf.krwPerUsdt;
- if(!exInit||(document.activeElement!==$('bm')&&document.activeElement!==$('bs'))){$('bs').value=cf.btcSrc;$('bm').value=cf.btcManual?Lux.fmt('tUSDT',cf.btcManual).replace(/,/g,''):''}
- if(!exInit||(document.activeElement!==$('lmin')&&document.activeElement!==$('lmax'))){$('lmin').value=cf.minLux;$('lmax').value=cf.dayMaxLux}
+ if(!exInit||(document.activeElement!==$('kr')&&!DF.has('kf')))$('kr').value=cf.krwPerUsdt;
+ if(!exInit||(document.activeElement!==$('bm')&&document.activeElement!==$('bs')&&!DF.has('bf'))){$('bs').value=cf.btcSrc;$('bm').value=cf.btcManual?Lux.fmt('tUSDT',cf.btcManual).replace(/,/g,''):''}
+ if(!exInit||(document.activeElement!==$('lmin')&&document.activeElement!==$('lmax')&&!DF.has('lf'))){$('lmin').value=cf.minLux;$('lmax').value=cf.dayMaxLux}
  exInit=true;const cs=S.ex.conv.slice().sort((a,b)=>b.id-a.id);$('e-none').hidden=cs.length>0;
  $('e-hist').innerHTML=cs.slice(0,50).map(c=>`<tr><td>${E(c.at)}</td><td>${party(S,c.who)}</td><td>${NM[c.from]} → ${NM[c.to]}</td><td class="num">${fa(c.from,c.inAmt)}</td><td class="num">${fa(c.to,c.outAmt)}</td><td class="num">${fa(c.feeAsset,c.fee)}</td></tr>`).join('')}
 {const d1=draw;draw=function(){d1();drawEx()}}
-$('kf').onsubmit=e=>{e.preventDefault();const v=Number($('kr').value);app.run(s=>Lux.setCfg(s,{krwPerUsdt:v}),'환율을 저장했습니다.')};
-$('bf').onsubmit=e=>{e.preventDefault();let m;try{m=$('bm').value.trim()?Lux.parse('tUSDT',$('bm').value):0}catch(x){return toast(x.message)}app.run(s=>Lux.setCfg(s,{btcSrc:$('bs').value,btcManual:m}),'BTC 시세 설정을 저장했습니다.')};
-$('lf').onsubmit=e=>{e.preventDefault();const a=Number($('lmin').value),b=Number($('lmax').value);app.run(s=>Lux.setCfg(s,{minLux:a,dayMaxLux:b}),b===0?'최소 금액을 저장했습니다. 하루 한도는 없음으로 바꿨습니다.':'변환 한도를 저장했습니다.')};
+$('kf').onsubmit=e=>{e.preventDefault();const v=Number($('kr').value);runK(s=>Lux.setCfg(s,{krwPerUsdt:v}),'환율을 저장했습니다.','kf')};
+$('bf').onsubmit=e=>{e.preventDefault();let m;try{m=$('bm').value.trim()?Lux.parse('tUSDT',$('bm').value):0}catch(x){return toast(x.message)}const bsv=$('bs').value;runK(s=>Lux.setCfg(s,{btcSrc:bsv,btcManual:m}),'BTC 시세 설정을 저장했습니다.','bf')};
+$('lf').onsubmit=e=>{e.preventDefault();const a=Number($('lmin').value),b=Number($('lmax').value);runK(s=>Lux.setCfg(s,{minLux:a,dayMaxLux:b}),b===0?'최소 금액을 저장했습니다. 하루 한도는 없음으로 바꿨습니다.':'변환 한도를 저장했습니다.','lf')};
 $('ff').onsubmit=async e=>{e.preventDefault();const a=$('fs').value;let q;try{q=Lux.parse(a,$('fq').value)}catch(x){return toast(x.message)}if(await app.run(s=>Lux.fund(s,a,q),'회사 지갑에 채웠습니다.'))$('fq').value=''};
 /* ---- 모의 자동매매 (3-3): 전체 스위치, 전체 봇 목록(읽기), 강제 끄기, 설정 ---- */
 const BST={off:'꺼짐',on:'켜짐',noprice:'가격 없음',fin:'끝남(정산 대기)',closed:'정산 완료'},BTY={dca:'분할매수',grid:'그리드'};
@@ -159,31 +161,31 @@ const sgn=v=>(v>0?'+':v<0?'−':'')+Lux.fmt('tUSDT',Math.abs(v));
 function drawBot(){const S=app.S;if(!S)return;const cf=S.ex.cfg,bs=(S.ex.bots||[]).slice().sort((a,b)=>b.id-a.id),on=bs.filter(b=>b.st==='on').length;
  $('b-sw').textContent=cf.botOn?'켜짐':'꺼짐';$('b-sw').style.color=cf.botOn?'#0ecb81':'#f6465d';$('b-swb').textContent=cf.botOn?'끄기':'켜기';$('b-swb').className=cf.botOn?'r':'';
  $('b-line').textContent=`봇 수수료 ${((cf.botFeeBp??10)/100).toFixed(2)}% · 회원당 최대 ${cf.botMax??5}개 · 분할매수 최소 ${cf.botMinMin??15}분 · 최소 하락률 ${((cf.botMinDropBp??50)/100).toFixed(2)}% · 봇 ${bs.length}개 중 켜짐 ${on}개`;
- if(!botInit||!['bfee','bmax','bmin','bdrop'].includes(document.activeElement.id)){$('bfee').value=((cf.botFeeBp??10)/100).toFixed(2);$('bmax').value=cf.botMax??5;$('bmin').value=cf.botMinMin??15;$('bdrop').value=((cf.botMinDropBp??50)/100).toFixed(2)}botInit=true;
+ if(!botInit||(!['bfee','bmax','bmin','bdrop'].includes(document.activeElement.id)&&!DF.has('bcf'))){$('bfee').value=((cf.botFeeBp??10)/100).toFixed(2);$('bmax').value=cf.botMax??5;$('bmin').value=cf.botMinMin??15;$('bdrop').value=((cf.botMinDropBp??50)/100).toFixed(2)}botInit=true;
  $('b-cnt').textContent=`(전체 ${bs.length}개${bs.length>100?', 최근 100개만 보임':''})`;$('b-none').hidden=bs.length>0;
  const hh=bs.slice(0,100).map(b=>{const v=Lux.botView(S,b.id,null);return `<tr data-bot="${b.id}" data-st="${b.st}"><td>B#${b.id}</td><td>${party(S,b.who)}</td><td>${E(b.name)} <span class="mut">· ${BTY[b.type]}</span></td><td>${BST[b.st]}</td><td class="num">${Lux.fmt('tUSDT',b.budget)}</td><td class="num">${Lux.fmt('tUSDT',v.cash)}</td><td class="num">${Lux.fmt('tBTC',v.held)}</td><td class="num ${v.realized>0?'pl':v.realized<0?'mi':''}">${sgn(v.realized)}</td><td class="num">${v.fills}</td><td class="mut">${E(b.note||b.why)}</td><td>${b.st==='on'?`<button class="r" data-boff="${b.id}" style="padding:3px 8px">강제 끄기</button>`:''}</td></tr>`}).join('');if(hh!==botHtml){botHtml=hh;$('bl').innerHTML=hh}}
 let botInit=false,botHtml='';
 {const d2=draw;draw=function(){d2();drawBot()}}
-$('b-swb').onclick=()=>{if(app.S.ex.cfg.botOn)$('bsd').showModal();else app.run(s=>Lux.botSwitch(s,true),'자동매매 전체 스위치를 켰습니다.')};
+$('b-swb').onclick=()=>{if(app.S.ex.cfg.botOn)$('bsd').showModal();else runK(s=>Lux.botSwitch(s,true),'자동매매 전체 스위치를 켰습니다.')};
 $('bsn').onclick=()=>$('bsd').close();
-$('bsy').onclick=()=>{$('bsd').close();app.run(s=>Lux.botSwitch(s,false),'자동매매 전체 스위치를 껐습니다. 모든 봇이 멈춥니다.')};
+$('bsy').onclick=()=>{$('bsd').close();runK(s=>Lux.botSwitch(s,false),'자동매매 전체 스위치를 껐습니다. 모든 봇이 멈춥니다.')};
 $('bcf').onsubmit=e=>{e.preventDefault();const f=$('bfee').value.trim();if(!/^\d+(\.\d{1,2})?$/.test(f))return toast('수수료는 숫자로, 소수 둘째 자리까지 입력하세요. 예: 0.10');
  const dr=$('bdrop').value.trim();if(!/^\d+(\.\d{1,2})?$/.test(dr))return toast('최소 하락률은 숫자로, 소수 둘째 자리까지 입력하세요. 예: 0.50');
- const bp=Math.round(Number(f)*100),mx=Number($('bmax').value),mi=Number($('bmin').value),db=Math.round(Number(dr)*100);app.run(s=>Lux.setCfg(s,{botFeeBp:bp,botMax:mx,botMinMin:mi,botMinDropBp:db}),'자동매매 설정을 저장했습니다. 그 뒤의 새 체결부터 적용됩니다.')};
+ const bp=Math.round(Number(f)*100),mx=Number($('bmax').value),mi=Number($('bmin').value),db=Math.round(Number(dr)*100);runK(s=>Lux.setCfg(s,{botFeeBp:bp,botMax:mx,botMinMin:mi,botMinDropBp:db}),'자동매매 설정을 저장했습니다. 그 뒤의 새 체결부터 적용됩니다.','bcf')};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!b.dataset.boff)return;const id=+b.dataset.boff;app.run(s=>Lux.botForceOff(s,id,Date.now()),`봇 B#${id}를 껐습니다. 회원이 직접 다시 켤 수 있습니다.`)});
 /* ---- 모의 선물 (3단계): 전체 스위치·최대 배율·수수료. 봇 설정과 따로다 ---- */
 let futInit=false;
 function drawFut(){const S=app.S;if(!S)return;const cf=S.ex.cfg,on=!!cf.futOn,op=(S.ex.pos||[]).filter(p=>p.st==='open').length;
  $('f-sw').textContent=on?'켜짐':'꺼짐';$('f-sw').style.color=on?'#0ecb81':'#f6465d';
  $('f-line').textContent=`최대 ${cf.maxLev??20}배 · 수수료 ${((cf.futFeeBp??55)/1000).toFixed(3)}% (한쪽) · 열린 포지션 ${op}개`;
- if(!futInit||!['fon','fmax','ffee'].includes(document.activeElement?.id)){$('fon').value=on?'on':'off';$('fmax').value=cf.maxLev??20;$('ffee').value=((cf.futFeeBp??55)/1000).toFixed(3)}futInit=true}
+ if(!futInit||(!['fon','fmax','ffee'].includes(document.activeElement?.id)&&!DF.has('fcf'))){$('fon').value=on?'on':'off';$('fmax').value=cf.maxLev??20;$('ffee').value=((cf.futFeeBp??55)/1000).toFixed(3)}futInit=true}
 {const d3=draw;draw=function(){d3();drawFut()}}
 $('fcf').onsubmit=e=>{e.preventDefault();const f=$('ffee').value.trim();
  if(!/^\d+(\.\d{1,3})?$/.test(f))return toast('선물 수수료는 숫자로, 소수 셋째 자리까지 입력하세요. 예: 0.055');
  const fb=Math.round(Number(f)*1000);if(fb>1000)return toast('선물 수수료는 0~1% 사이로 입력하세요. 예: 0.055');
  const mv=$('fmax').value.trim();if(!/^\d+$/.test(mv))return toast('선물 최대 배율은 1~100 사이의 정수로 입력하세요. 예: 20');
  const mx=Number(mv),on=$('fon').value==='on';
- app.run(s=>{Lux.setCfg(s,{maxLev:mx,futFeeBp:fb});if(!!s.ex.cfg.futOn!==on)Lux.futSwitch(s,on)},on?'선물 설정을 저장했습니다. 선물(모의)을 켰습니다.':'선물 설정을 저장했습니다. 선물(모의)은 꺼짐입니다.')};
+ runK(s=>{Lux.setCfg(s,{maxLev:mx,futFeeBp:fb});if(!!s.ex.cfg.futOn!==on)Lux.futSwitch(s,on)},on?'선물 설정을 저장했습니다. 선물(모의)을 켰습니다.':'선물 설정을 저장했습니다. 선물(모의)은 꺼짐입니다.','fcf')};
 {const g0=drawGf;drawGf=function(){if(OK===1)g0()}}
 /* ---- 학습기 (4단계): 추천은 기록만. 실제 설정에는 아무것도 적용하지 않는다. 관리자 판정(OK===1) 뒤에만 돈다 ---- */
 let TNLAST=null,tnBusy=false,tnStarted=false,tnSel=null;

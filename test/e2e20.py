@@ -65,14 +65,18 @@ with sync_playwright() as p:
     cx.on('request',lambda r:hosts.add(re.sub(r'^(https?://[^/]+).*',r'\1',r.url)))
     A=cx.new_page();A.on('pageerror',lambda e:errs.append('admin:'+str(e)))
     admhelp.enter(A,U);A.wait_for_selector('#ml tr');A.wait_for_function("document.querySelector('#fmax').value!==''")
-    A.evaluate("app.run(s=>{Lux.setCfg(s,{dayMaxLux:0});Lux.botSwitch(s,true);Lux.credit(s,1,2000000,'시험')},'')")
-    A.wait_for_function("app.S.ex.cfg.botOn===true&&Lux.bal(app.S,1)>=2000000")
+    A.fill('#lmax','0');A.click('#lf button');A.wait_for_function("app.S.ex.cfg.dayMaxLux===0",timeout=15000)   # 변환 한도 저장 단추
+    if not A.evaluate("app.S.ex.cfg.botOn"): A.click('#b-swb')   # 자동매매 전체 스위치 단추
+    A.wait_for_function("app.S.ex.cfg.botOn===true",timeout=15000)
+    admhelp.runk_def(A);A.evaluate("runK(s=>Lux.credit(s,1,2000000,'시험'),'')")   # 단추 없음: 회원에게 LUX 넣기
+    A.wait_for_function("Lux.bal(app.S,1)>=2000000",timeout=15000)
     M=cx.new_page();M.on('pageerror',lambda e:errs.append('member:'+str(e)))
     M.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
     M.goto(U+'login.html');M.fill('#c','L001');M.fill('#p','0000');M.click('#go');M.wait_for_url('**/main.html')
     M.wait_for_function("app.S&&app.S.ex")
     M.goto(U+'convert.html');M.wait_for_selector('#bal:not(:empty)')
-    M.evaluate("(async()=>{const t=Date.now();await app.run(s=>Lux.convert(s,1,Lux.quote(s,1,'LUX','tUSDT',2000000,{btc:null,now:t}),t+1),'')})()")
+    M.select_option('#cf','LUX');M.select_option('#ct','tUSDT');M.fill('#ca','2000000');M.click('#qb')
+    M.wait_for_selector('#qbox:not([hidden])');M.click('#qgo');M.wait_for_selector('#cd[open]');M.click('#cy')   # 변환 화면 단추
     M.wait_for_function("Lux.exBal(app.S,1,'spot','tUSDT')>1000000000")
     # 꺼진 채로 현물 봇 하나를 만들어 둔다(선물이 켜지면 [현물 봇] 쪽에서 보여야 하고 [자동매매]에는 없어야 한다)
     M.goto(U+'bot.html'+Q);M.wait_for_selector('#tabs');M.wait_for_function("LuxUI.price&&LuxUI.price()>0",timeout=15000)
@@ -86,11 +90,12 @@ with sync_playwright() as p:
     M.evaluate("document.querySelector('#bot-%d [data-act=on]').click()"%bid)
     M.wait_for_function("app.S.ex.bt.length>=1",timeout=20000)
     # 선물 켜기 + 자금
-    A.evaluate("app.run(s=>Lux.futSwitch(s,true),'')");A.wait_for_function("app.S.ex.cfg.futOn===true")
+    A.select_option('#fon','on');A.click('#fcf button')   # 선물 설정 저장 단추(켬만. 배율·수수료 칸은 그대로)
+    A.wait_for_function("app.S.ex.cfg.futOn===true",timeout=15000)
     A.fill('#fmax','10');A.fill('#ffee','0.080');A.click('#fcf button')
     A.wait_for_function("app.S.ex.cfg.maxLev===10&&app.S.ex.cfg.futFeeBp===80",timeout=15000)
-    M.evaluate("app.run(s=>Lux.xfer(s,1,'s2f',500000000),'')")
-    M.wait_for_function("Lux.futBal(app.S,1)>=500000000",timeout=15000)
+    admhelp.xfer_s2f(cx,M,U,500)   # 이체 화면 단추(새 탭)
+    M.wait_for_function("Lux.futBal(app.S,1)>=500000000",timeout=30000)
     M.wait_for_function("document.querySelectorAll('#tabs [data-tab]').length===4",timeout=20000)
 
     LS=lambda k:json.loads(M.evaluate("localStorage.getItem(%r)"%k))
@@ -269,7 +274,7 @@ with sync_playwright() as p:
     M.wait_for_function("(()=>{const l=BotRun.lockInfo();return l.mine||l.stale||l.id==null})()",timeout=15000)   # 닫힌 탭의 잠금이 풀리거나 오래될 때까지(다음 구역은 확인 주기가 60초라 한 번 놓치면 오래 걸린다)
     # ---------- 8. 숨김 → 보임: 바로 판정 + "늦게 봄" ----------
     M.click('#fa-on');M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
-    M.evaluate("app.run(s=>Lux.futClose(s,1,'시험 정리',LuxUI.price(),{now:Date.now(),px:LuxUI.price(),at:Date.now()}),'')")
+    M.click('#tabs [data-tab=order]');M.click('#o-close')   # 청산 단추
     M.wait_for_function("app.S.ex.pos.filter(p=>p.st==='open').length===0",timeout=15000)
     M.evaluate("LuxFLog.clear()");SIGBARS['on']=False
     gotofut('?tick=60000&hb=1000&stale=4000');M.click('#tabs [data-tab=auto]');M.wait_for_selector('#fa-on');M.evaluate(CNT)
@@ -315,7 +320,9 @@ with sync_playwright() as p:
             time.sleep(.4)
         return (M,M3) if lockmine(M) else (M3,M)
     def openpos(lev,sl):
-        M.evaluate("(a)=>{const tk={now:Date.now(),px:LuxUI.price(),at:Date.now()};return app.run(s=>Lux.futOpen(s,1,1,{lev:a[0],margin:100000000,slPct:a[1],tpPct:0},tk),'')}",[lev,sl])
+        # 이미 열린 포지션이 있으면 주문 칸이 숨겨지고 엔진도 두 번째 진입을 거절한다. 옛 시험은 이때 거절당한 채 열린 포지션을 그대로 썼다
+        if not M.evaluate("app.S.ex.pos.some(p=>p.st==='open')"):
+            M.click('#tabs [data-tab=order]');M.fill('#o-margin','100');M.fill('#o-lev',str(lev));M.fill('#o-sl',str(sl));M.fill('#o-tp','0');M.click('#o-long')   # 주문 화면 단추
         for x in (M,M3): waitfor(x,"app.S.ex.pos.some(p=>p.st==='open')",30)
     def lastpos(pg): return pg.evaluate("(()=>{const l=app.S.ex.pos;const p=l[l.length-1];return p?{id:p.id,st:p.st,why:p.why}:null})()")
     def ledcount(pg,pid): return pg.evaluate("(id)=>({pnl:app.S.ex.led.filter(e=>e.acct==='fut'&&e.fut===id&&e.kind==='pnl').length,back:app.S.ex.led.filter(e=>e.acct==='fut'&&e.fut===id&&e.kind==='margin'&&e.amt>0).length,all:app.S.ex.pos.filter(p=>p.id===id).length,open:app.S.ex.pos.filter(p=>p.st==='open').length})",pid)
@@ -392,12 +399,9 @@ with sync_playwright() as p:
     t1=A.inner_text('#tn-bres');n1=A.evaluate("LuxTuner.load().hist.length")
     ok('안 맞' not in t1 and n1==2,'옛 이름 줄을 붙여넣으면 받는다(줄 2개): %s'%t1.replace(chr(10),' ')[:100])
     # ---------- 10. 배율 한도: 저장은 회원 값 그대로, 들어갈 때만 min(배율, 한도) ----------
-    def setmax(n):
-        for _ in range(4):   # 관리자 화면이 다시 그려지며 칸 값을 되돌리는 틈에 눌리면 옛 값이 저장되므로, 맞을 때까지 다시 넣는다
-            A.fill('#fmax',str(n));A.click('#fcf button')
-            try: A.wait_for_function("app.S.ex.cfg.maxLev===%d"%n,timeout=5000);return
-            except Exception: pass
-        A.wait_for_function("app.S.ex.cfg.maxLev===%d"%n,timeout=5000)
+    def setmax(n):   # 한 번만 넣는다(다시 넣는 고리 없음). 값이 들어갈 때까지 기다린다
+        A.fill('#fmax',str(n));A.click('#fcf button')
+        A.wait_for_function("app.S.ex.cfg.maxLev===%d"%n,timeout=8000)
     def openauto():
         M.reload();M.wait_for_selector('#tabs');M.wait_for_function("document.querySelectorAll('#tabs [data-tab]').length===4",timeout=20000);M.click('#tabs [data-tab=auto]');M.wait_for_selector('#fa-lev');time.sleep(1.6)
     M.evaluate("LuxFLog.clear()");SIGBARS['on']=True
@@ -455,6 +459,44 @@ with sync_playwright() as p:
     cx.unroute('https://api.bybit.com/v5/market/kline*');cx.route('https://api.bybit.com/v5/market/kline*',badk)
     A.evaluate("LuxTuner.clear()");admhelp.reload(A,U);time.sleep(8)
     ok(len(BADU)>=1 and len(BADU)<=1 and not any('Infinity' in u for u in BADU),'학습기: 쓸 만한 시각이 없는 응답이면 더 부르지 않고 멈춘다 (캔들 요청 %d번, Infinity 없음)'%len(BADU))
+    # ---------- 12. 관리자 설정 칸: 다른 창(봇 탭)이 먼저 저장해 장부가 더 새로워도, 누른 저장이 사라지지 않는다 ----------
+    NEWER="(()=>{const k='lux_terminal_v1',o=JSON.parse(localStorage.getItem(k));o.saved=Math.max(o.saved,Date.now())+5000;localStorage.setItem(k,JSON.stringify(o))})()"
+    def newer(): A.evaluate(NEWER)
+    def stale_save(name,fills,btn,cond):
+        newer()
+        for sel,v in fills: (A.focus(sel),A.select_option(sel,v))[1] if sel in('#fon','#bs') else A.fill(sel,v)
+        A.click(btn)
+        try: A.wait_for_function(cond,timeout=8000);ok(True,'장부가 더 새로워진 틈에 누른 [%s] 저장이 들어간다: %s'%(name,cond))
+        except Exception: ok(False,'장부가 더 새로워진 틈에 누른 [%s] 저장이 사라졌다: %s / 알림 %r / 지금 %s'%(name,cond,A.inner_text('#toast'),A.evaluate('JSON.stringify([app.S.ex.cfg.maxLev,app.S.ex.cfg.futOn,$("fmax").value,$("fon").value])')))
+    stale_save('선물 최대 배율',[('#fmax','7')],'#fcf button',"app.S.ex.cfg.maxLev===7")
+    stale_save('선물 켜기(끔)',[('#fon','off')],'#fcf button',"app.S.ex.cfg.futOn===false")
+    stale_save('선물 켜기(켬)',[('#fon','on')],'#fcf button',"app.S.ex.cfg.futOn===true")
+    stale_save('선물 수수료',[('#ffee','0.070')],'#fcf button',"app.S.ex.cfg.futFeeBp===70")
+    stale_save('변환 환율',[('#kr','1450')],'#kf button',"app.S.ex.cfg.krwPerUsdt===1450")
+    stale_save('변환 최소 한도',[('#lmin','222')],'#lf button',"app.S.ex.cfg.minLux===222")
+    stale_save('BTC 시세 출처',[('#bs','manual')],'#bf button',"app.S.ex.cfg.btcSrc==='manual'")
+    stale_save('봇 최대 수',[('#bmax','7')],'#bcf button',"app.S.ex.cfg.botMax===7")
+    stale_save('봇 수수료',[('#bfee','0.20')],'#bcf button',"app.S.ex.cfg.botFeeBp===20")
+    newer();A.click('#b-swb');A.wait_for_selector('#bsd[open]');A.click('#bsy')
+    try: A.wait_for_function("app.S.ex.cfg.botOn===false",timeout=8000);ok(True,'장부가 더 새로워진 틈에 누른 [봇 전체 끄기]가 들어간다')
+    except Exception: ok(False,'장부가 더 새로워진 틈에 누른 [봇 전체 끄기]가 사라졌다')
+    newer();A.click('#b-swb')
+    try: A.wait_for_function("app.S.ex.cfg.botOn===true",timeout=8000);ok(True,'장부가 더 새로워진 틈에 누른 [봇 전체 켜기]가 들어간다')
+    except Exception: ok(False,'장부가 더 새로워진 틈에 누른 [봇 전체 켜기]가 사라졌다')
+    # 고쳤지만 아직 저장 안 한 칸은, 저장 단추로 포커스가 옮겨 간 사이에 그리기가 돌아도 되돌려지지 않는다
+    def dirty_keep(name,sel,v,bad):
+        A.fill(sel,v) if sel not in('#fon','#bs') else (A.focus(sel),A.select_option(sel,v))
+        A.focus('#fcf button' if sel in('#fmax','#fon','#ffee') else {'#kr':'#kf button','#lmin':'#lf button','#bs':'#bf button','#bmax':'#bcf button'}[sel]);A.evaluate("draw()")
+        got=A.input_value(sel);ok(got==v and A.evaluate("String(%s)"%bad)!=v,'[%s] 고쳐 놓고 저장 안 한 칸은 그리기가 되돌리지 않는다: 칸 %r'%(name,got))
+    dirty_keep('선물 최대 배율','#fmax','9',"app.S.ex.cfg.maxLev")
+    dirty_keep('선물 켜기','#fon','off',"app.S.ex.cfg.futOn?'on':'off'")
+    dirty_keep('변환 환율','#kr','1480',"app.S.ex.cfg.krwPerUsdt")
+    dirty_keep('변환 최소 한도','#lmin','333',"app.S.ex.cfg.minLux")
+    dirty_keep('BTC 시세 출처','#bs','bybit',"app.S.ex.cfg.btcSrc")
+    dirty_keep('봇 최대 수','#bmax','9',"app.S.ex.cfg.botMax")
+    A.click('#fcf button');A.wait_for_function("app.S.ex.cfg.maxLev===9&&app.S.ex.cfg.futOn===false",timeout=8000)
+    ok(A.input_value('#fmax')=='9' and A.input_value('#fon')=='off','저장하고 나면 저장된 값을 그린다(선물)')
+    A.select_option('#fon','on');A.click('#fcf button');A.wait_for_function("app.S.ex.cfg.futOn===true",timeout=15000)   # 선물 설정 저장 단추(켬)
     ok(M.evaluate("Object.keys(localStorage).filter(k=>!k.startsWith('lux_'))")==[],'lux_ 아닌 저장 키 없음')
     ok(M.evaluate("Lux.check(app.S)"),'Lux.check 통과')
     ok([h for h in hosts if 'api.bybit.com' not in h and 'localhost:8765' not in h]==[],'바깥 주소는 api.bybit.com뿐: %s'%sorted(hosts))
