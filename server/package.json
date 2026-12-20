@@ -1,0 +1,6 @@
+{
+  "name": "lux-server",
+  "private": true,
+  "type": "module",
+  "comment": "server/ 아래 .ts 파일을 node가 ESM으로 읽게 하는 표지일 뿐이다. 의존 꾸러미는 없다(dependencies 없음). Deno는 이 파일을 쓰지 않는다."
+}
