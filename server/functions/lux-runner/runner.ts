@@ -1,0 +1,370 @@
+/* runner.ts — 러너 한 판의 **차례**만. 계획서 docs/plan-server.md 5장.
+
+   여기에는 Bybit·Postgres를 직접 부르는 코드가 **하나도 없다.** 둘 다 작은 어댑터(`deps.market`·`deps.db`)로만 만진다.
+   그래야 작업방(Bybit·Supabase 막힘)에서도 차례를 시험할 수 있다 — `test/runner.test.js`가 가짜를 꽂는다.
+
+   한 판 (5장)
+     1. 헤더 비밀값 확인 — Vault `lux_runner_gate` 와 다르면 **401**
+     2. 잠금 `lux.take_lock('runner',70,…)` — 못 잡으면 바로 끝(200, {ok:true,skip:'lock'})
+     3. 장부를 한 번 읽고 5초 간격으로 약 50초(10판):
+        시세 → 봉(10초 캐시, 확정 봉은 `lux.klines`) → `ver` 바뀌었으면 다시 읽기 → `step()`
+        → **진짜 바뀐 것이 있으면** 그 자리에서 쓰기(`where ver = 읽은 ver`)
+        → 판단·청산·`sig_state`는 **장부 쓰기가 성공했을 때만**
+        → `lastTick`만 바뀐 판은 그때 쓰지 않고, **끝날 때 한 번은 꼭 쓴다**
+     4. 신호로그 — 1분에 한 번(= 러너 한 번에 한 번), 프리셋마다 최근 3봉, `(bar_t,tf,preset)` 중복 무시,
+        지난 줄의 사후 수익(r15/r60/r240·mfe/mae) 채우기
+     5. `lux.run_log` 한 줄, 잠금 풀기, **짧은 응답**
+
+   꼭 지키는 것
+   - **`ledger id=2`(섀도)만 쓴다.** `id=1`은 4단계 동안 건드리지 않는다(9장).
+   - 시간대는 **Asia/Manila**여야 한다. 아니면 **아무것도 쓰지 않고** 끝낸다(1단계 확인 결과 1번).
+   - 엔진·`step.ts`·`lux_load.ts`를 고치지 않는다. 불러 쓰기만 한다. */
+
+import { ready, step, type StepOut } from '../_shared/step.ts';
+import { Blocked, TFSEC, confirmed, type Market } from './bybit.ts';
+
+/** 4단계 동안 서버가 쓰는 장부는 섀도뿐이다. */
+export const LEDGER_ID = 2;
+export const LOCK = 'runner';
+export const LOCK_SEC = 70;
+export const GATE_HEADER = 'x-lux-gate';
+export const BLOCK_NAME = 'bybit403';          /* 403 쉬기 기억. `lux.run_lock` 을 그대로 쓴다(새 표 없음) */
+export const TICKS = 10, TICK_MS = 5000, BUDGET_MS = 50000;
+/** Asia/Manila = UTC+8 → getTimezoneOffset() === -480. 여름시간이 없어 늘 같다. */
+export const TZ_OFFSET = -480;
+
+export type LedgerRow = { s: any; ver: number; eng?: string | null };
+
+export interface Db {
+  gate(): Promise<string | null>;                                   /* Vault 비밀값 */
+  takeLock(name: string, sec: number, holder: string): Promise<boolean>;
+  freeLock(name: string): Promise<void>;
+  readLedger(id: number): Promise<LedgerRow | null>;
+  ledgerVer(id: number): Promise<number | null>;
+  /** 성공하면 새 `ver`, `where ver = 읽은 ver` 에 걸리면 **null** */
+  writeLedger(id: number, s: any, fromVer: number, eng: string): Promise<number | null>;
+  readFauto(): Promise<any[]>;
+  readSigState(): Promise<any[]>;
+  writeSigState(rows: any[]): Promise<void>;
+  insertDecisions(rows: any[]): Promise<number>;
+  insertExits(rows: any[]): Promise<number>;
+  insertKlines(cat: string, tf: string, bars: any[]): Promise<number>;
+  insertSigLog(rows: any[]): Promise<number>;
+  sigLogPending(limit: number): Promise<any[]>;
+  updateSigLog(id: number, post: any): Promise<void>;
+  insertRunLog(row: any): Promise<void>;
+  blockedUntil(name: string): Promise<number>;                      /* ms. 0 이면 안 쉬는 중 */
+  setBlock(name: string, sec: number): Promise<void>;
+}
+
+export type Deps = {
+  db: Db;
+  market: Market;
+  now: () => number;
+  sleep: (ms: number) => Promise<void>;
+  /** 시험에서 시간대를 흉내 낼 때만 넘긴다. 기본은 진짜 기계 시간대. */
+  tzOffset?: () => number;
+  ticks?: number;
+  tickMs?: number;
+  budgetMs?: number;
+  ledgerId?: number;
+  log?: (m: string) => void;
+};
+
+export type RunOut = { ok: boolean; n?: number; w?: number; skip?: string; err?: string };
+
+const num = (v: any) => (typeof v === 'number' && isFinite(v)) ? v : null;
+
+/** DB 의 `member_id` 는 **글자**인데 장부의 회원 번호는 **숫자**다(`lux_engine.js` `get()` 은 `===` 로 찾는다).
+    읽어 올 때 숫자로 되돌리고, 적을 때는 다시 글자로 적는다. */
+export const toId = (v: any) => (typeof v === 'string' && /^-?\d+$/.test(v)) ? Number(v) : v;
+const fixMem = (rows: any[]) => (Array.isArray(rows) ? rows : []).map((r: any) =>
+  (r && typeof r === 'object') ? Object.assign({}, r, {
+    member_id: r.member_id !== undefined ? toId(r.member_id) : r.member_id,
+    who: r.who !== undefined ? toId(r.who) : r.who,
+  }) : r);
+
+/* ===================== 신호로그 (계획서 7장 3단계 → 4단계, 주군 지시) ===================== */
+
+/** 프리셋 한 개의 최근 확정 3봉 신호. `build()` 안의 식을 그대로 쓴다(엔진을 고치지 않는다). */
+export function sigRows(E: any, bars: Record<string, any[]>, presets: string[], nowSec: number): any[] {
+  const out: any[] = [];
+  const seen = new Set<string>();
+  for (const pre of presets) {
+    const Sig = E.LuxSig;
+    if (!Sig.known(pre)) continue;
+    const cfg = Sig.preset(pre);
+    const arr = bars && bars[cfg.tf];
+    if (!Array.isArray(arr) || arr.length < 210) continue;          /* stkOf 가 202봉을 본다 */
+    const b = Sig.build(arr, cfg), span = TFSEC[cfg.tf] || 0;
+    const idx: number[] = [];
+    for (let i = arr.length - 2; i >= 1 && idx.length < 3; i--) {
+      if (span && arr[i].time + span > nowSec) continue;            /* 아직 안 끝난 봉은 넣지 않는다 */
+      idx.push(i);
+    }
+    for (const i of idx) {
+      const side = b.sideAt(i);
+      if (!side) continue;                                         /* 신호가 난 봉만 적는다 */
+      const K = b.K, Ln = b.Ln;
+      const mg = (cfg.sm === 'cross' || cfg.sm === 'xany' || cfg.sm === 'xturn') ? 999
+        : cfg.sm === 'both' ? Math.abs(K[i] - K[i - 1])
+          : (side > 0 ? Ln[i] - Ln[i - 1] : Ln[i - 1] - Ln[i]);
+      const arb = cfg.arb ? b.arbBlock(i, side) : null;
+      /* 배열 필터는 "지금"의 배열(stkOf = n-2 봉)로 센다. 그래서 **가장 새 확정 봉에만** 적는다. */
+      const gate = (i === arr.length - 2) ? Sig.gate(side, b, cfg) : null;
+      const key = [arr[i].time, cfg.tf, pre].join('|');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        bar_t: arr[i].time, tf: cfg.tf, preset: pre, side,
+        px: arr[i].close, mg: num(mg), blk: arb || gate || null, ok: !arb && !gate,
+      });
+    }
+  }
+  return out;
+}
+
+/** 지난 줄의 사후 수익. 신호 봉이 **닫힌 때**부터 15·60·240분 뒤 종가로 센다. */
+export function postOf(row: any, arr: any[]): any | null {
+  if (!row || !Array.isArray(arr) || !arr.length) return null;
+  const span = TFSEC[row.tf] || 0;
+  if (!span) return null;
+  const i = arr.findIndex(d => d && d.time === Number(row.bar_t));
+  if (i < 0) return null;
+  const px = Number(row.px), s = Number(row.side) > 0 ? 1 : -1;
+  if (!(px > 0)) return null;
+  const pct = (v: number) => Math.round(s * (v - px) / px * 1e6) / 1e4;     /* % 소수 넷째 자리 */
+  const closeAt = (min: number) => {
+    const T = Number(row.bar_t) + span + min * 60;
+    let last: any = null;
+    for (let k = i + 1; k < arr.length; k++) { if (arr[k].time + span <= T) last = arr[k]; else break }
+    return last;
+  };
+  const o: any = {};
+  for (const [k, min] of [['r15', 15], ['r60', 60], ['r240', 240]] as [string, number][]) {
+    const d = closeAt(min);
+    o[k] = d ? pct(d.close) : null;
+  }
+  let mfe: number | null = null, mae: number | null = null;
+  const T = Number(row.bar_t) + span + 240 * 60;
+  for (let k = i + 1; k < arr.length && arr[k].time + span <= T; k++) {
+    const up = pct(s > 0 ? arr[k].high : arr[k].low), dn = pct(s > 0 ? arr[k].low : arr[k].high);
+    mfe = mfe == null ? up : Math.max(mfe, up);
+    mae = mae == null ? dn : Math.min(mae, dn);
+  }
+  o.mfe = mfe; o.mae = mae;
+  return o;
+}
+
+/* ===================== 헤더 비밀값 ===================== */
+/** 글자마다 모두 견준 뒤에 답한다(빨리 끝내지 않는다 — 앞자리를 하나씩 맞혀 보는 길을 막는다). */
+export function sameGate(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i % b.length);
+  return diff === 0;
+}
+
+/* ===================== 한 번 돌기 ===================== */
+export async function runOnce(d: Deps): Promise<RunOut> {
+  const db = d.db, mk = d.market, t0 = d.now();
+  const ledgerId = d.ledgerId == null ? LEDGER_ID : d.ledgerId;
+  const nTicks = d.ticks == null ? TICKS : d.ticks;
+  const tickMs = d.tickMs == null ? TICK_MS : d.tickMs;
+  const budget = d.budgetMs == null ? BUDGET_MS : d.budgetMs;
+  const tzo = d.tzOffset ? d.tzOffset() : new Date().getTimezoneOffset();
+
+  /* 시간대가 Asia/Manila 가 아니면 장부에 하루 어긋난 날짜가 들어간다 → 아무것도 쓰지 않는다 */
+  if (tzo !== TZ_OFFSET) {
+    const err = `시간대가 Asia/Manila(UTC+8)가 아닙니다(offset ${tzo}). 아무것도 쓰지 않았습니다.`;
+    try { await db.insertRunLog({ ms: d.now() - t0, ticks: 0, bybit_calls: 0, bybit_err: 0, bot_fills: 0, fut_acts: 0, wrote: 0, err }) } catch (_e) { /* 기록조차 안 되면 그냥 끝낸다 */ }
+    return { ok: false, err: 'tz' };
+  }
+
+  const holder = 'runner-' + t0;
+  if (!await db.takeLock(LOCK, LOCK_SEC, holder)) return { ok: true, skip: 'lock' };
+
+  let ticks = 0, wrote = 0, fills = 0, acts = 0, conflicts = 0;
+  const errs: string[] = [];
+  let blockedNote = '';
+  try {
+    const E = await ready();
+    const led = await db.readLedger(ledgerId);
+    if (!led) { errs.push(`장부(id=${ledgerId})가 없습니다. 섀도 시작을 먼저 하세요.`); throw new Done() }
+    let S = led.s, ver = led.ver;
+    const fauto = fixMem(await db.readFauto());
+    let stRows = fixMem(await db.readSigState());
+
+    /* 쓰기가 성공할 때까지 들고 있는 것 (5장 3-6 · 계획서 "판단 기록은 쓰기가 성공했을 때만") */
+    let pend: { dec: any[]; ex: any[]; st: any[] } = { dec: [], ex: [], st: [] };
+    let dirty = false;                                   /* lastTick 만 바뀐 것도 포함 */
+    const drop = () => { pend = { dec: [], ex: [], st: [] }; dirty = false };
+
+    const flush = async () => {
+      if (pend.dec.length) wrote += await db.insertDecisions(pend.dec);
+      if (pend.ex.length) wrote += await db.insertExits(pend.ex);
+      if (pend.st.length) await db.writeSigState(pend.st);
+      pend = { dec: [], ex: [], st: [] };
+    };
+
+    /** 장부 쓰기 한 번. 성공하면 참. 어긋나면 새로 읽고 **그동안 들고 있던 기록은 버린다.** */
+    const save = async (s2: any): Promise<boolean> => {
+      const v2 = await db.writeLedger(ledgerId, s2, ver, E.eng);
+      if (v2 == null) {
+        conflicts++;
+        const re = await db.readLedger(ledgerId);
+        if (re) { S = re.s; ver = re.ver } 
+        drop();
+        return false;
+      }
+      S = s2; ver = v2; wrote++;
+      return true;
+    };
+
+    const tfsOf = () => {
+      const set = new Set<string>();
+      for (const fa of fauto) {
+        if (!fa || !fa.on) continue;
+        const p = fa.preset != null ? fa.preset : fa.p;
+        if (E.LuxSig.known(p)) set.add(E.LuxSig.preset(p).tf);
+      }
+      if (!set.size) set.add(E.LuxSig.preset(E.LuxSig.DEFAULT).tf);     /* 신호로그는 늘 낸다 */
+      return [...set];
+    };
+
+    for (let i = 0; i < nTicks; i++) {
+      if (i) {
+        const w = (t0 + i * tickMs) - d.now();
+        if (w > 0) await d.sleep(w);
+      }
+      if (d.now() - t0 > budget) break;
+
+      /* --- 시세·봉 --- */
+      let tk: any, bars: Record<string, any[]> = {};
+      try {
+        tk = await mk.ticker();
+        for (const tf of tfsOf()) {
+          const r = await mk.bars(tf);
+          bars[tf] = r.arr;
+          if (r.fresh) {
+            const cf = confirmed(r.arr, tf, Math.floor(d.now() / 1000));
+            if (cf.length) await db.insertKlines('spot', tf, cf);
+          }
+        }
+      } catch (e: any) {
+        if (e instanceof Blocked) { blockedNote = 'Bybit 403 — 10분 쉽니다.'; break }   /* 403 이면 이 판을 끝낸다 */
+        errs.push(String(e && e.message || e));
+        continue;
+      }
+      ticks++;
+
+      /* --- 남이 썼으면 다시 읽는다 (api 가 수동 주문을 넣었을 때) --- */
+      const v = await db.ledgerVer(ledgerId);
+      if (v != null && v !== ver) {
+        const re = await db.readLedger(ledgerId);
+        if (re) { S = re.s; ver = re.ver }
+        stRows = fixMem(await db.readSigState());
+        drop();
+      }
+
+      /* --- 한 판 --- */
+      let r: StepOut;
+      try { r = step(S, fauto, stRows, bars, tk) } catch (e: any) { errs.push(String(e && e.message || e)); continue }
+      for (const x of r.errs) errs.push(`[${x.unit}${x.who == null ? '' : ' ' + x.who}] ${x.why}`);
+      fills += r.fills.length; acts += r.decisions.length + r.exits.length;
+
+      const at = tk && tk.now;
+      pend.dec.push(...r.decisions.map((x: any) => ({
+        member_id: String(x.member_id), ledger_id: ledgerId, at: x.at == null ? at : x.at, bar_t: x.bar,
+        tf: x.tf, preset: x.pre, act: x.act, side: x.side, src: x.src, why: x.why,
+        age: x.age, el: x.el, mg: x.mg, blk: x.blk, pos_id: x.pos, note: x.note, eng: E.eng,
+      })));
+      pend.ex.push(...r.exits.map((x: any) => ({
+        ledger_id: ledgerId, member_id: String(x.who), pos_id: x.id, src: x.src, why: x.why,
+        px: x.px, pnl: x.pnl, fee: x.fee, side: x.side, ep: x.ep, qty: x.qty, margin: x.margin,
+        at: at, eng: E.eng,
+      })));
+      for (const s of r.st2) {
+        const k = String(s.member_id) + '|' + String(s.tf);
+        pend.st = pend.st.filter(y => String(y.member_id) + '|' + String(y.tf) !== k);
+        pend.st.push(s);
+      }
+      /* 다음 판이 이어지도록 신호 상태는 메모리에서도 이어 쓴다 */
+      for (const s of r.st2) {
+        const k = String(s.member_id) + '|' + String(s.tf);
+        stRows = stRows.filter((y: any) => String(y.member_id != null ? y.member_id : y.who) + '|' + String(y.tf) !== k).concat([s]);
+      }
+
+      if (r.changed) {
+        if (await save(r.S2)) await flush();
+      } else if (r.touched) {
+        S = r.S2;                                     /* 쓰지 않고 들고만 있는다(5장 3-5) */
+        dirty = true;
+      }
+    }
+
+    /* --- 끝낼 때 한 번은 꼭 쓴다 (그리드 60초 기준이 끊기지 않게) --- */
+    if (dirty || pend.dec.length || pend.ex.length || pend.st.length) {
+      if (await save(S)) await flush();
+    }
+
+    /* --- 신호로그 (1분에 한 번 = 러너 한 번에 한 번) --- */
+    try {
+      const cached = mk.cached();
+      const pres = new Set<string>();
+      for (const fa of fauto) { const p = fa && (fa.preset != null ? fa.preset : fa.p); if (p && E.LuxSig.known(p)) pres.add(E.LuxSig.preName(p)) }
+      pres.add(E.LuxSig.DEFAULT);
+      const rows = sigRows(E, cached, [...pres], Math.floor(d.now() / 1000));
+      if (rows.length) await db.insertSigLog(rows);                    /* (bar_t,tf,preset) 중복은 DB 가 무시한다 */
+      for (const old of await db.sigLogPending(20)) {
+        const arr = cached[old.tf];
+        if (!arr) continue;
+        const post = postOf(old, arr);
+        if (post && (post.r15 != null || post.r60 != null || post.r240 != null)) await db.updateSigLog(old.id, post);
+      }
+    } catch (e: any) { errs.push('신호로그: ' + String(e && e.message || e)) }
+
+  } catch (e: any) {
+    if (!(e instanceof Done)) errs.push(String(e && e.message || e));
+  } finally {
+    try { await db.freeLock(LOCK) } catch (_e) { /* 잠금은 70초 뒤 저절로 풀린다 */ }
+  }
+
+  const st = mk.stat();
+  if (blockedNote) errs.push(blockedNote);
+  if (conflicts) errs.push(`장부 ver 어긋남 ${conflicts}번`);
+  try {
+    await db.insertRunLog({
+      ms: d.now() - t0, ticks, bybit_calls: st.calls, bybit_err: st.errs,
+      bot_fills: fills, fut_acts: acts, wrote, err: errs.length ? errs.slice(0, 20).join(' / ').slice(0, 2000) : null,
+    });
+  } catch (e: any) { if (d.log) d.log('run_log 를 적지 못했습니다: ' + (e && e.message)) }
+
+  return { ok: true, n: ticks, w: wrote };
+}
+
+class Done extends Error {}
+
+/* ===================== HTTP ===================== */
+/** 짧은 응답만 돌려준다(계획서 3장 1번 — btc-pon `_http_response` 가 24MB였다). */
+const short = (o: any, status = 200) =>
+  new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+
+export async function handle(req: Request, d: Deps): Promise<Response> {
+  let gate: string | null = null;
+  try { gate = await d.db.gate() } catch (e: any) { return short({ ok: false, err: 'gate' }, 500) }
+  const got = req.headers.get(GATE_HEADER);
+  if (!sameGate(got, gate)) return short({ ok: false }, 401);
+
+  /* 403 쉬는 중이면 Bybit 를 아예 부르지 않는다 */
+  try {
+    const until = await d.db.blockedUntil(BLOCK_NAME);
+    if (until && until > d.now()) return short({ ok: true, skip: 'bybit' });
+  } catch (_e) { /* 못 읽으면 그냥 간다 */ }
+
+  let out: RunOut;
+  try { out = await runOnce(d) } catch (e: any) { return short({ ok: false, err: String(e && e.message || e).slice(0, 80) }, 500) }
+  return short(out, out.ok ? 200 : 500);
+}
+
+export default runOnce;
