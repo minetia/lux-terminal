@@ -296,6 +296,66 @@ with sync_playwright() as p:
     ok(M.evaluate("document.documentElement.scrollWidth<=innerWidth"),'폰 폭: 가로 넘침 없음')
     M.set_viewport_size({'width':1280,'height':900})
     M.click('#fa-on');M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
+    # ---------- 8b. ftStep(강제청산·익절·손절 감시)도 잠금 임자 탭만 돈다 ----------
+    gotofut();M.click('#tabs [data-tab=order]');M.wait_for_selector('#o-pos',state='attached')
+    M3=cx.new_page();M3.on('pageerror',lambda e:errs.append('m3:'+str(e)))
+    M3.goto(U+'login.html');M3.fill('#c','L001');M3.fill('#p','0000');M3.click('#go');M3.wait_for_url('**/main.html')
+    M3.goto(U+'bot.html'+Q);M3.wait_for_selector('#tabs');M3.wait_for_function("document.querySelectorAll('#tabs [data-tab]').length===4",timeout=20000)
+    M3.click('#tabs [data-tab=order]');M3.wait_for_selector('#o-pos',state='attached')
+    FT="()=>{if(!window.__ft){window.__ft=0;const o=Lux.futTick;Lux.futTick=function(){window.__ft++;return o.apply(this,arguments)}}return window.__ft}"
+    def ft(pg): return pg.evaluate("window.__ft")
+    M.evaluate(FT);M3.evaluate(FT);PG=[M,M3]
+    def settle():
+        # 잠금이 한 탭에 자리 잡을 때까지(요청이 없고 임자가 둘 중 하나)
+        same=0;last=None
+        for _ in range(120):
+            c_=(lockmine(M),lockmine(M3),M.evaluate("localStorage.getItem('lux_bot_claim')"))
+            same=same+1 if c_==last and c_[0]!=c_[1] and c_[2] is None else 0;last=c_
+            if same>=3: break
+            time.sleep(.4)
+        return (M,M3) if lockmine(M) else (M3,M)
+    def openpos(lev,sl):
+        M.evaluate("(a)=>{const tk={now:Date.now(),px:LuxUI.price(),at:Date.now()};return app.run(s=>Lux.futOpen(s,1,1,{lev:a[0],margin:100000000,slPct:a[1],tpPct:0},tk),'')}",[lev,sl])
+        for x in (M,M3): waitfor(x,"app.S.ex.pos.some(p=>p.st==='open')",30)
+    def lastpos(pg): return pg.evaluate("(()=>{const l=app.S.ex.pos;const p=l[l.length-1];return p?{id:p.id,st:p.st,why:p.why}:null})()")
+    def ledcount(pg,pid): return pg.evaluate("(id)=>({pnl:app.S.ex.led.filter(e=>e.acct==='fut'&&e.fut===id&&e.kind==='pnl').length,back:app.S.ex.led.filter(e=>e.acct==='fut'&&e.fut===id&&e.kind==='margin'&&e.amt>0).length,all:app.S.ex.pos.filter(p=>p.id===id).length,open:app.S.ex.pos.filter(p=>p.st==='open').length})",pid)
+    def wprice(v):
+        PRICE['v']=v;waitfor(M,"Math.abs(LuxUI.price()/1e6-%s)<1"%v,30);waitfor(M3,"Math.abs(LuxUI.price()/1e6-%s)<1"%v,30)
+    wprice(90000.5)
+    HOLD_,OTH_=settle()
+    ok(lockmine(HOLD_) and not lockmine(OTH_),'(준비) 잠금 임자 하나: 임자=%s'%('M' if HOLD_ is M else 'M3'))
+    # (1) 손절가에 닿으면 청산은 한 번, 장부 한 줄
+    f0,g0=ft(HOLD_),ft(OTH_)
+    openpos(10,3);pid=lastpos(M)['id']
+    # 잠금을 잃은 탭의 보여 주기: 시세가 움직이면 미실현손익 글자가 따라 바뀐다(판정은 안 돌아도)
+    u0=OTH_.inner_text('#op-up') if OTH_.query_selector('#op-up') else ''
+    wprice(89000);waitfor(OTH_,"document.querySelector('#op-up')&&document.querySelector('#op-up').innerText!==%s"%json.dumps(u0),30)
+    ok(OTH_.inner_text('#op-up')!=u0 and ft(OTH_)==g0,'잠금 없는 탭도 열린 포지션 미실현손익이 시세를 따라 바뀐다(보여 주기), 판정은 0번: %s → %s, futTick %d→%d'%(u0,OTH_.inner_text('#op-up'),g0,ft(OTH_)))
+    wprice(86000)
+    for x in PG: waitfor(x,"app.S.ex.pos.every(p=>p.st!=='open')",40)
+    nap(3)
+    lc=[ledcount(x,pid) for x in PG]
+    ok(all(c['pnl']==1 and c['back']==1 and c['all']==1 and c['open']==0 for c in lc) and lastpos(M)['why']=='SL' and lastpos(M3)['why']=='SL','손절: 두 탭 모두 청산 1번 · 장부(손익 1줄·증거금 반환 1줄) · 사유 SL: %s'%lc)
+    ok(ft(HOLD_)>f0 and ft(OTH_)==g0,'손절 감시(futTick)는 잠금 임자 탭만: 임자 %d→%d, 다른 탭 %d→%d'%(f0,ft(HOLD_),g0,ft(OTH_)))
+    # (2) 강제청산도 한 번
+    wprice(90000.5);f0,g0=ft(HOLD_),ft(OTH_)
+    openpos(10,0);pid=lastpos(M)["id"];wprice(70000)
+    for x in PG: waitfor(x,"app.S.ex.pos.every(p=>p.st!=='open')",40)
+    nap(3);lc=[ledcount(x,pid) for x in PG]
+    ok(all(c['pnl']==1 and c['back']==1 and c['all']==1 for c in lc) and lastpos(M)['why']=='강제청산','강제청산: 청산 1번 · 장부 한 줄 · 사유 강제청산: %s %s'%(lc,lastpos(M)))
+    ok(ft(OTH_)==g0 and ft(HOLD_)>f0,'강제청산 감시도 임자 탭만: 임자 %d→%d, 다른 탭 %d→%d'%(f0,ft(HOLD_),g0,ft(OTH_)))
+    # (3) 보이는 탭이 하나도 없어도 마지막 임자가 손절을 돌린다
+    wprice(90000.5)
+    for x in PG: x.evaluate(SETV,'hidden')
+    HOLD_,OTH_=settle();f0,g0=ft(HOLD_),ft(OTH_)
+    openpos(10,3);pid=lastpos(M)['id'];wprice(86000)
+    for x in PG: waitfor(x,"app.S.ex.pos.every(p=>p.st!=='open')",40)
+    nap(3);lc=[ledcount(x,pid) for x in PG]
+    ok(all(c['pnl']==1 and c['back']==1 and c['all']==1 for c in lc) and lastpos(M)['why']=='SL','보이는 탭이 없어도 손절이 돈다: 청산 1번 · 장부 한 줄 · SL: %s'%lc)
+    ok(ft(HOLD_)>f0 and ft(OTH_)==g0,'그때도 마지막 임자만 감시한다: 임자 %d→%d, 다른 탭 %d→%d'%(f0,ft(HOLD_),g0,ft(OTH_)))
+    for x in PG: x.evaluate(SETV,'visible')
+    wprice(90000.5);M3.close();PG=[M];M.bring_to_front()
+    gotofut()
     # ---------- 9. 관리자 학습기: 지금 값은 lux_fauto(옮겨 담은 값 포함)에서만 읽는다 ----------
     WAITPRE="document.querySelector('#tn-pre').innerText.includes('증거금')"
     def adm(o,clear=False):
@@ -333,7 +393,11 @@ with sync_playwright() as p:
     ok('안 맞' not in t1 and n1==2,'옛 이름 줄을 붙여넣으면 받는다(줄 2개): %s'%t1.replace(chr(10),' ')[:100])
     # ---------- 10. 배율 한도: 저장은 회원 값 그대로, 들어갈 때만 min(배율, 한도) ----------
     def setmax(n):
-        A.fill('#fmax',str(n));A.click('#fcf button');A.wait_for_function("app.S.ex.cfg.maxLev===%d"%n,timeout=15000)
+        for _ in range(4):   # 관리자 화면이 다시 그려지며 칸 값을 되돌리는 틈에 눌리면 옛 값이 저장되므로, 맞을 때까지 다시 넣는다
+            A.fill('#fmax',str(n));A.click('#fcf button')
+            try: A.wait_for_function("app.S.ex.cfg.maxLev===%d"%n,timeout=5000);return
+            except Exception: pass
+        A.wait_for_function("app.S.ex.cfg.maxLev===%d"%n,timeout=5000)
     def openauto():
         M.reload();M.wait_for_selector('#tabs');M.wait_for_function("document.querySelectorAll('#tabs [data-tab]').length===4",timeout=20000);M.click('#tabs [data-tab=auto]');M.wait_for_selector('#fa-lev');time.sleep(1.6)
     M.evaluate("LuxFLog.clear()");SIGBARS['on']=True

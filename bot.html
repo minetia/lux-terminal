@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 모의 자동매매</title>
-<link rel="stylesheet" href="lux_ui.css?v=133788fa"><style>.band{display:none}</style></head>
+<link rel="stylesheet" href="lux_ui.css?v=6fc67806"><style>.band{display:none}</style></head>
 <body hidden>
 <div id="hd"></div>
 <main class="wrap tm"><div class="sub" id="subhd"></div>
@@ -303,7 +303,9 @@ function faCfg(){const p=LuxSig.preset(fa.p),mg=Number(fa.mg),lev=Number(fa.lev)
 /* 늘 도는 고리: 열린 선물 포지션이 하나라도 있으면 자동매매 켜짐과 상관없이 강제청산·익절·손절·추적을 본다 */
 let ftBusy=false;
 async function ftStep(){if(!cur||!mode||ftBusy)return;const S=cur[0];if(!(S.ex.pos||[]).some(x=>x.st==='open'))return;
- const tk=tkNow();if(!tk)return;ftBusy=true;try{await app.run(s=>{Lux.futTick(s,tk)},'')}catch(e){}finally{ftBusy=false}}
+ const tk=tkNow();if(!tk)return;ftBusy=true;try{
+ /* 판정·청산은 잠금 임자 탭만 한다. work()가 판단 직전에 잠금을 다시 확인한다(내 것이 아니면 이 걸음은 건너뜀). 평가손익 같은 보여 주기는 render()가 따로 하므로 계속 된다 */
+ await BotRun.work(async()=>{await app.run(s=>{Lux.futTick(s,tk)},'')})}catch(e){}finally{ftBusy=false}}
 async function faStep(){if(!cur||!mode||!fa||!fa.on||faBusy)return;faBusy=true;try{
  faOwn=await BotRun.own();if(!faOwn)return;if(!fa.on)return;
  const tk=tkNow();if(!tk){faLast={at:Date.now(),why:'시세가 없어 판정하지 않았습니다.'};return}
