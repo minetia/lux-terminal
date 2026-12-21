@@ -23,12 +23,12 @@ def run():
             assert P.is_visible('#admenu'),'admenu nav가 없습니다'
 
             # 2. 기본 섹션 = member (회원·지갑)
-            assert P.is_visible('[data-sec="member"]'),'member 섹션이 보이지 않습니다'
-            assert not P.is_visible('[data-sec="ex"]'),'ex 섹션이 기본에 보여선 안 됩니다'
+            assert P.is_visible('.msec[data-sec="member"]'),'member 섹션이 보이지 않습니다'
+            assert not P.is_visible('.msec[data-sec="ex"]'),'ex 섹션이 기본에 보여선 안 됩니다'
             assert P.query_selector('#admenu button[data-sec="member"].act'),'member 단추가 act가 아닙니다'
 
             # 3. gofoint 카드가 member 섹션 안에 있는지
-            member=P.query_selector('[data-sec="member"]')
+            member=P.query_selector('.msec[data-sec="member"]')
             assert member.query_selector('#gfc'),'gfc 카드가 member 섹션에 없습니다'
 
             # 4. 외부 출금 승인(wl) 카드가 member 섹션 안에 있는지
@@ -36,13 +36,13 @@ def run():
 
             # 5. 변환 메뉴 클릭 → ex 섹션 표시
             P.click('#admenu button[data-sec="ex"]')
-            P.wait_for_selector('[data-sec="ex"]:not([hidden])',timeout=3000)
+            P.wait_for_selector('.msec[data-sec="ex"]:not([hidden])',timeout=3000)
             assert P.is_visible('#exc'),'exc 카드가 ex 섹션에 없습니다'
-            assert not P.is_visible('[data-sec="member"]'),'member 섹션이 ex로 이동 후 숨겨져야 합니다'
+            assert not P.is_visible('.msec[data-sec="member"]'),'member 섹션이 ex로 이동 후 숨겨져야 합니다'
 
             # 6. 서버 메뉴 클릭 → server 섹션 표시 · 서버 섀도 시작 단추
             P.click('#admenu button[data-sec="server"]')
-            P.wait_for_selector('[data-sec="server"]:not([hidden])',timeout=3000)
+            P.wait_for_selector('.msec[data-sec="server"]:not([hidden])',timeout=3000)
             assert P.is_visible('#srv-start'),'srv-start 단추가 없습니다'
 
             # 7. [서버 섀도 시작] 클릭 → toast
@@ -53,8 +53,8 @@ def run():
 
             # 8. 뒤로(hashchange) → member로 돌아가는지
             P.evaluate("location.hash='#member'")
-            P.wait_for_function("document.querySelector('[data-sec=\"member\"]:not([hidden])')",timeout=3000)
-            assert P.is_visible('[data-sec="member"]'),'hash 변경으로 member 섹션이 돌아와야 합니다'
+            P.wait_for_function("document.querySelector('.msec[data-sec=\"member\"]:not([hidden])')",timeout=3000)
+            assert P.is_visible('.msec[data-sec="member"]'),'hash 변경으로 member 섹션이 돌아와야 합니다'
 
             # JS 오류 없는지 확인
             js_errs=[e for e in errs if 'favicon' not in e.lower()]
