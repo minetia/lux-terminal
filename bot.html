@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 모의 자동매매</title>
-<link rel="stylesheet" href="lux_ui.css?v=6fc67806"><style>.band{display:none}</style></head>
+<link rel="stylesheet" href="lux_ui.css?v=652bc3b1"><style>.band{display:none}</style></head>
 <body hidden>
 <div id="hd"></div>
 <main class="wrap tm"><div class="sub" id="subhd"></div>
@@ -31,7 +31,7 @@
 </aside></div></main>
 <dialog id="dlg"><p id="dm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="dn" type="button">취소</button><button id="dy" type="button">확인</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=8cb85b53"></script><script src="lux_store.js?v=2e971b00"></script><script src="lux_ui.js?v=aba6f879"></script><script src="lux_bot_run.js?v=45a80ae7"></script><script src="lux_hist.js?v=ff1e6b9c"></script><script src="lux_sig.js?v=32736bd3"></script><script src="lux_flog.js?v=8cd24c9f"></script><script src="lux_chart_lib.js?v=8a330b91"></script><script src="lux_chart.js?v=6a4ad56b"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script><script src="lux_ui.js?v=8dddbf2c"></script><script src="lux_bot_run.js?v=d0600ba7"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=d0746e54"></script>
 <script>
 const{$,E,N,toast}=LuxUI;
 /* 차트 위 선물 표시: lux_chart.js 는 현물 체결 ▲▼와 봇 선만 그린다. 선물 표시는 lux_chart.js 가 내주는 공개 길(LuxChart.futPane · LuxChart.futMarks)로
@@ -406,8 +406,10 @@ function renderFd(){const[S,id]=cur,p=LuxSig.preset(fa.p),px=pxNow();
   lr=LG.map(x=>`<tr><td>${KS(x.at).slice(5)}</td><td>${E(x.pre)}</td><td>${KS(x.bar*1000).slice(5)}${x.tf?' '+E(x.tf):''}</td><td>${ACT[x.act]||E(x.act)}${x.side?(x.side>0?' · 롱':' · 숏'):''}</td><td>${E(x.why||'')}${x.note?` <span class="mut">(${E(x.note)})</span>`:''}</td></tr>`).join('');
  setHtml($('fd'),`<h2>선택한 프리셋 설정값</h2><div class="ord-pg" id="fd-set">${pv.map(([l,v])=>`<div><small>${l}</small><b>${E(String(v))}</b></div>`).join('')}</div>
   <h2>판단 기록 <span class="mut">· 신호마다 첫 판단 한 줄 (최근 ${LG.length}건 · 전체 ${LuxFLog.count()}건 · 새것이 위)</span></h2><div class="tw"><table id="fd-log"><thead><tr><th>시각 (KST)</th><th>프리셋</th><th>신호 봉</th><th>판단</th><th>까닭</th></tr></thead><tbody>${lr||'<tr class="none"><td colspan="5" class="mut">아직 기록이 없습니다.</td></tr>'}</tbody></table></div>
-  <div class="mut ord-lim">거래 이력은 차트 아래 [거래 이력] 탭에 있습니다.</div>`)}
+  <div class="mut ord-lim">거래 이력은 차트 아래 [거래 이력] 탭에 있습니다.</div>
+  <div style="margin-top:12px"><button id="fd-send" type="button">판단 기록 서버로 보내기</button></div>`)}
 document.addEventListener('click',e=>{if(!mode)return;const t=e.target;
+ if(t.closest('#fd-send')){toast('서버가 아직 준비되지 않았습니다. lux-runner를 배포한 뒤 사용할 수 있습니다.');return}
  const sb=t.closest('[data-seg]');if(sb){seg=sb.dataset.seg;svk(SG_KEY,seg);applyView();render();return}
  if(t.closest('#sm-go')){semiEnter();return}
  if(t.closest('#o-long'))ordEnter(1);else if(t.closest('#o-short'))ordEnter(-1);else if(t.closest('#o-close'))ordClose();

@@ -20,6 +20,11 @@ dialog{border:0;border-radius:12px;padding:18px;max-width:420px;box-shadow:0 8px
 body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#pg{max-width:420px;margin:40px auto;padding:14px}#pg[hidden]{display:none}.ab{display:inline-block;background:#6a1b9a;color:#fff;border-radius:6px;padding:0 6px;font-size:12px;margin-left:4px}
 #tn textarea{width:100%;font:13px/1.4 ui-monospace,Consolas,monospace;border:1px solid #c5ccd8;border-radius:8px;padding:8px;margin-top:6px}
 #tn [hidden]{display:none!important}#tn .tn-dflt{color:#c62828}#tn .tn-h{font-size:15px;margin:14px 0 6px}#tn .tn-t{min-width:560px}#tn .tn-gw{max-height:340px;overflow:auto}#tn .tn-sel{background:#eef1f7}#tn progress{width:100%;height:10px}#tn #tn-bres{margin-top:8px;font-size:14px;overflow-wrap:anywhere}
+nav.admenu{position:sticky;top:0;z-index:10;background:#f3f5f9;padding:4px 0 8px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+nav.admenu::-webkit-scrollbar{display:none}
+nav.admenu button{font-size:14px;padding:8px 14px;margin-right:4px;border-radius:8px;border:1px solid #c5ccd8;background:#fff;color:#1b2230;cursor:pointer;white-space:nowrap;width:auto}
+nav.admenu button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
+.msec[hidden]{display:none!important}
 </style></head>
 <body class="lock">
 <div id="pg" hidden><div class="card"><h2>비밀번호를 먼저 바꾸세요</h2><div class="mut">관리자 비밀번호가 처음 값(0000)이라 그대로는 관리자 화면에 들어갈 수 없습니다. 0000이 아닌 숫자 4자리로 바꾸면 들어갑니다.</div><form id="pgf" autocomplete="off" style="margin-top:10px"><label for="pgp">새 비밀번호 (숫자 4자리)</label><input id="pgp" type="password" inputmode="numeric" maxlength="4" required><div id="pge" class="mi" role="alert" style="min-height:1.4em"></div><button>바꾸고 들어가기</button></form></div></div>
@@ -27,6 +32,17 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 <div class="band" style="background:#6a1b9a">관리자 시험 화면 · 주소를 남에게 알리지 마세요</div>
 <div class="wrap">
 <h1>관리자 (시험)</h1>
+<nav class="admenu" id="admenu">
+<button data-sec="member">회원·지갑</button>
+<button data-sec="lux">LUX 이동</button>
+<button data-sec="ex">변환</button>
+<button data-sec="bot">현물 봇</button>
+<button data-sec="fut">선물</button>
+<button data-sec="tuner">학습기</button>
+<button data-sec="backup">백업·초기화</button>
+<button data-sec="server">서버</button>
+</nav>
+<div class="msec" data-sec="member">
 <div class="card"><h2>회사 지갑</h2><div class="mut">LUX를 받는 지갑 (발행량 <span id="sup"></span> LUX)</div><div class="big" id="cb"></div>
 <div class="addr" id="ca" style="margin-top:8px"></div><div class="row" style="margin-top:8px"><button class="g" id="cca">주소 복사</button></div>
 <div class="mut" id="sumline" style="margin-top:8px"></div>
@@ -35,6 +51,9 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 <form id="af" class="row" style="margin-top:10px"><input id="an" placeholder="새 시험 회원 이름" maxlength="20" style="flex:1"><button>회원 추가</button></form>
 <form id="pf" class="row" style="margin-top:10px;align-items:end"><div style="flex:2;min-width:150px"><label for="pm">시험 비밀번호 정하기</label><select id="pm"></select></div><div style="flex:1;min-width:110px"><label for="pp">숫자 4자리</label><input id="pp" type="password" inputmode="numeric" maxlength="4" required></div><button>저장</button></form></div>
 <div class="card" id="gfc"><h2>gofoint에서 온 LUX</h2><div class="mut">gofoint 관리자에서 끝난 외부 출금 중 이 터미널 회원 주소로 간 건입니다. gofoint 자료는 읽기만 하고 바꾸지 않습니다. 같은 브라우저에서 같은 사이트 주소(minetia.github.io)로 연 gofoint만 보입니다.</div><div class="tw" style="margin-top:8px"><table><thead><tr><th>gofoint 처리 시각</th><th>보낸 쪽</th><th>받는 회원</th><th class="num">LUX</th><th>상태</th></tr></thead><tbody id="gfl"></tbody></table></div><div class="mut" id="gfn"></div><div class="row" style="margin-top:10px"><button id="gfr">새로 온 LUX 넣기</button></div></div>
+<div class="card"><h2>외부 출금 승인</h2><div class="tw"><table><thead><tr><th>시각</th><th>회원</th><th>주소</th><th class="num">LUX</th><th></th></tr></thead><tbody id="wl"></tbody></table></div><div class="mut" id="wn" hidden>대기 중인 요청이 없습니다.</div></div>
+</div>
+<div class="msec" data-sec="ex" hidden>
 <div class="card" id="exc"><h2>시험 변환 설정 · 회사 시험 자산</h2>
 <div class="row" style="gap:12px"><div style="flex:1;min-width:180px"><div class="mut">회사 시험 USDT (현물)</div><div class="big" id="e-usdt" style="font-size:22px"></div></div><div style="flex:1;min-width:180px"><div class="mut">회사 시험 BTC (현물)</div><div class="big" id="e-btc" style="font-size:22px"></div></div></div>
 <div class="mut" id="e-line" style="margin-top:6px"></div>
@@ -44,19 +63,25 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 <form id="lf" class="row" style="margin-top:10px;align-items:end"><div style="flex:1;min-width:130px"><label for="lmin">1회 최소 변환 (LUX 상당)</label><input id="lmin" inputmode="numeric" required></div><div style="flex:1;min-width:130px"><label for="lmax">하루 최대 변환 (LUX 상당, 0 = 한도 없음)</label><input id="lmax" inputmode="numeric" required></div><button>한도 저장</button></form>
 <form id="ff" class="row" style="margin-top:10px;align-items:end"><div style="flex:1;min-width:130px"><label for="fs">시험 자산 채우기</label><select id="fs"><option value="tUSDT">시험 USDT</option><option value="tBTC">시험 BTC</option></select></div><div style="flex:1;min-width:130px"><label for="fq">양</label><input id="fq" inputmode="decimal" required></div><button>채우기</button></form>
 <h2 style="margin-top:16px;font-size:15px">변환 내역</h2><div class="tw"><table><thead><tr><th>시각</th><th>회원</th><th>변환</th><th class="num">낸 양</th><th class="num">받은 양</th><th class="num">수수료</th></tr></thead><tbody id="e-hist"></tbody></table></div><div class="mut" id="e-none" hidden>아직 변환 내역이 없습니다.</div></div>
+</div>
+<div class="msec" data-sec="bot" hidden>
 <div class="card" id="botc"><h2>모의 자동매매 (전체 스위치 · 봇 목록 · 설정)</h2>
 <div class="row" style="justify-content:space-between;gap:10px;align-items:center"><div><div class="mut">전체 스위치 (꺼져 있으면 모든 봇이 멈추고, 새 봇도 못 만듭니다)</div><div class="big" id="b-sw" style="font-size:22px">—</div><div class="mut" id="b-line"></div></div><button id="b-swb" type="button">—</button></div>
 <form id="bcf" class="row" style="margin-top:10px;align-items:end"><div style="flex:1;min-width:130px"><label for="bfee">봇 수수료 (%, 소수 둘째 자리까지)</label><input id="bfee" inputmode="decimal" required></div><div style="flex:1;min-width:130px"><label for="bmax">회원당 최대 봇 수</label><input id="bmax" inputmode="numeric" required></div><div style="flex:1;min-width:130px"><label for="bmin">분할매수 최소 간격 (분)</label><input id="bmin" inputmode="numeric" required></div><div style="flex:1;min-width:130px"><label for="bdrop">분할매수 최소 하락률 (%, 소수 둘째 자리까지)</label><input id="bdrop" inputmode="decimal" required></div><button>설정 저장</button></form>
 <div class="mut" style="margin-top:6px">수수료는 그 뒤의 새 체결부터 적용됩니다. 이미 만든 봇의 기록은 바뀌지 않습니다. 이 화면은 봇을 돌리지 않고 읽기만 합니다(실행은 회원 화면이 열린 탭).</div>
 <h2 style="margin-top:16px;font-size:15px">전체 봇 목록 <span class="mut" id="b-cnt"></span></h2><div class="tw"><table><thead><tr><th>번호</th><th>회원</th><th>이름 · 전략</th><th>상태</th><th class="num">예산</th><th class="num">현금</th><th class="num">보유 BTC</th><th class="num">확정손익</th><th class="num">체결</th><th>이유</th><th></th></tr></thead><tbody id="bl"></tbody></table></div><div class="mut" id="b-none" hidden>아직 봇이 없습니다.</div></div>
-<dialog id="bsd"><p>자동매매 전체 스위치를 <b>끕니다</b>.<br>켜져 있는 모든 봇이 새 체결을 멈춥니다(보유분은 그대로, 상태는 켜짐 그대로). 다시 켜면 이어서 진행합니다.</p><div class="row" style="justify-content:flex-end"><button class="g" id="bsn" type="button">취소</button><button class="r" id="bsy" type="button">끄기</button></div></dialog>
+</div>
+<div class="msec" data-sec="fut" hidden>
 <div class="card" id="futc"><h2>모의 선물 (켜기 · 최대 배율 · 수수료)</h2>
 <div class="mut">시험용 모의 선물입니다. 꺼져 있으면 회원 화면에서 포지션을 열 수 없고, 지금 화면·동작이 하나도 바뀌지 않습니다. 기본은 꺼짐입니다.</div>
 <div class="row" style="justify-content:space-between;gap:10px;align-items:center;margin-top:8px"><div><div class="mut">선물(모의) 전체 스위치</div><div class="big" id="f-sw" style="font-size:22px">—</div><div class="mut" id="f-line"></div></div></div>
 <form id="fcf" class="row" style="margin-top:10px;align-items:end"><div style="flex:1;min-width:130px"><label for="fon">선물(모의) 켜기</label><select id="fon"><option value="off">끔</option><option value="on">켬</option></select></div><div style="flex:1;min-width:130px"><label for="fmax">선물 최대 배율 (1~100배, 정수)</label><input id="fmax" inputmode="numeric" required></div><div style="flex:1;min-width:130px"><label for="ffee">선물 수수료 (%, 소수 셋째 자리까지)</label><input id="ffee" inputmode="decimal" required></div><button>선물 설정 저장</button></form>
 <div class="mut" style="margin-top:6px">수수료는 한쪽 기준(예: 0.055%)이며 진입과 청산에서 각각 받습니다. 바꾸면 그 뒤에 새로 여는 포지션부터 적용되고, 이미 열린 포지션은 열 때의 수수료를 그대로 씁니다.</div></div>
-<div class="card"><h2>외부 출금 승인</h2><div class="tw"><table><thead><tr><th>시각</th><th>회원</th><th>주소</th><th class="num">LUX</th><th></th></tr></thead><tbody id="wl"></tbody></table></div><div class="mut" id="wn" hidden>대기 중인 요청이 없습니다.</div></div>
+</div>
+<div class="msec" data-sec="lux" hidden>
 <div class="card"><h2>LUX 이동 내역</h2><div class="tw"><table><thead><tr><th>시각</th><th>종류</th><th>보낸 쪽</th><th>받은 쪽</th><th class="num">LUX</th><th>상태·메모</th></tr></thead><tbody id="hl"></tbody></table></div><div class="mut" id="hn"></div></div>
+</div>
+<div class="msec" data-sec="tuner" hidden>
 <div class="card" id="tn" data-st="init"><h2>학습기 (기록만)</h2><div class="mut">하루 한 번, 그날 0시(KST)에 닫힌 봉까지로 추천을 계산해 이력에 적어 둡니다. 계산은 이 관리자 화면 안에서만 돌고, 실제 설정(lux·btc-pon)은 아무것도 바꾸지 않습니다. 시험용 · 실제 자산이 아닙니다.</div>
 <div id="tn-sum" style="margin-top:8px;font-weight:600"></div>
 <div class="tn-pw" id="tn-pw" hidden><progress id="tn-bar" max="100" value="0"></progress><div class="mut" id="tn-prog"></div></div>
@@ -68,16 +93,26 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 <textarea id="tn-paste" rows="3" spellcheck="false" placeholder='{"kind":"lux_tuner_row",...}'></textarea>
 <div class="row" style="margin-top:6px"><button class="g" id="tn-paste-go" type="button">붙여넣은 줄 확인</button><button class="g" id="tn-exp" type="button">고른 날 줄 글자 보기</button></div>
 <div id="tn-bres" role="status"></div></div>
+</div>
+<div class="msec" data-sec="backup" hidden>
 <div class="card"><h2>백업</h2><button class="g" id="bk">백업 파일 받기</button> <span class="mut">지금 장부 전체를 파일로 저장합니다.</span></div>
 <div class="card" style="border:2px solid #c62828"><h2>시험 장부 초기화 (처음 상태로)</h2><div class="mut">시험 회원 5명, 각 10,000 LUX, 회사 지갑 처음 잔액으로 되돌립니다. 이 화면의 모든 시험 기록과 시험 비밀번호가 사라지고, 이 브라우저의 lux_ 저장 자료만 지웁니다(다른 사이트 자료는 건드리지 않습니다).</div><button class="r" id="rs" style="margin-top:10px">초기화…</button></div>
-</div><dialog id="rd"><h2>시험 장부를 처음 상태로 되돌립니다</h2><p class="mut">1) 먼저 백업 파일을 받으세요. 받아야 다음 단계가 열립니다.<br>2) 아래 칸에 <b>초기화</b>라고 입력하세요.</p>
+</div>
+<div class="msec" data-sec="server" hidden>
+<div class="card"><h2>서버</h2><div class="mut">lux-runner Edge Function으로 브라우저 자료를 Supabase에 올립니다.</div>
+<button id="srv-start" style="margin-top:12px">서버 섀도 시작</button>
+<div class="mut" style="margin-top:8px">현재 장부(S)를 ledger id=2(섀도)로 올리고, lux_fauto를 fauto 표에 넣습니다. 관리자 비밀값이 필요합니다.</div></div>
+</div>
+</div>
+<dialog id="bsd"><p>자동매매 전체 스위치를 <b>끕니다</b>.<br>켜져 있는 모든 봇이 새 체결을 멈춥니다(보유분은 그대로, 상태는 켜짐 그대로). 다시 켜면 이어서 진행합니다.</p><div class="row" style="justify-content:flex-end"><button class="g" id="bsn" type="button">취소</button><button class="r" id="bsy" type="button">끄기</button></div></dialog>
+<dialog id="rd"><h2>시험 장부를 처음 상태로 되돌립니다</h2><p class="mut">1) 먼저 백업 파일을 받으세요. 받아야 다음 단계가 열립니다.<br>2) 아래 칸에 <b>초기화</b>라고 입력하세요.</p>
 <div class="row"><button class="g" id="rb" type="button">1) 백업 파일 받기</button></div>
 <input id="rt" placeholder="초기화" autocomplete="off" disabled style="margin-top:10px">
 <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="g" id="rn" type="button">취소</button><button class="r" id="ry" type="button" disabled>초기화 실행</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=8cb85b53"></script><script src="lux_store.js?v=2e971b00"></script><script src="lux_bridge.js?v=05aace07"></script>
-<script src="lux_sig.js?v=32736bd3"></script><script src="lux_tuner.js?v=63d02ac6"></script><script>LuxTuner.boot()</script>
-<script type="module" src="tools/replay.js?v=f20ceca9"></script><script type="module" src="tools/ab_trail.js?v=90cf80dc"></script><script type="module" src="tools/tuner.js?v=13a1c650"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script><script src="lux_bridge.js?v=0a3d10fb"></script>
+<script src="lux_sig.js?v=50bc4c19"></script><script src="lux_tuner.js?v=8fdfb63a"></script><script>LuxTuner.boot()</script>
+<script type="module" src="tools/replay.js?v=5ca726c5"></script><script type="module" src="tools/ab_trail.js?v=8bf8d4b8"></script><script type="module" src="tools/tuner.js?v=3abc4388"></script>
 <script>
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>Number(n).toLocaleString('ko-KR');
 let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4500)};
@@ -284,4 +319,23 @@ $('tn-paste-go').onclick=()=>{const st=LuxTuner.load();
  tnDraw(LuxTuner.load())};
 $('tn-exp').onclick=()=>{const r=tnSel&&LuxTuner.rowAt(LuxTuner.load(),tnSel);if(r)$('tn-paste').value=LuxTuner.exportJson(r)};
 app.boot();setInterval(()=>{app.sync();drawGf()},3000);
+/* ---- 서버 ---- */
+$('srv-start').onclick=()=>{toast('러너가 아직 배포되지 않았습니다. lux-runner를 배포한 뒤 사용할 수 있습니다.')};
+/* ---- 관리자 메뉴 ---- */
+(function(){
+ var SECS=['member','lux','ex','bot','fut','tuner','backup','server'];
+ function applyHash(){
+  var h=location.hash.replace('#','');
+  var sec=SECS.indexOf(h)>=0?h:'member';
+  document.querySelectorAll('.msec').forEach(function(el){el.hidden=el.dataset.sec!==sec});
+  document.querySelectorAll('#admenu button').forEach(function(b){b.classList.toggle('act',b.dataset.sec===sec)});
+ }
+ $('admenu').addEventListener('click',function(e){
+  var b=e.target.closest('[data-sec]');if(!b)return;
+  try{history.replaceState(null,'','#'+b.dataset.sec)}catch(x){}
+  applyHash();
+ });
+ addEventListener('hashchange',applyHash);
+ applyHash();
+})();
 </script></body></html>
