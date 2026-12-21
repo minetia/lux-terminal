@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 로그인</title>
 <link rel="stylesheet" href="lux_ui.css?v=652bc3b1"></head>
 <body>
@@ -12,6 +12,15 @@
 <p id="err" class="dn" role="alert" style="min-height:1.4em;margin:8px 0 0"></p>
 <button id="go" class="full" style="margin-top:6px">들어가기</button>
 </form>
+<details class="card" id="rst" style="margin-top:4px">
+<summary style="cursor:pointer;font-size:13px;color:var(--mut)">비밀번호를 잊으셨나요?</summary>
+<div style="margin-top:8px">
+<p class="mut" style="font-size:12px;margin:0 0 8px">회원 코드를 확인하고 초기화하면 비밀번호가 처음 값(0000)으로 돌아갑니다. 장부·잔액 등 다른 자료는 그대로입니다.</p>
+<input id="rc" placeholder="L001" maxlength="8" autocomplete="off" style="margin-bottom:6px">
+<button type="button" id="rb" class="full">0000으로 초기화</button>
+<p id="rmsg" style="min-height:1.2em;font-size:13px;margin:6px 0 0"></p>
+</div>
+</details>
 </div></main><div id="toast" hidden></div>
 <script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script>
 <script>
@@ -22,4 +31,14 @@ app.boot();
 $('f').onsubmit=async e=>{e.preventDefault();$('err').textContent='';$('go').disabled=true;
  try{if(!app.S)await app.boot();await app.sync();const id=await Lux.login(app.S,$('c').value,$('p').value);LuxStore.login.set(id);location.replace('main.html')}
  catch(x){$('err').textContent=x.message;$('p').value=''}finally{$('go').disabled=false}};
+$('rb').onclick=async()=>{
+ const c=($('rc').value||$('c').value).trim().toUpperCase();$('rmsg').textContent='';
+ if(!c){$('rmsg').textContent='회원 코드를 입력해 주세요.';return}
+ if(!app.S)await app.boot();
+ const m=app.S.members.find(x=>x.code===c);
+ if(!m){$('rmsg').textContent='해당 회원 코드를 찾을 수 없습니다.';return}
+ if(!confirm(c+' 비밀번호를 0000으로 초기화합니다.\n장부 등 다른 자료는 유지됩니다.\n계속하시겠습니까?'))return;
+ const done=await app.run(s=>{delete s.pin[m.id]},'');
+ $('rmsg').textContent=done?'초기화했습니다. 이제 0000을 입력하세요.':'초기화하지 못했습니다. 다시 시도해 주세요.';
+};
 </script></body></html>
