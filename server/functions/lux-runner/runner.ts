@@ -55,6 +55,10 @@ export interface Db {
   insertRunLog(row: any): Promise<void>;
   blockedUntil(name: string): Promise<number>;                      /* ms. 0 이면 안 쉬는 중 */
   setBlock(name: string, sec: number): Promise<void>;
+  /** id=2 행을 처음 만든다. 이미 있으면 false(덮어쓰지 않는다). id=1은 건드리지 않는다. */
+  initShadowLedger(s: any): Promise<boolean>;
+  /** lux.fauto 에 upsert. member_id(또는 who) 기준. 넣은/갱신한 행 수를 돌려준다. */
+  upsertFauto(rows: any[]): Promise<number>;
 }
 
 export type Deps = {
@@ -190,7 +194,12 @@ export async function runOnce(d: Deps): Promise<RunOut> {
   try {
     const E = await ready();
     const led = await db.readLedger(ledgerId);
-    if (!led) { errs.push(`장부(id=${ledgerId})가 없습니다. 섀도 시작을 먼저 하세요.`); throw new Done() }
+    if (!led) {
+      /* id=2 없음 → 5분 블록(handle에서 체크, run_log 반복 쌓임 방지) */
+      try { await db.setBlock('no_shadow', 300) } catch {}
+      errs.push(`장부(id=${ledgerId})가 없습니다. 섀도 시작을 먼저 하세요.`);
+      throw new Done();
+    }
     let S = led.s, ver = led.ver;
     const fauto = fixMem(await db.readFauto());
     let stRows = fixMem(await db.readSigState());
@@ -350,11 +359,34 @@ class Done extends Error {}
 const short = (o: any, status = 200) =>
   new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
 
+/** shadow_init: id=2 가 없을 때만 만든다. id=1 은 읽지도 쓰지도 않는다. */
+async function handleShadowInit(body: any, d: Deps): Promise<Response> {
+  const s = (body && typeof body.s === 'object' && body.s !== null) ? body.s : {};
+  const created = await d.db.initShadowLedger(s);
+  if (!created) return short({ ok: true, already: true, created: 0, fauto: 0 });
+  const fautoRows: any[] = Array.isArray(body && body.fauto) ? body.fauto : [];
+  const fautoCreated = fautoRows.length > 0 ? await d.db.upsertFauto(fautoRows) : 0;
+  /* 섀도 없음 블록 해제 — 1초 뒤 풀린다(take_lock greatest(sec,1) 규칙에 맞춤) */
+  try { await d.db.setBlock('no_shadow', -1) } catch {}
+  return short({ ok: true, already: false, created: 1, fauto: fautoCreated });
+}
+
 export async function handle(req: Request, d: Deps): Promise<Response> {
   let gate: string | null = null;
   try { gate = await d.db.gate() } catch (e: any) { return short({ ok: false, err: 'gate' }, 500) }
   const got = req.headers.get(GATE_HEADER);
   if (!sameGate(got, gate)) return short({ ok: false }, 401);
+
+  /* body 파싱 — shadow_init action */
+  let body: any = {};
+  try { body = await req.clone().json() } catch {}
+  if (body && body.action === 'shadow_init') return handleShadowInit(body, d);
+
+  /* id=2 없어서 블록 중이면 run_log 없이 바로 끝낸다(1분마다 쌓이지 않게) */
+  try {
+    const until = await d.db.blockedUntil('no_shadow');
+    if (until && until > d.now()) return short({ ok: true, skip: 'no_shadow' });
+  } catch (_e) {}
 
   /* 403 쉬는 중이면 Bybit 를 아예 부르지 않는다 */
   try {

@@ -98,7 +98,7 @@ function mkDb(S, opt) {
     async gate() { return opt.gate === undefined ? GATE : opt.gate },
     async takeLock(name, sec, holder) { db.calls.push('takeLock'); db.lockArgs = [name, sec, holder]; return opt.lock === false ? false : true },
     async freeLock(name) { db.calls.push('freeLock') },
-    async readLedger(id) { db.calls.push('readLedger'); db.ids.push(id); return { s: clone(db.led.s), ver: db.led.ver, eng: null } },
+    async readLedger(id) { db.calls.push('readLedger'); db.ids.push(id); if (opt.noLedger) return null; return { s: clone(db.led.s), ver: db.led.ver, eng: null } },
     async ledgerVer(id) { db.calls.push('ledgerVer'); db.ids.push(id); if (db.onVer) db.onVer(db); return db.led.ver },
     async writeLedger(id, s, fromVer, eng) {
       db.calls.push('writeLedger'); db.ids.push(id); db.lastEng = eng;
@@ -117,6 +117,9 @@ function mkDb(S, opt) {
     async insertRunLog(row) { db.calls.push('insertRunLog'); db.runlog.push(row) },
     async blockedUntil(name) { return db.blocks[name] || 0 },
     async setBlock(name, sec) { db.calls.push('setBlock'); db.blocks[name] = db.clock() + sec * 1000; db.blockSec = sec },
+    async initShadowLedger(s) { db.calls.push('initShadowLedger'); if (db.shadowExists) return false; db.shadowExists = true; db.shadowS = clone(s); return true },
+    async upsertFauto(rows) { db.calls.push('upsertFauto'); db.fautoInserted = (db.fautoInserted || 0) + rows.length; return rows.length },
+    shadowExists: !!opt.shadowExists,
     clock: () => T_NOW,
   };
   return db;
@@ -173,7 +176,7 @@ async function runWith(RN, MK, db, o) {
     ticks: o.ticks, tickMs: o.tickMs, budgetMs: o.budgetMs,
   };
   const out = o.http
-    ? await RN.handle(new Request('https://x/lux-runner', { method: 'POST', headers: o.headers || { 'x-lux-gate': GATE } }), deps)
+    ? await RN.handle(new Request('https://x/lux-runner', { method: 'POST', headers: o.headers || { 'x-lux-gate': GATE }, ...(o.body ? { body: o.body } : {}) }), deps)
     : await RN.runOnce(deps);
   return { out, slept, market, nowEnd: NOW, deps };
 }
@@ -387,6 +390,43 @@ async function runWith(RN, MK, db, o) {
     const m = MK.makeMarket({ fetch: async () => ({ status: 200, ok: true, json: async () => ({}) }), now: () => T_NOW, sleep: async () => {} });
     try { await m.bars('99y') } catch (e) { threw = String(e.message) }
     T(/모르는 봉 단위/.test(threw), '모르는 봉 단위는 거절한다: ' + threw);
+  }
+
+  /* ---- 12. shadow_init ---- */
+  /* A. 처음 — id=2 없을 때 → {ok:true,already:false,created:1} */
+  {
+    const db = mkDb(quietWorld());
+    const r = await runWith(RN, MK, db, { fetch: mkFetch({}), http: true,
+      body: JSON.stringify({ action: 'shadow_init', s: {}, fauto: [{ member_id: 'L001', preset: 'srv', on: true, mg: '200', lev: '5', tp: '0.6', sl: '0.5' }] }) });
+    const j = await r.out.clone().json();
+    T(r.out.status === 200 && j.ok === true && j.already === false && j.created === 1 && j.fauto === 1,
+      'shadow_init 처음: {ok:true,already:false,created:1,fauto:1}: ' + JSON.stringify(j));
+  }
+  /* B. 두 번째 — 이미 있으면 → {ok:true,already:true,created:0} */
+  {
+    const db = mkDb(quietWorld(), { shadowExists: true });
+    const r = await runWith(RN, MK, db, { fetch: mkFetch({}), http: true,
+      body: JSON.stringify({ action: 'shadow_init' }) });
+    const j = await r.out.clone().json();
+    T(r.out.status === 200 && j.ok === true && j.already === true && j.created === 0,
+      'shadow_init 두 번째: {ok:true,already:true,created:0}: ' + JSON.stringify(j));
+  }
+  /* C. gate 틀리면 shadow_init 도 401 */
+  {
+    const db = mkDb(quietWorld());
+    const r = await runWith(RN, MK, db, { fetch: mkFetch({}), http: true,
+      headers: { 'x-lux-gate': 'h'.repeat(64) },
+      body: JSON.stringify({ action: 'shadow_init' }) });
+    T(r.out.status === 401, 'gate 틀리면 shadow_init 도 401: ' + r.out.status);
+  }
+  /* D. no_shadow 블록 — id=2 없어서 블록 등록, 두 번째 호출은 run_log 없이 skip */
+  {
+    const db = mkDb(quietWorld(), { noLedger: true });
+    await runWith(RN, MK, db, { fetch: mkFetch({}) });                          /* 첫 호출: 블록 등록 */
+    const r2 = await runWith(RN, MK, db, { fetch: mkFetch({}), http: true });   /* 블록 중 호출 */
+    const j2 = await r2.out.text();
+    T(/"skip":"no_shadow"/.test(j2) && db.runlog.length === 1,
+      'no_shadow 블록이면 run_log 추가 없이 skip:"no_shadow": ' + j2 + ' / runlog=' + db.runlog.length);
   }
 
   done();

@@ -118,6 +118,32 @@ export function makeDb(sql: any): Db {
         on conflict (name) do update set lock_until = excluded.lock_until,
                                          holder = excluded.holder, taken_at = excluded.taken_at`;
     },
+
+    /* shadow_init: id=2 가 없을 때만 만든다. id=1 은 건드리지 않는다. */
+    async initShadowLedger(s) {
+      const r = await one(sql`
+        insert into lux.ledger (id, s, ver, updated_at)
+        values (2, ${sql.json(s)}, 1, now())
+        on conflict (id) do nothing returning id`);
+      return !!r;
+    },
+    async upsertFauto(rows) {
+      if (!rows.length) return 0;
+      let n = 0;
+      for (const row of rows) {
+        await sql`
+          insert into lux.fauto (member_id, preset, mg, lev, tp, sl, "on")
+          values (${String(row.member_id)}, ${String(row.preset || '')},
+                  ${String(row.mg ?? '')}, ${String(row.lev ?? '')},
+                  ${String(row.tp ?? '')}, ${String(row.sl ?? '')},
+                  ${!!row.on})
+          on conflict (member_id) do update
+            set preset = excluded.preset, mg = excluded.mg, lev = excluded.lev,
+                tp = excluded.tp, sl = excluded.sl, "on" = excluded."on"`;
+        n++;
+      }
+      return n;
+    },
   };
 }
 

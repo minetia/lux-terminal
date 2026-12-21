@@ -320,7 +320,24 @@ $('tn-paste-go').onclick=()=>{const st=LuxTuner.load();
 $('tn-exp').onclick=()=>{const r=tnSel&&LuxTuner.rowAt(LuxTuner.load(),tnSel);if(r)$('tn-paste').value=LuxTuner.exportJson(r)};
 app.boot();setInterval(()=>{app.sync();drawGf()},3000);
 /* ---- 서버 ---- */
-$('srv-start').onclick=()=>{toast('러너가 아직 배포되지 않았습니다. lux-runner를 배포한 뒤 사용할 수 있습니다.')};
+$('srv-start').onclick=async()=>{
+ const gate=prompt('관리자 비밀값(x-lux-gate)을 입력하세요');
+ if(!gate)return;
+ const S=app.S;
+ let fauto=null;try{fauto=JSON.parse(localStorage.getItem('lux_fauto')||'null')}catch{}
+ toast('섀도 시작 중…');
+ try{
+  const res=await fetch('https://bkhnpuymukgsdkbhtnlm.supabase.co/functions/v1/lux-runner',{
+   method:'POST',
+   headers:{'content-type':'application/json','x-lux-gate':gate},
+   body:JSON.stringify({action:'shadow_init',s:S,fauto:fauto?[fauto]:[]})
+  });
+  const j=await res.json();
+  if(!res.ok)toast('오류 '+res.status+': '+(j.err||JSON.stringify(j)).slice(0,80));
+  else if(j.already)toast('이미 섀도 장부가 있습니다 (덮어쓰지 않았습니다).');
+  else toast('섀도 시작 완료! ledger='+j.created+', fauto='+j.fauto+'건');
+ }catch(e){toast('연결 오류: '+e.message)}
+};
 /* ---- 관리자 메뉴 ---- */
 (function(){
  var SECS=['member','lux','ex','bot','fut','tuner','backup','server'];
