@@ -370,8 +370,16 @@ class Done extends Error {}
 
 /* ===================== HTTP ===================== */
 /** 짧은 응답만 돌려준다(계획서 3장 1번 — btc-pon `_http_response` 가 24MB였다). */
+/** 관리자 화면(GitHub Pages)에서 부를 수 있게 하는 CORS 헤더. 모든 응답에 붙인다. 2026-12-22 */
+export const CORS: Record<string, string> = {
+  'access-control-allow-origin': 'https://minetia.github.io',
+  'access-control-allow-methods': 'POST, OPTIONS',
+  'access-control-allow-headers': 'content-type, x-lux-gate',
+  'access-control-max-age': '600',
+  'vary': 'origin',
+};
 const short = (o: any, status = 200) =>
-  new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+  new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', ...CORS } });
 
 /** shadow_init: id=2 가 없을 때만 만든다. id=1 은 읽지도 쓰지도 않는다. */
 async function handleShadowInit(body: any, d: Deps): Promise<Response> {
@@ -386,6 +394,10 @@ async function handleShadowInit(body: any, d: Deps): Promise<Response> {
 }
 
 export async function handle(req: Request, d: Deps): Promise<Response> {
+  /* 브라우저 사전 요청(OPTIONS)은 비밀값 없이 바로 통과시킨다 — 그래야 본 요청(POST)이 온다 */
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  /* 관리자 [서버 확인]: 비밀값 없이 살아 있는지만 알린다(DB·Bybit 안 부름) */
+  try { const pb = await req.clone().json(); if (pb && pb.action === 'ping') return short({ ok: true, ping: true }) } catch {}
   let gate: string | null = null;
   try { gate = await d.db.gate() } catch (e: any) {
     const gateMsg = String(e && e.message || e);

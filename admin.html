@@ -352,7 +352,7 @@ $('tn-exp').onclick=()=>{const r=tnSel&&LuxTuner.rowAt(LuxTuner.load(),tnSel);if
 app.boot();setInterval(()=>{app.sync();drawGf()},3000);
 /* ---- 서버 ---- */
 $('srv-start').onclick=async()=>{
- const gate=prompt('관리자 비밀값(x-lux-gate)을 입력하세요');
+ const gate=(prompt('관리자 비밀값(x-lux-gate)을 입력하세요')||'').replace(/\s+/g,'');
  if(!gate)return;
  const S=app.S;
  let fauto=null;try{fauto=JSON.parse(localStorage.getItem('lux_fauto')||'null')}catch{}
@@ -363,20 +363,21 @@ $('srv-start').onclick=async()=>{
    headers:{'content-type':'application/json','x-lux-gate':gate},
    body:JSON.stringify({action:'shadow_init',s:S,fauto:fauto?[fauto]:[]})
   });
-  const j=await res.json();
-  if(!res.ok)toast('오류 '+res.status+': '+(j.err||JSON.stringify(j)).slice(0,80));
+  let j={};try{j=await res.json()}catch{}
+  if(res.status===401)toast('비밀값이 맞지 않습니다(401). Vault의 lux_runner_gate 값을 다시 붙여 넣어 주세요.');
+  else if(!res.ok)toast('서버 오류 '+res.status+': '+String(j.err||JSON.stringify(j)).slice(0,80));
   else if(j.already)toast('이미 섀도 장부가 있습니다 (덮어쓰지 않았습니다).');
   else toast('섀도 시작 완료! ledger='+j.created+', fauto='+j.fauto+'건');
- }catch(e){toast('연결 오류: '+e.message)}
+ }catch(e){toast('연결 실패: 서버에 닿지 못했습니다(인터넷 또는 브라우저 차단). 비밀값과는 상관없습니다.')}
 };
 $('srv-ping').onclick=async()=>{
  $('srv-status').textContent='확인 중…';
  try{
   const t0=Date.now();
   const res=await fetch('https://bkhnpuymukgsdkbhtnlm.supabase.co/functions/v1/lux-runner',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'ping'})});
-  const j=await res.json();const ms=Date.now()-t0;
+  let j={};try{j=await res.json()}catch{}const ms=Date.now()-t0;
   $('srv-status').textContent=res.ok?`서버 응답 ${ms}ms · ok:${j.ok} · ver:${j.ver||'-'}`:`응답 ${res.status} · ${(j.err||JSON.stringify(j)).slice(0,60)}`;
- }catch(e){$('srv-status').textContent='연결 오류: '+e.message}
+ }catch(e){$('srv-status').textContent='연결 실패: 서버에 닿지 못했습니다(인터넷 또는 브라우저 차단).'}
 };
 /* ---- 작업 현황 (읽기 전용: 공개 키로 public.work_status_list만 부른다) ---- */
 const WS={p:'lux',rows:{lux:null,btc:null},open:{},busy:false,at:0};

@@ -22,7 +22,7 @@
 /* ── ① 시간대. 다른 것보다 먼저. ── */
 try { (globalThis as any).Deno?.env?.set('TZ', 'Asia/Manila') } catch (_e) { /* 환경값을 못 고치면 runOnce 가 거른다 */ }
 
-import { handle, BLOCK_NAME, type Deps } from './runner.ts';
+import { handle, BLOCK_NAME, CORS, type Deps } from './runner.ts';
 import { makeMarket } from './bybit.ts';
 import { makeDb, makeSql } from './db_pg.ts';
 
@@ -56,7 +56,7 @@ function deps(): Deps {
     const msg = String(e && e.message || e);
     console.error('[lux-runner] 최상위 오류:', msg);
     return new Response(JSON.stringify({ ok: false, err: msg }),
-      { status: 500, headers: { 'content-type': 'application/json' } });
+      { status: 500, headers: { 'content-type': 'application/json', ...CORS } });
   }
 });
 
