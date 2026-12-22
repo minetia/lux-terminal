@@ -5,7 +5,8 @@
       PC 가 며칠 꺼져 있었으면 켜졌을 때 쌓인 것을 한꺼번에 받는다. 이미 받은 파일(같은 sha256)은 다시 내려받지 않고 ack 만 한다.
 
 쓰는 법 (Windows):
-    set LUX_GATE=...            (관리자 비밀값. 화면·기록에 찍지 않는다. 사용자 환경값으로 한 번 넣어 두면 된다)
+    set LUX_GATE=...            (관리자 비밀값. 화면·기록에 찍지 않는다. 사용자 환경값으로 한 번 넣어 두면 된다 —
+                                 실행 때마다 HKCU\\Environment 를 직접 읽으므로 로그아웃하지 않아도 바로 쓰인다)
     python E:\\lux\\tools\\lux_archive_pull.py
 저장 위치: E:\\md\\lux\\archive\\<표>\\[<무리>\\]<날짜>.ndjson.gz   (LUX_ARCHIVE_DIR 로 바꿀 수 있음)
 표준 라이브러리만 쓴다. 바깥 주소는 lux-archive 함수와 그 함수가 준 저장소 주소(같은 프로젝트 주소)뿐이다.
@@ -28,6 +29,23 @@ def call(gate, body, timeout=60):
         return {'ok': False, 'err': 'http %d' % e.code}
     except (urllib.error.URLError, OSError, ValueError) as e:   # 로그온 직후 인터넷 안 붙음 등: 죽지 않고 다음 번에
         return {'ok': False, 'err': '연결 실패 %s' % type(e).__name__}
+
+
+def user_env(name):
+    """Windows 사용자 변수(HKCU\\Environment)를 직접 읽는다 — 새로 넣은 값을 로그아웃 없이 바로 쓰려고.
+    값은 돌려주기만 하고 어디에도 찍지 않는다. Windows 가 아니거나 없으면 빈 글자."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Environment') as k:
+            v, _ = winreg.QueryValueEx(k, name)
+        return v if isinstance(v, str) else ''
+    except Exception:
+        return ''
+
+
+def read_gate():
+    """프로세스 환경값 먼저, 없으면 사용자 변수 저장소"""
+    return (os.environ.get('LUX_GATE') or '').strip() or (user_env('LUX_GATE') or '').strip()
 
 
 def safe_path(p):
@@ -97,7 +115,7 @@ def main():
         sys.stdout.reconfigure(errors='replace')   # Windows 콘솔 글자 문제로 멈추지 않게
     except Exception:
         pass
-    gate = (os.environ.get('LUX_GATE') or '').strip()
+    gate = read_gate()
     if not gate:
         print('LUX_GATE 환경값이 없습니다. 관리자 비밀값을 사용자 환경값 LUX_GATE 로 넣어 주세요.')
         log('LUX_GATE 없음 — 사용자 환경값을 넣어야 받기 시작')

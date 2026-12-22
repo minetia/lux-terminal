@@ -55,6 +55,10 @@ TMP = tempfile.mkdtemp(prefix='luxpull_')
 os.environ.update({'LUX_ARCHIVE_URL': BASE + '/fn', 'LUX_ARCHIVE_DIR': TMP, 'LUX_ARCHIVE_ALLOW': BASE, 'LUX_GATE': GATE})
 spec = importlib.util.spec_from_file_location('pull', os.path.join(os.path.dirname(__file__), '..', 'tools', 'lux_archive_pull.py'))
 P = importlib.util.module_from_spec(spec); spec.loader.exec_module(P)
+# 시험은 이 PC 의 진짜 사용자 변수(레지스트리)를 읽지 않는다 — 가짜로 바꿔 끼운다
+REG = {'LUX_GATE': ''}
+REAL_USER_ENV = getattr(P, 'user_env', lambda name: None)
+P.user_env = lambda name: REG.get(name, '')
 
 try:
     # 1. 평소: 3개 받아 저장 → ack → 저장소 비움
@@ -105,6 +109,16 @@ try:
     P_GATE = os.environ['LUX_GATE']; os.environ['LUX_GATE'] = 'wrong'
     T(P.main() == 1, '틀린 비밀값 → 실패'); os.environ['LUX_GATE'] = P_GATE
     os.environ['LUX_GATE'] = ''; T(P.main() == 2, '비밀값 없음 → 2'); os.environ['LUX_GATE'] = P_GATE
+
+    # 7-1. 로그아웃 없이: 프로세스 환경값엔 없고 Windows 사용자 변수(HKCU\Environment)에만 있으면 거기서 읽는다
+    add('run_log/2026-12-13.ndjson.gz', [{'id': 1}])
+    os.environ['LUX_GATE'] = ''; REG['LUX_GATE'] = GATE
+    rc = P.main(); REG['LUX_GATE'] = ''; os.environ['LUX_GATE'] = P_GATE
+    T(rc == 0 and MAN['run_log/2026-12-13.ndjson.gz']['pulled'], '사용자 변수에서 읽어 받음')
+    os.environ['LUX_GATE'] = ''; REG['LUX_GATE'] = '  '; T(P.main() == 2, '사용자 변수도 비면 2'); REG['LUX_GATE'] = ''; os.environ['LUX_GATE'] = P_GATE
+    T(GATE not in open(os.path.join(TMP, 'pull_log.txt'), encoding='utf-8').read(), '사용자 변수에서 읽어도 기록에 비밀값 없음')
+    # 진짜 user_env 는 레지스트리 읽기 실패에도 죽지 않고 글자를 돌려준다(값은 찍지 않음)
+    T(isinstance(REAL_USER_ENV('LUX_NO_SUCH_NAME_X'), str), '진짜 user_env: 없는 이름 → 빈 글자')
 
     # 7-2. 작업 스케줄러로 혼자 돌 때: 비밀값 없음도 기록에 남는다
     os.environ['LUX_GATE'] = ''; P.main(); os.environ['LUX_GATE'] = P_GATE
