@@ -125,6 +125,11 @@ nav.admenu button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
 <div id="srvh-sum" class="big" style="font-size:18px">—</div>
 <div id="srvh" class="mut" style="margin-top:6px;line-height:1.8">불러오는 중…</div>
 <div class="mut" style="margin-top:6px">러너는 1분마다 불립니다. 지난 기록은 하루 1번 자동 정리됩니다(호출 기록·응답 1일 보관).</div></div>
+<div class="card" id="stc"><h2>서버 용량 · 지난 기록 보관 <span class="mut" style="font-size:13px">DB → 저장소(임시) → 주군 PC</span></h2>
+<div id="st-sum" class="big" style="font-size:18px">—</div>
+<div id="st-line" class="mut" style="margin-top:6px;line-height:1.8">불러오는 중…</div>
+<h3 class="tn-h">lux 표 크기</h3><div class="tw"><table><thead><tr><th>표</th><th class="num">크기</th><th>보관</th></tr></thead><tbody id="st-tb"></tbody></table></div>
+<div class="mut" style="margin-top:6px;line-height:1.8">서버가 매일 지난 기록(지난 봉·신호로그·판단기록·청산기록·호출기록·장부 사본)을 날짜별 압축 파일로 저장소에 넣고, 다시 읽어 줄 수가 맞을 때만 DB 에서 지웁니다. 주군 PC 가 켜지면 받아 가서 확인한 뒤에만 저장소에서 지웁니다(PC 가 꺼져 있으면 저장소에 쌓여 기다림). 장부·열린 포지션·자동매매 설정·전환 스위치·최근 봉은 지우지 않습니다.</div></div>
 <div class="card" id="cmpc"><h2>서버·화면 대조 (섀도) <button type="button" class="g" id="cmp-go" style="font-size:13px;padding:4px 10px;margin-left:6px">대조하기</button></h2>
 <div id="cmp-sum" class="big" style="font-size:18px">—</div>
 <div id="cmp-line" class="mut" style="margin-top:6px;line-height:1.8">[대조하기]를 누르면 서버 섀도(모의)의 판단기록·신호로그와 이 브라우저 화면의 기록을 봉마다 맞춰 봅니다.</div>
@@ -456,8 +461,26 @@ async function hlLoad(){if(hlBusy)return;hlBusy=true;$('srvh').textContent='불�
    `자동 정리: ${h.cleanup?E(t(h.cleanup.at))+' · '+(h.cleanup.ok?'성공':'<b style="color:#f6465d">실패</b>'):'기록 없음'}${h.cleanup_sched?'':' · <b style="color:#f6465d">예약 꺼짐</b>'}`,
    `호출 기록 ${N(h.run_log_rows)}줄 보관 중 · 확인 ${E(t(h.at))}`].join('<br>');
  }catch(e){$('srvh-sum').textContent='—';$('srvh').textContent='불러오지 못했습니다: '+(e.name==='AbortError'?'시간 초과':e.message)}
- finally{hlBusy=false}}
+ finally{hlBusy=false;stLoad()}}
 $('srvh-re').onclick=()=>hlLoad();
+/* ---- 서버 용량·보관 (읽기 전용: public.lux_store_stat, lux_10). 서버 상태와 같은 때 읽는다 ---- */
+const ARCH={klines:'보관(최근 봉은 남김)',sig_log:'보관(14일 남김)',decision:'보관(14일 남김)',exit_log:'보관(14일 남김)',run_log:'보관(3일 남김)',ledger_snap:'보관(7일 남김)',ledger:'안 지움',fauto:'안 지움',srv_mode:'안 지움',srv_mode_log:'안 지움',sig_state:'안 지움',run_lock:'안 지움',work_status:'안 지움',archive_file:'안 지움',kline_gap:'안 지움',backfill_state:'안 지움'};
+const MB=b=>(Number(b||0)/1048576).toFixed(b<1048576*10?2:1)+' MB';
+let stBusy=false;
+async function stLoad(){if(stBusy)return;stBusy=true;
+ try{const ac=new AbortController(),tid=setTimeout(()=>ac.abort(),10000);
+  const r=await fetch('https://bkhnpuymukgsdkbhtnlm.supabase.co/rest/v1/rpc/lux_store_stat',{method:'POST',signal:ac.signal,headers:{'content-type':'application/json',apikey:'sb_publishable_mrUsmDx87fKoIe9NyhxZmA_kSwK3Cde'},body:'{}'});clearTimeout(tid);
+  if(r.status===404){$('st-sum').textContent='보관 기능이 아직 서버에 없습니다';$('st-sum').style.color='#999';$('st-line').textContent='23시 묶음에 lux_10 을 올리고, lux-archive 함수를 배포한 뒤 보입니다.';$('st-tb').innerHTML='';return}
+  const j=await r.json();if(!r.ok||!j||!j.ok)throw new Error('응답 '+r.status);
+  const t=v=>v?new Date(v).toLocaleString('ko-KR'):'없음',old=j.last_pulled?Date.now()-Date.parse(j.last_pulled):null;
+  $('st-sum').textContent=`DB ${MB(j.db_bytes)} / 500 MB · 저장소 대기 ${N(j.wait_files)}개 (${MB(j.wait_bytes)})`;
+  $('st-sum').style.color=j.db_bytes>300*1048576||j.wait_bytes>500*1048576?'#f6465d':'';
+  $('st-line').innerHTML=[`마지막으로 저장소에 넣은 때: ${E(t(j.last_made))}`,`마지막 PC 수령: ${E(t(j.last_pulled))}${old!=null&&old>3*86400000?' <b style="color:#f6465d">3일 넘게 안 받음 — PC 프로그램을 확인하세요</b>':''} · 지금까지 받은 파일 ${N(j.pulled_files)}개`,
+   `저장소 실제 크기 ${MB(j.store_bytes)} / 1 GB (무료 한도) · 확인 ${E(t(j.now))}`].join('<br>');
+  const T=Object.entries(j.tables||{}).sort((a,b)=>b[1]-a[1]);
+  $('st-tb').innerHTML=T.map(([k,v])=>`<tr><td>${E(k)}</td><td class="num">${MB(v)}</td><td class="mut">${E(ARCH[k]||'—')}</td></tr>`).join('')}
+ catch(e){$('st-sum').textContent='—';$('st-line').textContent='불러오지 못했습니다: '+(e.name==='AbortError'?'시간 초과':e.message)}
+ finally{stBusy=false}}
 /* ---- 서버·화면 대조 (읽기 전용: public.lux_cmp_data + 이 브라우저 lux_fsig·lux_siglog). 누를 때만 부른다 ---- */
 const CMPK='lux_cmp_last',ACTN={enter:'진입',skip:'건너뜀',hold:'유지',exitOnly:'청산만',none:'없음'};
 const kst=sec=>new Date(sec*1000).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
