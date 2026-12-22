@@ -66,8 +66,7 @@ nav.admenu button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
 <div class="card" id="exc"><h2>시험 변환 설정 · 회사 시험 자산</h2>
 <div class="row" style="gap:12px"><div style="flex:1;min-width:180px"><div class="mut">회사 시험 USDT (현물)</div><div class="big" id="e-usdt" style="font-size:22px"></div></div><div style="flex:1;min-width:180px"><div class="mut">회사 시험 BTC (현물)</div><div class="big" id="e-btc" style="font-size:22px"></div></div></div>
 <div class="mut" id="e-line" style="margin-top:6px"></div>
-<form id="kf" class="row" style="margin-top:10px;align-items:end"><div style="flex:2;min-width:160px"><label for="kr">원/USDT 환율 (원, 정수) — 현재 환율로 직접 넣으세요</label><input id="kr" inputmode="numeric" required></div><div style="flex:1;min-width:120px"><label for="ks">환율 출처</label><select id="ks"><option value="manual">수동가</option><option value="upbit">업비트 실시간</option></select></div><button>환율 저장</button></form>
-<div class="mut" id="krwst"></div>
+<form id="kf" class="row" style="margin-top:10px;align-items:end"><div style="flex:2;min-width:160px"><label for="kr">원/USDT 환율 (원, 정수) — 현재 환율로 직접 넣으세요</label><input id="kr" inputmode="numeric" required></div><button>환율 저장</button></form>
 <div class="mut" id="kline"></div>
 <form id="bf" class="row" style="margin-top:10px;align-items:end"><div style="flex:1;min-width:130px"><label for="bs">BTC 시세 출처</label><select id="bs"><option value="bybit">Bybit 공개 시세 (실패하면 수동가)</option><option value="manual">수동가만</option></select></div><div style="flex:1;min-width:130px"><label for="bm">BTC 수동가 (USDT, 비우면 없음)</label><input id="bm" inputmode="decimal" placeholder="예: 90000"></div><button>저장</button></form>
 <form id="lf" class="row" style="margin-top:10px;align-items:end"><div style="flex:1;min-width:130px"><label for="lmin">1회 최소 변환 (LUX 상당)</label><input id="lmin" inputmode="numeric" required></div><div style="flex:1;min-width:130px"><label for="lmax">하루 최대 변환 (LUX 상당, 0 = 한도 없음)</label><input id="lmax" inputmode="numeric" required></div><button>한도 저장</button></form>
@@ -208,17 +207,13 @@ function drawEx(){const S=app.S;if(!S)return;const cf=S.ex.cfg,st=Lux.stats(S);
  $('e-usdt').textContent=fa('tUSDT',st.corp.tUSDT);$('e-btc').textContent=fa('tBTC',st.corp.tBTC);
  $('e-line').textContent=`LUX 1개 = ${cf.luxKrw}원 · 수수료 ${(cf.feeBp/100).toFixed(2)}% · 견적 ${cf.quoteSec}초 · 1회 최소 ${N(cf.minLux)} LUX 상당 · 하루 최대 ${cf.dayMaxLux?N(cf.dayMaxLux)+' LUX 상당':'한도 없음'} · 변환 ${st.conv}건`;
  $('kline').textContent=`지금 설정: ${N(cf.krwPerUsdt)}원/USDT → 1 LUX ≈ ${Lux.fmt('tUSDT',st.luxPx)} 시험 USDT (변환 계산은 이 값을 쓰지 않고 총액을 먼저 계산합니다). 환율을 바꾸면 그 뒤의 견적부터 새 가격을 씁니다(지난 변환 기록은 그때 가격 그대로).`;
- const krwSrc=cf.krwSrc??'manual';$('krwst').textContent='출처: '+(krwSrc==='upbit'?'업비트 실시간'+(krwAt?' · 갱신 '+new Date(krwAt).toLocaleTimeString('ko-KR'):' · 아직 받지 못했습니다'):'수동가')+' · 현재 '+N(cf.krwPerUsdt)+'원/USDT';
- if(!exInit||(document.activeElement!==$('kr')&&document.activeElement!==$('ks')&&!DF.has('kf'))){$('kr').value=cf.krwPerUsdt;$('ks').value=krwSrc}
+ if(!exInit||(document.activeElement!==$('kr')&&!DF.has('kf')))$('kr').value=cf.krwPerUsdt;
  if(!exInit||(document.activeElement!==$('bm')&&document.activeElement!==$('bs')&&!DF.has('bf'))){$('bs').value=cf.btcSrc;$('bm').value=cf.btcManual?Lux.fmt('tUSDT',cf.btcManual).replace(/,/g,''):''}
  if(!exInit||(document.activeElement!==$('lmin')&&document.activeElement!==$('lmax')&&!DF.has('lf'))){$('lmin').value=cf.minLux;$('lmax').value=cf.dayMaxLux}
  exInit=true;const cs=S.ex.conv.slice().sort((a,b)=>b.id-a.id);$('e-none').hidden=cs.length>0;
  $('e-hist').innerHTML=cs.slice(0,50).map(c=>`<tr><td>${E(c.at)}</td><td>${party(S,c.who)}</td><td>${NM[c.from]} → ${NM[c.to]}</td><td class="num">${fa(c.from,c.inAmt)}</td><td class="num">${fa(c.to,c.outAmt)}</td><td class="num">${fa(c.feeAsset,c.fee)}</td></tr>`).join('')}
 {const d1=draw;draw=function(){d1();drawEx()}}
-let krwAt=0,krwPollId=null;
-async function fetchUpbitKrw(){try{const ctrl=new AbortController(),tid=setTimeout(()=>ctrl.abort(),8000);const r=await fetch('https://api.upbit.com/v1/ticker?markets=USDT-KRW',{signal:ctrl.signal});clearTimeout(tid);const j=await r.json();if(j&&j[0]&&typeof j[0].trade_price==='number'&&j[0].trade_price>0){const v=Math.round(j[0].trade_price);krwAt=Date.now();if(app.S&&app.S.ex.cfg.krwPerUsdt!==v)app.run(s=>Lux.setCfg(s,{krwPerUsdt:v}));}}catch{}}
-function startKrwPoll(){if(krwPollId)return;fetchUpbitKrw();krwPollId=setInterval(()=>{if(!app.S||(app.S.ex.cfg.krwSrc??'manual')!=='upbit'){clearInterval(krwPollId);krwPollId=null;return}fetchUpbitKrw()},30000)}
-$('kf').onsubmit=e=>{e.preventDefault();const ksv=$('ks').value,kv=$('kr').value.trim();const saves={krwSrc:ksv};if(kv&&Number(kv)>0)saves.krwPerUsdt=Number(kv);runK(s=>Lux.setCfg(s,saves),ksv==='upbit'?'환율 출처를 업비트 실시간으로 바꿨습니다.':'환율을 수동가로 저장했습니다.','kf');if(ksv==='upbit'){startKrwPoll()}else{clearInterval(krwPollId);krwPollId=null}};
+$('kf').onsubmit=e=>{e.preventDefault();const v=Number($('kr').value);runK(s=>Lux.setCfg(s,{krwPerUsdt:v}),'환율을 저장했습니다.','kf')};
 $('bf').onsubmit=e=>{e.preventDefault();let m;try{m=$('bm').value.trim()?Lux.parse('tUSDT',$('bm').value):0}catch(x){return toast(x.message)}const bsv=$('bs').value;runK(s=>Lux.setCfg(s,{btcSrc:bsv,btcManual:m}),'BTC 시세 설정을 저장했습니다.','bf')};
 $('lf').onsubmit=e=>{e.preventDefault();const a=Number($('lmin').value),b=Number($('lmax').value);runK(s=>Lux.setCfg(s,{minLux:a,dayMaxLux:b}),b===0?'최소 금액을 저장했습니다. 하루 한도는 없음으로 바꿨습니다.':'변환 한도를 저장했습니다.','lf')};
 $('ff').onsubmit=async e=>{e.preventDefault();const a=$('fs').value;let q;try{q=Lux.parse(a,$('fq').value)}catch(x){return toast(x.message)}if(await app.run(s=>Lux.fund(s,a,q),'회사 지갑에 채웠습니다.'))$('fq').value=''};
@@ -355,8 +350,6 @@ $('tn-paste-go').onclick=()=>{const st=LuxTuner.load();
  tnDraw(LuxTuner.load())};
 $('tn-exp').onclick=()=>{const r=tnSel&&LuxTuner.rowAt(LuxTuner.load(),tnSel);if(r)$('tn-paste').value=LuxTuner.exportJson(r)};
 app.boot();setInterval(()=>{app.sync();drawGf()},3000);
-/* 업비트 환율 폴링: 실시간 모드이면 자동 시작 */
-setTimeout(()=>{if(app.S&&(app.S.ex.cfg.krwSrc??'manual')==='upbit')startKrwPoll()},2000);
 /* ---- 서버 ---- */
 $('srv-start').onclick=async()=>{
  const gate=prompt('관리자 비밀값(x-lux-gate)을 입력하세요');
