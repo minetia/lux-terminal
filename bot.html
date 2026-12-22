@@ -349,16 +349,16 @@ const faTP=()=>LuxSig.pct(fa.tp),faSL=()=>LuxSig.pct(fa.sl);
 function faLevNote(){const e=$('fa-levnote');if(!e)return;const L=Number(fa.lev),hit=/^\d+$/.test(fa.lev)&&L>faMax();e.hidden=!hit;if(hit)e.textContent=`내 설정 ${L}배 · 지금 한도 ${faMax()}배라 ${faMax()}배로 들어가요`}
 function faDesc(p){return `봉 ${p.tf} · 신호 ${p.sm} · 배열 필터 ${tfn(p.stk)} · 내 익절 ${faTP()?faTP()+'%':'없음'} · 내 손절 ${faSL()?faSL()+'%':'없음'} · 내 배율 ${fa.lev}배`}
 function renderFa(){if(!fa)return;const[S,id]=cur,px=pxNow(),p=LuxSig.preset(fa.p),v=Lux.futView(S,id,px),q=v.pos;
- $('fa-max').textContent=faMax();const f=(i,val)=>{const e=$(i);if(e.value!==val&&document.activeElement!==e)e.value=val;e.disabled=fa.on};f('fa-pre',fa.p);f('fa-mg',fa.mg);f('fa-lev',fa.lev);f('fa-tp',fa.tp);f('fa-sl',fa.sl);$('fa-slwarn').hidden=!LuxSig.slWarn(faEff(fa.lev),fa.sl);faLevNote();
+ $('fa-max').textContent=faMax();{const sl=$('fa-pre');if(sl&&![...sl.options].some(o=>o.value===fa.p)){const pi=PRESET_INFO[fa.p]||{},o=document.createElement('option');o.value=fa.p;o.textContent='지금: '+(pi.name||fa.p)+' · 12개월 시험 '+(/불통/.test(pi.test||'')?'불통':'미시험');sl.prepend(o)}}const f=(i,val)=>{const e=$(i);if(e.value!==val&&document.activeElement!==e)e.value=val;e.disabled=i==='fa-pre'&&!!q};f('fa-pre',fa.p);f('fa-mg',fa.mg);f('fa-lev',fa.lev);f('fa-tp',fa.tp);f('fa-sl',fa.sl);$('fa-slwarn').hidden=!LuxSig.slWarn(faEff(fa.lev),fa.sl);faLevNote();
  /* 선물 잔고 0 경고 */
  {const bw=$('fa-balwarn');if(bw){const zb=v.bal<=0&&!q;bw.hidden=!zb}}
  const bt=$('fa-on');bt.textContent=fa.on?'끄기':'켜기';bt.className='full'+(fa.on?' g':'');
- $('fa-desc').textContent=faDesc(p)+(fa.on?' · 켜져 있는 동안은 바꿀 수 없습니다. 끄고 바꾸세요.':'');
+ $('fa-desc').textContent=faDesc(p)+(q?' · 포지션이 열려 있는 동안 프리셋은 그대로 둡니다(닫히면 바꿀 수 있어요). 증거금·배율·익절·손절은 지금 바꿔도 다음 진입부터 적용되고, 열린 포지션은 그대로입니다.':fa.on?' · 켜진 채로 바꿀 수 있어요. 바꾼 값은 다음 진입부터 적용됩니다.':'');
  {const pi=PRESET_INFO[fa.p]||{};const bad=pi.test&&pi.test.includes('불통'),ok=pi.test&&pi.test.includes('통과');
   const el=$('fa-predesc');if(el){el.style.borderLeftColor=bad?'#f6465d':ok?'#0ecb81':'#c5ccd8';
   el.innerHTML='<b>'+E(pi.name||fa.p)+'</b> &middot; '+(pi.desc?E(pi.desc):'설명 없음')+'<br><span style="color:'+(bad?'#f6465d':ok?'#0ecb81':'#999')+'">12개월 시험: '+(pi.test||'미시험')+(bad?' — 시험용·불통':ok?' — 통과':'')+' (btc-pon 판정)</span>';}
   /* 불통 프리셋 켜짐 경고 */
-  const pw=$('fa-ponwarn');if(pw){const warn=bad&&fa.on;pw.hidden=!warn;if(warn)pw.textContent='⚠️ 불통 프리셋('+fa.p+')으로 돌고 있습니다. btc-pon 시험에서 불통 판정을 받은 전략입니다. 끄고 통과한 프리셋으로 바꾸는 것을 권장합니다.';}}
+  const pw=$('fa-ponwarn');if(pw){const warn=!ok&&fa.on;pw.hidden=!warn;if(warn)pw.textContent='⚠️ '+(bad?'불통':'미시험')+' 방식으로 도는 중: '+(pi.name||fa.p)+' ('+fa.p+'). btc-pon 12개월 시험을 '+(bad?'통과하지 못한':'아직 받지 않은')+' 전략입니다. 결과를 믿기 전에 확인이 필요합니다.';}}
  setHtml($('fa-pos'),`<div class="ord-pos"><div class="ord-ph"><b>지금 포지션</b><span class="mut">${q?(q.auto?'자동매매':q.semi?'반자동':'수동')+' 진입':''}</span></div>`+(q?`<div class="ord-pg"><div><small>방향</small><b id="fa-side" class="${q.side>0?'up':'dn'}">${q.side>0?'롱':'숏'} ${q.lev}배</b></div><div><small>진입가</small><b id="fa-ep">${Lux.fmt('tUSDT',q.ep)}</b></div>
   <div><small>미실현손익</small><b id="fa-up" class="${v.hasPx?cls(v.up):''}">${v.hasPx?SG2(v.up):'시세 없음'}</b></div><div><small>청산가</small><b id="fa-liq">${Lux.fmt('tUSDT',q.liq)}</b></div></div>`:'<div class="mut" id="fa-nopos">열린 포지션이 없습니다.</div>')+'</div>');
  setHtml($('fa-sig'),faSigHtml())}
