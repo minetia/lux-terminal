@@ -27,7 +27,8 @@ nav.admenu button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
 @media(min-width:641px){nav.admenu{white-space:normal;overflow-x:visible}nav.admenu button{margin-bottom:4px}}
 .msec[hidden]{display:none!important}
 .wsub button{font-size:14px;padding:7px 14px;border-radius:8px;border:1px solid #c5ccd8;background:#fff;color:#1b2230}.wsub button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
-.wcols{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}@media(max-width:640px){.wcols{grid-template-columns:1fr}}
+.wcols{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}@media(max-width:900px){.wcols{grid-template-columns:repeat(2,1fr)}}@media(max-width:640px){.wcols{grid-template-columns:1fr}}
+.wnow{margin-top:10px;border:2px solid #2f4fd8;background:#eef2ff;border-radius:10px;padding:10px 12px}.wnow h3{font-size:15px;margin:0 0 6px;color:#2f4fd8;display:flex;align-items:center;gap:6px}.wnow h3::before{content:"";width:9px;height:9px;border-radius:50%;background:#2f4fd8;animation:wblink 1.6s infinite}.wnow.none{border-color:#c5ccd8;background:#f6f8fb}.wnow.none h3{color:#5b6475}.wnow.none h3::before{background:#c5ccd8;animation:none}.wnow b{font-size:16px;overflow-wrap:anywhere}.wnow .wel{font-weight:700;color:#2f4fd8}@keyframes wblink{50%{opacity:.25}}
 .wcol{background:#f6f8fb;border-radius:10px;padding:10px;min-width:0}.wcol h3{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:6px}
 .wcnt{font-size:13px;padding:1px 9px;border-radius:10px;border:1px solid #c5ccd8;background:#fff;color:#1b2230}button.wcnt{cursor:pointer;color:#2f4fd8;border-color:#2f4fd8}
 .witem{background:#fff;border-radius:8px;padding:8px 10px;margin-bottom:6px;box-shadow:0 1px 2px #0001;overflow-wrap:anywhere}.witem b{display:block;font-size:14px}.witem .mut{font-size:12px;white-space:pre-wrap}
@@ -113,6 +114,7 @@ nav.admenu button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
 <div class="card"><h2>작업 현황</h2>
 <div class="row wsub" id="wsub"><button type="button" data-wp="lux" class="act">LUX 터미널</button><button type="button" data-wp="btc">BTC 터미널</button><button type="button" class="g" id="wre" style="margin-left:auto">새로 고침</button></div>
 <div class="mut" id="wst" style="margin-top:6px">불러오는 중…</div>
+<div class="wnow none" id="wnow"></div>
 <div class="wcols" id="wcols"></div>
 <div class="mut" style="margin-top:8px">이 목록은 읽기만 합니다. 내용은 감독 AI가 서버에서 직접 고칩니다.</div></div>
 </div>
@@ -428,7 +430,11 @@ $('srv-ping').onclick=async()=>{
 };
 /* ---- 작업 현황 (읽기 전용: 공개 키로 public.work_status_list만 부른다) ---- */
 const WS={p:'lux',rows:{lux:null,btc:null},open:{},busy:false,at:0};
-const WCOL=[['wait','대기'],['doing','작업 중'],['done','완료']],WMAX=5;
+const WCOL=[['doing','작업 중'],['review','확인 대기'],['wait','대기'],['done','완료']],WMAX=5,WKNOWN=['now','doing','review','wait','done'];
+/* 상태 값: 모르는 값은 '작업 중' 칸에 넣는다(옛 서버·새 서버 모두 깨지지 않게) */
+const wsSt=r=>WKNOWN.includes(r.status)?r.status:'doing';
+/* 경과 시간: 시작 시각(started_at)이 없으면 마지막 갱신 시각으로 */
+function wsAgo(t){const m=Math.max(0,Math.floor((Date.now()-t)/60000));return m<1?'방금 시작':m<60?`${m}분째`:m<1440?`${Math.floor(m/60)}시간 ${m%60}분째`:`${Math.floor(m/1440)}일 ${Math.floor(m%1440/60)}시간째`}
 async function wsLoad(){if(WS.busy)return;WS.busy=true;const p=WS.p;$('wst').textContent='불러오는 중…';
  try{const ctrl=new AbortController(),tid=setTimeout(()=>ctrl.abort(),10000);
   const r=await fetch('https://bkhnpuymukgsdkbhtnlm.supabase.co/rest/v1/rpc/work_status_list',{method:'POST',signal:ctrl.signal,headers:{'content-type':'application/json',apikey:'sb_publishable_mrUsmDx87fKoIe9NyhxZmA_kSwK3Cde'},body:JSON.stringify({p_project:p})});
@@ -439,7 +445,10 @@ async function wsLoad(){if(WS.busy)return;WS.busy=true;const p=WS.p;$('wst').tex
  finally{WS.busy=false}wsDraw()}
 function wsDraw(){const p=WS.p,rows=WS.rows[p]||[];
  document.querySelectorAll('#wsub [data-wp]').forEach(b=>b.classList.toggle('act',b.dataset.wp===p));
- $('wcols').innerHTML=WCOL.map(([k,nm])=>{const xs=rows.filter(r=>r.status===k),key=p+':'+k,op=!!WS.open[key],more=xs.length-WMAX;
+ const nows=rows.filter(r=>wsSt(r)==='now'),wn=$('wnow');wn.classList.toggle('none',!nows.length);
+ wn.innerHTML=`<h3>지금 하는 중</h3>`+(nows.length?nows.map(r=>{const t=new Date(r.started_at||r.updated_at);
+  return`<div class="witem"><b>${E(r.title)}</b>${r.note?`<div class="mut">${E(r.note)}</div>`:''}<div class="mut">시작 ${E(t.toLocaleString('ko-KR'))} · <span class="wel">${wsAgo(t.getTime())}</span></div></div>`}).join(''):'<div class="mut">지금 손대고 있는 일이 없습니다.</div>');
+ $('wcols').innerHTML=WCOL.map(([k,nm])=>{const xs=rows.filter(r=>wsSt(r)===k),key=p+':'+k,op=!!WS.open[key],more=xs.length-WMAX;
   const cnt=more>0?`<button type="button" class="wcnt" data-wk="${key}" title="눌러서 ${op?'접기':'펼치기'}">${xs.length}</button>`:`<span class="wcnt">${xs.length}</span>`;
   const items=(op?xs:xs.slice(0,WMAX)).map(r=>`<div class="witem"><b>${E(r.title)}</b>${r.note?`<div class="mut">${E(r.note)}</div>`:''}<div class="mut">${E(new Date(r.updated_at).toLocaleString('ko-KR'))}</div></div>`).join('');
   const tail=more>0?`<button type="button" class="wmore" data-wk="${key}">${op?'접기':'+'+more+'건'}</button>`:'';
@@ -448,6 +457,7 @@ $('wsub').addEventListener('click',e=>{const b=e.target.closest('[data-wp]');if(
 $('wre').onclick=()=>wsLoad();
 $('wcols').addEventListener('click',e=>{const b=e.target.closest('[data-wk]');if(!b)return;WS.open[b.dataset.wk]=!WS.open[b.dataset.wk];wsDraw()});
 setInterval(()=>{if(!document.hidden&&!document.querySelector('.msec[data-sec="work"]').hidden&&Date.now()-WS.at>300000)wsLoad()},10000);
+setInterval(()=>{if(!document.hidden&&!document.querySelector('.msec[data-sec="work"]').hidden&&!WS.busy)wsDraw()},60000);
 /* ---- 서버 상태 (읽기 전용: public.lux_health) ---- */
 let hlBusy=false,hlAt=0;
 async function hlLoad(){if(hlBusy)return;hlBusy=true;$('srvh').textContent='불러오는 중…';
