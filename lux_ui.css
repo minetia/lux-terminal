@@ -195,7 +195,7 @@ button,.tile,select,input{min-height:44px}
 /* 선물 이력(차트 아래): 표가 넘치면 감싼 칸이 가로로 스크롤한다. 휴대폰에서도 카드로 깨지 않는다 */
 .fillbox .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .fillbox #f-hist,.fillbox #f-fills{width:100%;min-width:560px;table-layout:auto;font-size:13px}
-.fillbox #f-hist{min-width:860px}
+.fillbox #f-hist{min-width:0}.fillbox #f-hist td:first-child{white-space:normal;min-width:120px}
 .fillbox #f-hist th,.fillbox #f-hist td,.fillbox #f-fills th,.fillbox #f-fills td{white-space:nowrap;text-align:right;padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}
 .fillbox #f-hist th:first-child,.fillbox #f-hist td:first-child,.fillbox #f-hist th:last-child,.fillbox #f-hist td:last-child,.fillbox #f-fills th:first-child,.fillbox #f-fills td:first-child{text-align:left}
 .fillbox #f-hist th,.fillbox #f-fills th{color:var(--mu);font-weight:600;font-size:12px}.fillbox #f-hist .prog{color:var(--ac)}.fillbox #f-hist tr.op{background:rgba(240,185,11,.04)}
@@ -232,3 +232,31 @@ button,.tile,select,input{min-height:44px}
 #fd-siglog,#fd-slsum{width:100%;font-size:13px}
 #fd-siglog th,#fd-siglog td,#fd-slsum th,#fd-slsum td{white-space:nowrap;padding:6px 6px;border-bottom:1px solid var(--bd);vertical-align:top}
 #fd-siglog th,#fd-slsum th{color:var(--mu);font-weight:600;font-size:12px}
+
+/* 차트 아래 [판단 기록] [신호로그] 탭 + 거래 이력 줄 아래 펼치기 (가로 스크롤 없이 줄바꿈) */
+#fd-log td:last-child{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.fillbox #f-hist tr[data-pid]{cursor:pointer}.fillbox #f-hist tr[data-pid]:hover{background:rgba(255,255,255,.03)}
+.fillbox #f-hist tr.fxon{background:rgba(240,185,11,.07)}.fillbox #f-hist .fxar{color:var(--mu);font-size:11px}
+.fillbox #f-hist tr.fx td{white-space:normal;text-align:left;background:rgba(255,255,255,.025);padding:8px 10px 10px 22px}
+.fxl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.55}
+.fxl li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:start}
+.fxl .fxk{color:var(--mu);font-weight:600;font-size:12px;white-space:nowrap}.fxl .fxv{min-width:0;word-break:keep-all;overflow-wrap:anywhere}
+.slnote{background:rgba(240,185,11,.08);border:1px solid rgba(240,185,11,.3);border-radius:6px;padding:7px 10px;font-size:12.5px;line-height:1.5;margin:0 0 6px}
+@media(max-width:640px){
+ /* 휴대폰: 거래 이력·신호로그도 카드로 (가로 스크롤 없음) */
+ .fillbox #f-hist{min-width:0}
+ .fillbox #f-hist thead,#fd-siglog thead,#fd-slsum thead{display:none}
+ .fillbox #f-hist,.fillbox #f-hist tbody,#fd-siglog,#fd-siglog tbody,#fd-slsum,#fd-slsum tbody{display:block}
+ .fillbox #f-hist tr,#fd-siglog tr,#fd-slsum tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;padding:8px 0;border-bottom:1px solid var(--bd)}
+ .fillbox #f-hist td,#fd-siglog td,#fd-slsum td{display:flex;justify-content:space-between;gap:8px;border:0;padding:2px 0;text-align:right!important;white-space:normal}
+ .fillbox #f-hist td::before,#fd-siglog td::before,#fd-slsum td::before{content:attr(data-l);color:var(--mu);font-size:12px;text-align:left;flex:none;white-space:nowrap}
+ .fillbox #f-hist td:first-child{grid-column:1/-1}
+ .fillbox #f-hist tr.fx{display:block;padding:0 0 8px}.fillbox #f-hist tr.fx td{display:block;padding:8px;text-align:left!important}.fillbox #f-hist tr.fx td::before{content:none}
+ .fxl li{grid-template-columns:52px minmax(0,1fr)}
+ .fillbox #f-hist tr.none,#fd-siglog tr.none{display:block}.fillbox #f-hist tr.none td,#fd-siglog tr.none td{display:block;text-align:left!important}
+ .fillbox #f-hist tr.none td::before,#fd-siglog tr.none td::before{content:none}
+}
+@media(max-width:640px){
+ .ftabs button{white-space:nowrap;padding-left:6px;padding-right:6px;font-size:13px}
+ #fd-slsum td:last-child{grid-column:1/-1}
+}

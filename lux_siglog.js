@@ -9,7 +9,7 @@
    나중에 서버 통합 시 변환.                                   */
 var LuxSigLog=(function(){
 'use strict';
-const KEY='lux_siglog',V=1,CAP=1000;
+const KEY='lux_siglog',V=2,CAP=1000;
 
 const isObj=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
 const num=v=>(typeof v==='number'&&isFinite(v))?v:null;
@@ -40,9 +40,11 @@ function load(){
   let o=null;
   try{o=JSON.parse(raw)}catch(e){const s=empty();s.bad='parse';return s}
   if(!isObj(o)){const s=empty();s.bad='shape';return s}
-  if(o.v!==V){const s=empty();s.bad='v';return s}
+  if(o.v!==V&&o.v!==1){const s=empty();s.bad='v';return s}
   const s=empty();
   s.rows=(Array.isArray(o.rows)?o.rows:[]).map(fixRow).filter(Boolean).slice(0,CAP);
+  /* v1은 진행 중 봉으로 사후 수익을 채웠다 → 줄은 두고 사후 수익만 다시 계산 */
+  if(o.v===1)for(const r of s.rows){r.r1=null;r.r4=null;r.r12=null}
   return s;
 }
 
@@ -78,7 +80,8 @@ function fillPnl(getBars){
       updated=true;continue;
     }
     const c0=arr[i].close;
-    const pnl=n=>{if(i+n>=arr.length)return null;return(arr[i+n].close-c0)/c0*100*r.side};
+    /* 맨 끝 봉은 진행 중이다. 마감된 봉(arr.length-2까지)으로만 계산한다 */
+    const pnl=n=>{if(i+n>=arr.length-1)return null;return(arr[i+n].close-c0)/c0*100*r.side};
     let ch=false;
     if(r.r1===null){const v=pnl(1);if(v!==null){r.r1=v;ch=true}}
     if(r.r4===null){const v=pnl(4);if(v!==null){r.r4=v;ch=true}}
