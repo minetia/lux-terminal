@@ -125,6 +125,11 @@ nav.admenu button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
 <div id="srvh-sum" class="big" style="font-size:18px">—</div>
 <div id="srvh" class="mut" style="margin-top:6px;line-height:1.8">불러오는 중…</div>
 <div class="mut" style="margin-top:6px">러너는 1분마다 불립니다. 지난 기록은 하루 1번 자동 정리됩니다(호출 기록·응답 1일 보관).</div></div>
+<div class="card" id="cmpc"><h2>서버·화면 대조 (섀도) <button type="button" class="g" id="cmp-go" style="font-size:13px;padding:4px 10px;margin-left:6px">대조하기</button></h2>
+<div id="cmp-sum" class="big" style="font-size:18px">—</div>
+<div id="cmp-line" class="mut" style="margin-top:6px;line-height:1.8">[대조하기]를 누르면 서버 섀도(모의)의 판단기록·신호로그와 이 브라우저 화면의 기록을 봉마다 맞춰 봅니다.</div>
+<h3 class="tn-h">최근 불일치 <span class="mut" id="cmp-cnt"></span></h3><div class="tw"><table><thead><tr><th>봉 (KST)</th><th>종류</th><th>프리셋</th><th>화면</th><th>서버 섀도(모의)</th><th>다른 곳</th></tr></thead><tbody id="cmp-tb"></tbody></table></div><div class="mut" id="cmp-none" hidden>불일치가 없습니다.</div>
+<div class="mut" style="margin-top:6px">읽기만 합니다. 서버가 기록을 시작한 봉부터 셉니다. 일치율 = 같음 ÷ (같음 + 다름). 화면은 탭이 열려 있을 때만 적으므로 "서버에만 있음"은 불일치로 세지 않습니다. 화면 기록은 이 브라우저 것만 봅니다.</div></div>
 </div>
 </div>
 <dialog id="bsd"><p>자동매매 전체 스위치를 <b>끕니다</b>.<br>켜져 있는 모든 봇이 새 체결을 멈춥니다(보유분은 그대로, 상태는 켜짐 그대로). 다시 켜면 이어서 진행합니다.</p><div class="row" style="justify-content:flex-end"><button class="g" id="bsn" type="button">취소</button><button class="r" id="bsy" type="button">끄기</button></div></dialog>
@@ -134,7 +139,7 @@ nav.admenu button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
 <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="g" id="rn" type="button">취소</button><button class="r" id="ry" type="button" disabled>초기화 실행</button></div></dialog>
 <div id="toast" hidden></div>
 <script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script><script src="lux_bridge.js?v=0a3d10fb"></script>
-<script src="lux_sig.js?v=50bc4c19"></script><script src="lux_tuner.js?v=8fdfb63a"></script><script>LuxTuner.boot()</script>
+<script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_cmp.js?v=03158599"></script><script src="lux_tuner.js?v=8fdfb63a"></script><script>LuxTuner.boot()</script>
 <script type="module" src="tools/replay.js?v=5ca726c5"></script><script type="module" src="tools/ab_trail.js?v=8bf8d4b8"></script><script type="module" src="tools/tuner.js?v=3abc4388"></script>
 <script>
 async function sha256Hex(t){const b=new TextEncoder().encode(t),d=await crypto.subtle.digest('SHA-256',b);return Array.from(new Uint8Array(d)).map(x=>x.toString(16).padStart(2,'0')).join('')}
@@ -446,6 +451,37 @@ async function hlLoad(){if(hlBusy)return;hlBusy=true;$('srvh').textContent='불�
  }catch(e){$('srvh-sum').textContent='—';$('srvh').textContent='불러오지 못했습니다: '+(e.name==='AbortError'?'시간 초과':e.message)}
  finally{hlBusy=false}}
 $('srvh-re').onclick=()=>hlLoad();
+/* ---- 서버·화면 대조 (읽기 전용: public.lux_cmp_data + 이 브라우저 lux_fsig·lux_siglog). 누를 때만 부른다 ---- */
+const CMPK='lux_cmp_last',ACTN={enter:'진입',skip:'건너뜀',hold:'유지',exitOnly:'청산만',none:'없음'};
+const kst=sec=>new Date(sec*1000).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+const cmpCell=(k,x)=>!x?'<span class="mut">없음</span>':k==='dec'?`${E(ACTN[x.act]||x.act)} <span class="mut">· ${x.side>0?'롱':x.side<0?'숏':'-'} · ${E(x.why)}</span>`:(x.ok?'진입 가능':`막힘 <span class="mut">· ${E(x.blk||'-')}</span>`)+` <span class="mut">· ${x.side>0?'롱':'숏'}</span>`;
+function cmpShow(r,meta){const n=r.n,rt=r.rate;
+ const st=!(n.same+n.diff)?['대조할 봉이 아직 없습니다','#999']:n.diff?[`불일치 ${n.diff}건 — 일치율 ${(rt*100).toFixed(1)}%`,'#f6465d']:[`모두 일치 — ${n.same}건 (100%)`,'#0ecb81'];
+ $('cmp-sum').textContent=st[0];$('cmp-sum').style.color=st[1];
+ $('cmp-line').innerHTML=[`구간: ${r.from!=null?E(kst(r.from))+' 봉부터':'서버 기록 없음'} · 회원 ${E(meta.who)}`,
+  `판단기록: 같음 ${r.dec.same} · 다름 ${r.dec.diff} · 화면에만 ${r.dec.onlyB} · 서버에만 ${r.dec.onlyS}`,
+  `신호로그: 같음 ${r.sig.same} · 다름 ${r.sig.diff} · 화면에만 ${r.sig.onlyB} · 서버에만 ${r.sig.onlyS}`,
+  `서버 러너 마지막 기록: ${meta.runner?E(new Date(meta.runner).toLocaleString('ko-KR')):'없음'} · 대조 시각 ${E(new Date(meta.at).toLocaleString('ko-KR'))}`].join('<br>');
+ const bad=r.rows.filter(x=>x.st==='diff').slice(0,20);
+ $('cmp-cnt').textContent=n.diff?`(${n.diff}건 중 최근 ${bad.length}건)`:'';$('cmp-none').hidden=bad.length>0;
+ $('cmp-tb').innerHTML=bad.map(x=>`<tr data-cmp="${x.kind}"><td>${E(kst(x.bar))}</td><td>${x.kind==='dec'?'판단기록':'신호로그'}</td><td>${E(x.pre)} <span class="mut">${E(x.tf)}</span></td><td>${cmpCell(x.kind,x.b)}</td><td>${cmpCell(x.kind,x.s)}</td><td class="mi">${E(x.why)}</td></tr>`).join('')}
+let cmpBusy=false;
+$('cmp-go').onclick=async()=>{if(cmpBusy)return;cmpBusy=true;$('cmp-sum').textContent='대조 중…';$('cmp-sum').style.color='';
+ try{let fa=null;try{fa=JSON.parse(localStorage.getItem('lux_fauto')||'null')}catch{}
+  const lg=LuxStore.login.get(),who=fa&&Number.isInteger(fa.who)?fa.who:(lg&&Number.isInteger(lg.id)?lg.id:1),since=Math.floor(Date.now()/1000)-2*86400;
+  const ctrl=new AbortController(),tid=setTimeout(()=>ctrl.abort(),10000);
+  const res=await fetch('https://bkhnpuymukgsdkbhtnlm.supabase.co/rest/v1/rpc/lux_cmp_data',{method:'POST',signal:ctrl.signal,headers:{'content-type':'application/json',apikey:'sb_publishable_mrUsmDx87fKoIe9NyhxZmA_kSwK3Cde'},body:JSON.stringify({p_since:since,p_member:String(who)})});
+  clearTimeout(tid);
+  if(res.status===404)throw new Error('서버에 대조 함수가 아직 없습니다(묶음 시간에 올릴 예정)');
+  const j=await res.json();if(!res.ok||!j||typeof j!=='object')throw new Error('응답 '+res.status);
+  const r=LuxCmp.compare({bDec:LuxFLog.rows(),sDec:j.dec,bSig:LuxSigLog.rows(),sSig:j.sig,Sig:LuxSig});
+  const meta={who:Lux.code(who),runner:j.runner_last,at:Date.now()};cmpShow(r,meta);
+  try{localStorage.setItem(CMPK,JSON.stringify({at:meta.at,who,rate:r.rate,n:r.n}))}catch{}
+ }catch(e){$('cmp-sum').textContent='대조하지 못했습니다';$('cmp-sum').style.color='#f6465d';$('cmp-line').textContent=e.name==='AbortError'?'시간 초과':e.message}
+ finally{cmpBusy=false}};
+{let l=null;try{l=JSON.parse(localStorage.getItem(CMPK)||'null')}catch{}
+ if(l&&l.n&&l.at)$('cmp-line').textContent=`지난 대조: ${new Date(l.at).toLocaleString('ko-KR')} · 같음 ${l.n.same} · 다름 ${l.n.diff}${l.rate!=null?' · 일치율 '+(l.rate*100).toFixed(1)+'%':''} — [대조하기]로 새로 봅니다.`}
+
 setInterval(()=>{if(!document.hidden&&!document.querySelector('.msec[data-sec="server"]').hidden&&Date.now()-hlAt>180000)hlLoad()},10000);
 /* ---- 관리자 메뉴 ---- */
 (function(){

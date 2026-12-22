@@ -125,12 +125,14 @@ export function sigRows(E: any, bars: Record<string, any[]>, presets: string[], 
       const arb = cfg.arb ? b.arbBlock(i, side) : null;
       /* 배열 필터는 "지금"의 배열(stkOf = n-2 봉)로 센다. 그래서 **가장 새 확정 봉에만** 적는다. */
       const gate = (i === arr.length - 2) ? Sig.gate(side, b, cfg) : null;
+      /* 화면(bot.html sgCalc)과 같은 판정(v18): 배열 필터 먼저, 심판은 decide()가 enter 가 아닐 때만 막음 */
+      const go = Sig.decide(side, arb, cfg) === 'enter' && !gate;
       const key = [arr[i].time, cfg.tf, pre].join('|');
       if (seen.has(key)) continue;
       seen.add(key);
       out.push({
         bar_t: arr[i].time, tf: cfg.tf, preset: pre, side,
-        px: arr[i].close, mg: num(mg), blk: arb || gate || null, ok: !arb && !gate,
+        px: arr[i].close, mg: num(mg), blk: go ? null : (gate || (arb ? '심판 ' + arb : '막힘')), ok: go,
       });
     }
   }
