@@ -47,13 +47,16 @@ function deps(): Deps {
     block: (sec: number) => db.setBlock(BLOCK_NAME, sec),
     blocked: async () => (await db.blockedUntil(BLOCK_NAME)) > now(),
   });
-  return { db, market, now, sleep };
+  return { db, market, now, sleep, log: (m: string) => console.error('[lux-runner]', m) };
 }
 
 (globalThis as any).Deno?.serve?.(async (req: Request) => {
   try { return await handle(req, deps()) }
   catch (e: any) {
-    return new Response(JSON.stringify({ ok: false, err: String(e && e.message || e).slice(0, 80) }),
+    const msg = String(e && e.message || e);
+    console.error('[lux-runner] 최상위 오류:', msg);
+    return new Response(JSON.stringify({ ok: false, err: msg }),
       { status: 500, headers: { 'content-type': 'application/json' } });
   }
 });
+

@@ -208,5 +208,27 @@ button,.tile,select,input{min-height:44px}
 .admb{background:#6a1b9a;color:#fff;border-radius:8px;padding:6px 10px;font-size:13px;font-weight:700;white-space:nowrap;text-decoration:none}
 @media(max-width:520px){.hr .g{white-space:nowrap;padding:6px 10px;font-size:13px}.hd{gap:6px}}
 
-/* [자동 상세] 판단 기록 표: 프리셋·판단 칸은 글자가 세로로 쪼개지지 않게 한다 */
-#fd-log td:nth-child(2),#fd-log td:nth-child(4),#fd-log th:nth-child(2),#fd-log th:nth-child(4){white-space:nowrap}
+/* [자동 상세] 판단 기록 표: 까닭 칸 넓히기 + 모바일에서 행 아래 전체 폭 */
+#fd-log{width:100%;table-layout:auto;font-size:13px}
+#fd-log th,#fd-log td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}
+#fd-log th{color:var(--mu);font-weight:600;font-size:12px}
+#fd-log td:nth-child(1),#fd-log th:nth-child(1),
+#fd-log td:nth-child(2),#fd-log th:nth-child(2),
+#fd-log td:nth-child(3),#fd-log th:nth-child(3),
+#fd-log td:nth-child(4),#fd-log th:nth-child(4){white-space:nowrap}
+#fd-log td:last-child{min-width:160px}
+@media(max-width:900px){
+ #fd-log thead{display:none}
+ #fd-log,#fd-log tbody{display:block}
+ #fd-log tr{display:grid;grid-template-columns:auto auto;border-bottom:1px solid var(--bd);padding:6px 0;gap:0}
+ #fd-log td{display:flex;justify-content:space-between;gap:8px;border:0;padding:2px 0;text-align:right!important;white-space:normal}
+ #fd-log td::before{content:attr(data-l);color:var(--mu);font-size:12px;text-align:left;flex:none;white-space:nowrap}
+ #fd-log td:last-child{grid-column:1/-1;text-align:left!important;min-width:0}
+ #fd-log td:last-child::before{font-size:12px;margin-bottom:2px}
+ #fd-log tr.none td{grid-column:1/-1;display:block;text-align:left!important}
+ #fd-log tr.none td::before{content:none}
+}
+/* [자동 상세] 신호로그 표: 열이 많아 가로 스크롤 허용, nowrap 적용 */
+#fd-siglog,#fd-slsum{width:100%;font-size:13px}
+#fd-siglog th,#fd-siglog td,#fd-slsum th,#fd-slsum td{white-space:nowrap;padding:6px 6px;border-bottom:1px solid var(--bd);vertical-align:top}
+#fd-siglog th,#fd-slsum th{color:var(--mu);font-weight:600;font-size:12px}

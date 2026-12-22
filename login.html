@@ -1,13 +1,13 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 로그인</title>
-<link rel="stylesheet" href="lux_ui.css?v=652bc3b1"></head>
+<link rel="stylesheet" href="lux_ui.css?v=46827a46"></head>
 <body>
 <div class="band">시험용 · 실제 자산이 아닙니다</div>
 <div class="hd"><div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#f0b90b"/><path d="M9 7h4v14h10v4H9z" fill="#181a20"/></svg><span>LUX <b>Terminal</b></span></div></div>
 <main class="wrap" style="max-width:460px"><div class="stack">
-<div class="card warn"><h1>시험용 로그인: 보안이 없습니다</h1><div class="mut" style="margin-top:6px">이 화면은 시험 전용입니다. 실제 계정·비밀번호를 넣지 마세요. 시험 회원 코드(예: L001)와 시험용 비밀번호 4자리만 씁니다. 처음 비밀번호는 0000입니다.</div></div>
+<div class="card warn"><h1>시험용 로그인: 보안이 없습니다</h1><div class="mut" style="margin-top:6px">이 화면은 시험 전용입니다. 실제 계정·비밀번호를 넣지 마세요. 시험 회원 코드(예: L003)와 시험용 비밀번호 4자리만 씁니다. 처음 비밀번호는 0000입니다.</div></div>
 <form class="card" id="f" autocomplete="off">
-<label for="c" style="margin-top:0">회원 코드</label><input id="c" placeholder="L001" maxlength="8" required>
+<label for="c" style="margin-top:0">회원 코드</label><input id="c" placeholder="L003" maxlength="8" required>
 <label for="p">시험용 비밀번호 (숫자 4자리)</label><input id="p" type="password" inputmode="numeric" maxlength="4" placeholder="0000" required>
 <p id="err" class="dn" role="alert" style="min-height:1.4em;margin:8px 0 0"></p>
 <button id="go" class="full" style="margin-top:6px">들어가기</button>
@@ -16,9 +16,19 @@
 <summary style="cursor:pointer;font-size:13px;color:var(--mut)">비밀번호를 잊으셨나요?</summary>
 <div style="margin-top:8px">
 <p class="mut" style="font-size:12px;margin:0 0 8px">회원 코드를 확인하고 초기화하면 비밀번호가 처음 값(0000)으로 돌아갑니다. 장부·잔액 등 다른 자료는 그대로입니다.</p>
-<input id="rc" placeholder="L001" maxlength="8" autocomplete="off" style="margin-bottom:6px">
+<input id="rc" placeholder="L003" maxlength="8" autocomplete="off" style="margin-bottom:6px">
 <button type="button" id="rb" class="full">0000으로 초기화</button>
 <p id="rmsg" style="min-height:1.2em;font-size:13px;margin:6px 0 0"></p>
+</div>
+</details>
+<details class="card" id="rcv" style="margin-top:4px">
+<summary style="cursor:pointer;font-size:13px;color:var(--mut)">관리자 복구 코드로 복구</summary>
+<div style="margin-top:8px">
+<p class="mut" style="font-size:12px;margin:0 0 8px">비밀번호 변경 시 발급된 복구 코드를 입력하면 비밀번호가 0000으로 초기화됩니다. 복구 코드는 한 번만 쓸 수 있습니다. 복구 후 관리자 화면에서 반드시 새 비밀번호로 바꾸세요.</p>
+<input id="rcc" placeholder="관리자 회원 코드 (예: L003)" maxlength="8" autocomplete="off" style="margin-bottom:6px">
+<input id="rck" placeholder="복구 코드 (8자리)" maxlength="12" autocomplete="off" style="text-transform:uppercase;margin-bottom:6px">
+<button type="button" id="rce" class="full">복구 코드로 복구</button>
+<p id="rcmsg" style="min-height:1.2em;font-size:13px;margin:6px 0 0"></p>
 </div>
 </details>
 </div></main><div id="toast" hidden></div>
@@ -31,6 +41,22 @@ app.boot();
 $('f').onsubmit=async e=>{e.preventDefault();$('err').textContent='';$('go').disabled=true;
  try{if(!app.S)await app.boot();await app.sync();const id=await Lux.login(app.S,$('c').value,$('p').value);LuxStore.login.set(id);location.replace('main.html')}
  catch(x){$('err').textContent=x.message;$('p').value=''}finally{$('go').disabled=false}};
+async function sha256Hex(t){const b=new TextEncoder().encode(t),d=await crypto.subtle.digest('SHA-256',b);return Array.from(new Uint8Array(d)).map(x=>x.toString(16).padStart(2,'0')).join('')}
+$('rce').onclick=async()=>{
+ const c=($('rcc').value||$('c').value).trim().toUpperCase();
+ const k=$('rck').value.trim().toUpperCase();
+ $('rcmsg').textContent='';
+ if(!c||!k){$('rcmsg').textContent='회원 코드와 복구 코드를 모두 입력해 주세요.';return}
+ if(!app.S)await app.boot();
+ const m=app.S.members.find(x=>x.code===c);
+ if(!m){$('rcmsg').textContent='해당 회원 코드를 찾을 수 없습니다.';return}
+ const stored=localStorage.getItem('lux_rc_'+m.id);
+ if(!stored){$('rcmsg').textContent='이 회원의 복구 코드가 없습니다.';return}
+ const h=await sha256Hex(k);
+ if(h!==stored){$('rcmsg').textContent='복구 코드가 맞지 않습니다.';return}
+ const done=await app.run(s=>{delete s.pin[m.id]},'');
+ if(done){localStorage.removeItem('lux_rc_'+m.id);localStorage.setItem('lux_rc_ok_'+m.id,'1');$('rcmsg').textContent='복구했습니다. 관리자 화면에서 새 비밀번호를 설정하세요. 이번 한 번만 0000으로 들어갈 수 있습니다.'}
+ else{$('rcmsg').textContent='복구하지 못했습니다. 다시 시도해 주세요.'}};
 $('rb').onclick=async()=>{
  const c=($('rc').value||$('c').value).trim().toUpperCase();$('rmsg').textContent='';
  if(!c){$('rmsg').textContent='회원 코드를 입력해 주세요.';return}

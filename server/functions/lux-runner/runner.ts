@@ -20,7 +20,7 @@
    - 시간대는 **Asia/Manila**여야 한다. 아니면 **아무것도 쓰지 않고** 끝낸다(1단계 확인 결과 1번).
    - 엔진·`step.ts`·`lux_load.ts`를 고치지 않는다. 불러 쓰기만 한다. */
 
-import { ready, step, type StepOut } from '../_shared/step.ts';
+import { ready, step, type StepOut } from './_shared/step.ts';
 import { Blocked, TFSEC, confirmed, type Market } from './bybit.ts';
 
 /** 4단계 동안 서버가 쓰는 장부는 섀도뿐이다. */
@@ -176,7 +176,21 @@ export async function runOnce(d: Deps): Promise<RunOut> {
   const nTicks = d.ticks == null ? TICKS : d.ticks;
   const tickMs = d.tickMs == null ? TICK_MS : d.tickMs;
   const budget = d.budgetMs == null ? BUDGET_MS : d.budgetMs;
-  const tzo = d.tzOffset ? d.tzOffset() : new Date().getTimezoneOffset();
+  // Deno Edge Runtime은 TZ env를 getTimezoneOffset()에 반영하지 않아 항상 0 반환
+  // Intl.DateTimeFormat으로 Manila 오프셋을 직접 계산 (TZ env 무관)
+  const tzo = d.tzOffset ? d.tzOffset() : (() => {
+    try {
+      const now = new Date();
+      const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Manila', hour: 'numeric', minute: 'numeric', hour12: false });
+      const parts = fmt.formatToParts(now);
+      const mH = Number(parts.find(p => p.type === 'hour')?.value ?? 0);
+      const mM = Number(parts.find(p => p.type === 'minute')?.value ?? 0);
+      let diff = (mH * 60 + mM) - (now.getUTCHours() * 60 + now.getUTCMinutes());
+      if (diff > 720) diff -= 1440;
+      if (diff < -720) diff += 1440;
+      return -diff; // Asia/Manila = UTC+8 → -480
+    } catch { return new Date().getTimezoneOffset(); }
+  })();
 
   /* 시간대가 Asia/Manila 가 아니면 장부에 하루 어긋난 날짜가 들어간다 → 아무것도 쓰지 않는다 */
   if (tzo !== TZ_OFFSET) {
@@ -192,7 +206,9 @@ export async function runOnce(d: Deps): Promise<RunOut> {
   const errs: string[] = [];
   let blockedNote = '';
   try {
+    if (d.log) d.log('loadEngine 호출 시작');
     const E = await ready();
+    if (d.log) d.log('loadEngine 완료: eng=' + String(E && E.eng).slice(0, 30));
     const led = await db.readLedger(ledgerId);
     if (!led) {
       /* id=2 없음 → 5분 블록(handle에서 체크, run_log 반복 쌓임 방지) */
@@ -373,7 +389,11 @@ async function handleShadowInit(body: any, d: Deps): Promise<Response> {
 
 export async function handle(req: Request, d: Deps): Promise<Response> {
   let gate: string | null = null;
-  try { gate = await d.db.gate() } catch (e: any) { return short({ ok: false, err: 'gate' }, 500) }
+  try { gate = await d.db.gate() } catch (e: any) {
+    const gateMsg = String(e && e.message || e);
+    if (d.log) d.log('gate() 오류: ' + gateMsg);
+    return short({ ok: false, err: 'gate: ' + gateMsg }, 500);
+  }
   const got = req.headers.get(GATE_HEADER);
   if (!sameGate(got, gate)) return short({ ok: false }, 401);
 
@@ -395,8 +415,13 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
   } catch (_e) { /* 못 읽으면 그냥 간다 */ }
 
   let out: RunOut;
-  try { out = await runOnce(d) } catch (e: any) { return short({ ok: false, err: String(e && e.message || e).slice(0, 80) }, 500) }
+  try { out = await runOnce(d) } catch (e: any) {
+    const runMsg = String(e && e.message || e);
+    if (d.log) d.log('runOnce() 오류: ' + runMsg);
+    return short({ ok: false, err: runMsg }, 500);
+  }
   return short(out, out.ok ? 200 : 500);
 }
 
 export default runOnce;
+

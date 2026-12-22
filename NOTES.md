@@ -1,3 +1,30 @@
+---
+## 2026-12-22 · lux-runner 버전 9 — 97바이트 오류 수정 (loadEngine 파일 없음)
+
+### 원인 분석
+| 항목 | 내용 |
+|---|---|
+| 오류 형태 | POST 500, clen=97바이트 (버전 8 이후) |
+| 이전 오류 (clen=45) | gate() SCRAM 인증 실패 (LUX_DB_URL 비밀번호 불일치 — 주군이 수정 완료) |
+| 97바이트 오류 원인 | loadEngine()이 `_shared/lux_sig.js`·`_shared/lux_engine.js`를 찾지 못함 |
+| 오류 메시지 | lux_sig.js·lux_engine.js를 찾지 못했습니다: No such file or directory (os error 2): open |
+| 바이트 계산 | 80자 slice → UTF-8 97바이트 (정확히 일치) |
+| 근거 | lux_load.ts CANDIDATES=['./','../../../'] — './'가 _shared/ 이므로 거기 없으면 실패 |
+
+### 수정 내용 (버전 9 배포)
+| 파일 | 변경 |
+|---|---|
+| `_shared/lux_sig.js` | 신규 추가 (E:\lux\lux_sig.js 273줄 그대로) |
+| `_shared/lux_engine.js` | 신규 추가 (E:\lux\lux_engine.js 499줄 그대로) |
+| index.ts·runner.ts·bybit.ts·db_pg.ts·_shared/step.ts·_shared/lux_load.ts | 버전 8과 동일 |
+
+### 배포 결과
+- 버전 9 ACTIVE (project bkhnpuymukgsdkbhtnlm, 2026-12-22)
+- 배포 후 크론 주기 대기 중 — 돌면 run_log에 행 쌓이는지 확인 필요
+
+### 되돌리기
+- Supabase 대시보드에서 lux-runner 이전 버전으로 롤백 가능
+- 기능 변경 없음 (파일 추가만)
 
 
 ---
@@ -110,3 +137,70 @@ git push origin main
 DevTools(F12) → Application → Local Storage → `lux_terminal_v1` → JSON 편집 → `pin` 객체에서 키 `1` 삭제 → IndexedDB(`lux_terminal` → `lux_s` → 키 `lux_terminal_v1`)도 같은 편집 → 새로고침 → L001 + 0000
 
 ---
+
+---
+## 2026-12-21 · 6차 배포 (LUX_DB_URL 갱신 후 재배포) 결과
+
+### 배포
+- 버전: v7 ACTIVE (2026-12-21 14:32 UTC)
+- 변경 없음 — 소스 동일, LUX_DB_URL 비밀값 갱신 후 재배포
+
+### 실행 결과
+| 항목 | 결과 |
+|---|---|
+| 엣지 함수 버전 | v7 (배포 성공) |
+| cron 발화 | 1분마다 정상 (14:22~14:37 UTC 연속 확인) |
+| 엣지 함수 응답 | 여전히 500 (EDGE_FUNCTION_ERROR, 97 bytes) |
+| DB 연결 | 실패 — run_log 0건 |
+| ledger id=1 | decision=0건, exit_log=0건 — 기준값 불변 |
+| run_lock runner | lock_until 2026-12-20 19:14 UTC (만료) — 정상 |
+
+### 원인 추정
+- 500 응답 97바이트 → {"ok":false,"err":"gate"} 추정
+- gate()가 DB 접속 자체에서 실패하고 있음
+- LUX_DB_URL이 아직 올바르지 않을 가능성
+
+### 주군 확인 필요
+1. Supabase 대시보드 → Logs → Edge Functions → 최신 항목 에러 메시지 직접 확인
+2. Settings → Database → Connection Pooling → Transaction mode (포트 6543) URL과 LUX_DB_URL 비교
+3. URL 재등록 후 비밀값 저장 → 이후 "재배포해"라고 말씀해 주시면 한 번 더 올림
+
+
+
+---
+## 2026-12-21 · PIN 초기화 보안 재구현 (cb23649 위에 고침)
+
+### 작업 배경
+cb23649(login.html 공개 초기화 칸)가 로그아웃 상태에서 회원 코드만 알면 누구나 남의 PIN을 0000으로 초기화할 수 있는 보안 취약점이었다.
+주군 지시: "안전하게 고쳐" — 공개 초기화 칸 제거, 관리자 전용 PIN 초기화, 관리자 복구 코드 발급.
+
+### 바뀐 파일
+| 파일 | 변경 내용 |
+|---|---|
+| login.html | `#rst` (공개 초기화 칸) 제거 → `#rcv` (복구 코드 UI) 추가 |
+| admin.html | sha256Hex/genRecCode/showRecCode 함수 추가, pgf onsubmit 복구 플래그 처리+복구 코드 발급, pf onsubmit 관리자 본인이면 복구 코드 발급, #prinitb (회원 PIN 초기화 버튼) 추가 |
+| test/e2e_login.py | 보안 항목 3개 추가: 공개 초기화 칸 없음, admin #prinitb 초기화, 복구 코드 복구(틀린 코드 거부/맞는 코드 성공/재사용 불가) |
+
+### 복구 코드 시스템
+- PIN 변경 성공 시: 8자 무작위 복구 코드 생성 (대문자+숫자, 모호한 문자 제외)
+- 화면에 한 번만 표시 → 사용자가 메모
+- sha256(코드) 해시를 localStorage의 lux_rc_{memberId}에 저장 (코드 자체는 버림)
+- login.html #rcv: 회원 코드 + 복구 코드 → sha256 비교 → 일치시 pin 삭제, lux_rc_ok_{id} 플래그
+- admin.html #pgf: lux_rc_ok_{id} 있으면 0000 허용 (복구 직후 한 번만)
+- 복구 코드는 한 번 쓰면 무효화
+
+### 확인 결과
+| 항목 | 결과 |
+|---|---|
+| stamp.py --check | 전체 통과 (해시 어긋남 0개) |
+| engine.test.js | 전체 통과 |
+| e2e_login.py | Linux 환경 필요 (미확인) |
+| 금지어 검사 | 없음 |
+
+### 되돌리는 방법
+git show cb23649:login.html > login.html  (공개 초기화 칸으로 되돌리기)
+admin.html: sha256Hex/genRecCode/showRecCode 함수 제거, pgf onsubmit 원래대로 복원, prinitb 버튼 제거
+
+### 커밋 대상 (주군이 "올려"라고 할 때)
+login.html, admin.html, test/e2e_login.py
+
