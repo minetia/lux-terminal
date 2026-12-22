@@ -206,9 +206,7 @@ export async function runOnce(d: Deps): Promise<RunOut> {
   const errs: string[] = [];
   let blockedNote = '';
   try {
-    if (d.log) d.log('loadEngine 호출 시작');
     const E = await ready();
-    if (d.log) d.log('loadEngine 완료: eng=' + String(E && E.eng).slice(0, 30));
     const led = await db.readLedger(ledgerId);
     if (!led) {
       /* id=2 없음 → 5분 블록(handle에서 체크, run_log 반복 쌓임 방지) */

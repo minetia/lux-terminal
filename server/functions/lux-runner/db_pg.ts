@@ -16,8 +16,19 @@ export function makeSql(url?: string) {
   const u = url || (globalThis as any).Deno?.env?.get(DB_URL_ENV);
   if (!u) throw new Error(`환경값 ${DB_URL_ENV} 가 없습니다. 접속 문자열은 환경값으로만 넣습니다.`);
   /* Supavisor 거래 모드에서는 준비문(prepared statement)을 쓰지 않는다 */
-  return postgres(u, { prepare: false, max: 2, idle_timeout: 20, connect_timeout: 10 });
+  /* fetch_types:false — 새 접속마다 pg_type 수백 줄을 읽던 것을 끈다(lux 표에 배열 칸이 없다). 2026-12-22 전송량 줄이기 */
+  return postgres(u, { prepare: false, max: 2, idle_timeout: 20, connect_timeout: 10, fetch_types: false });
 }
+
+/** 장부 기억(모듈 수준 — 같은 일꾼 안에서만 산다). 일꾼이 새로 뜨면 비어 있어 통째로 읽는다. */
+const LC = new Map<number, { ver: number; ua: string; txt: string; eng: any }>();
+/** jsonb 와 같은 키 순서(짧은 키 먼저, 같으면 UTF-8 바이트 순)로 맞춘 JSON 글. DB 에서 새로 읽은 것과 똑같은 모양이 되게 한다. */
+const TE = new TextEncoder();
+const bcmp = (x: string, y: string) => { const a = TE.encode(x), b = TE.encode(y); if (a.length !== b.length) return a.length - b.length;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0 };
+const jnorm = (v: any): any => { if (Array.isArray(v)) return v.map(jnorm); if (!v || typeof v !== 'object') return v;
+  const o: any = {}; for (const k of Object.keys(v).sort(bcmp)) { if (v[k] !== undefined) o[k] = jnorm(v[k]) } return o };
+export const jsonbText = (s: any) => JSON.stringify(jnorm(JSON.parse(JSON.stringify(s))));
 
 export function makeDb(sql: any): Db {
   const one = async (q: Promise<any[]>) => { const r = await q; return r && r[0] };
@@ -32,9 +43,17 @@ export function makeDb(sql: any): Db {
     },
     async freeLock(name) { await sql`select lux.free_lock(${name})` },
 
+    /* 장부 기억: 같은 일꾼이 다시 불리면 ver·updated_at 만 읽고, 같으면 기억해 둔 s 를 쓴다(전송량 줄이기, 2026-12-22).
+       ver 가 같아도 updated_at 이 다르면(장부를 지우고 다시 만든 경우) 통째로 다시 읽는다. 돌려줄 때는 늘 새 사본이다. */
     async readLedger(id): Promise<LedgerRow | null> {
-      const r = await one(sql`select s, ver, eng from lux.ledger where id = ${id}`);
-      return r ? { s: r.s, ver: Number(r.ver), eng: r.eng } : null;
+      const h = await one(sql`select ver, updated_at::text as ua from lux.ledger where id = ${id}`);
+      if (!h) { LC.delete(id); return null }
+      const c = LC.get(id);
+      if (c && c.ver === Number(h.ver) && c.ua === String(h.ua)) return { s: JSON.parse(c.txt), ver: c.ver, eng: c.eng };
+      const r = await one(sql`select s, ver, eng, updated_at::text as ua from lux.ledger where id = ${id}`);
+      if (!r) { LC.delete(id); return null }
+      LC.set(id, { ver: Number(r.ver), ua: String(r.ua), txt: JSON.stringify(r.s), eng: r.eng });
+      return { s: r.s, ver: Number(r.ver), eng: r.eng };
     },
     async ledgerVer(id) {
       const r = await one(sql`select ver from lux.ledger where id = ${id}`);
@@ -43,8 +62,10 @@ export function makeDb(sql: any): Db {
     async writeLedger(id, s, fromVer, eng) {
       const r = await one(sql`
         update lux.ledger set s = ${sql.json(s)}, ver = ver + 1, eng = ${eng}, updated_at = now()
-         where id = ${id} and ver = ${fromVer} returning ver`);
-      return r ? Number(r.ver) : null;
+         where id = ${id} and ver = ${fromVer} returning ver, updated_at::text as ua`);
+      if (!r) { LC.delete(id); return null }
+      LC.set(id, { ver: Number(r.ver), ua: String(r.ua), txt: jsonbText(s), eng });
+      return Number(r.ver);
     },
 
     async readFauto() {
