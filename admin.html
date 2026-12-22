@@ -120,6 +120,10 @@ nav.admenu button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
 <div class="row" style="margin-top:12px;gap:8px"><button id="srv-start">서버 섀도 시작</button><button id="srv-ping" class="g" type="button">서버 연결 확인</button></div>
 <div class="mut" style="margin-top:8px">현재 장부(S)를 ledger id=2(섀도)로 올리고, lux_fauto를 fauto 표에 넣습니다. 관리자 비밀값이 필요합니다.</div>
 <div id="srv-status" class="mut" style="margin-top:8px"></div></div>
+<div class="card"><h2>서버 상태 <button type="button" class="g" id="srvh-re" style="font-size:13px;padding:4px 10px;margin-left:6px">새로 고침</button></h2>
+<div id="srvh-sum" class="big" style="font-size:18px">—</div>
+<div id="srvh" class="mut" style="margin-top:6px;line-height:1.8">불러오는 중…</div>
+<div class="mut" style="margin-top:6px">러너는 1분마다 불립니다. 지난 기록은 하루 1번 자동 정리됩니다(호출 기록 3일, 응답 1일 보관).</div></div>
 </div>
 </div>
 <dialog id="bsd"><p>자동매매 전체 스위치를 <b>끕니다</b>.<br>켜져 있는 모든 봇이 새 체결을 멈춥니다(보유분은 그대로, 상태는 켜짐 그대로). 다시 켜면 이어서 진행합니다.</p><div class="row" style="justify-content:flex-end"><button class="g" id="bsn" type="button">취소</button><button class="r" id="bsy" type="button">끄기</button></div></dialog>
@@ -403,6 +407,22 @@ $('wsub').addEventListener('click',e=>{const b=e.target.closest('[data-wp]');if(
 $('wre').onclick=()=>wsLoad();
 $('wcols').addEventListener('click',e=>{const b=e.target.closest('[data-wk]');if(!b)return;WS.open[b.dataset.wk]=!WS.open[b.dataset.wk];wsDraw()});
 setInterval(()=>{if(!document.hidden&&!document.querySelector('.msec[data-sec="work"]').hidden&&Date.now()-WS.at>60000)wsLoad()},10000);
+/* ---- 서버 상태 (읽기 전용: public.lux_health) ---- */
+let hlBusy=false,hlAt=0;
+async function hlLoad(){if(hlBusy)return;hlBusy=true;$('srvh').textContent='불러오는 중…';
+ try{const ctrl=new AbortController(),tid=setTimeout(()=>ctrl.abort(),10000);
+  const r=await fetch('https://bkhnpuymukgsdkbhtnlm.supabase.co/rest/v1/rpc/lux_health',{method:'POST',signal:ctrl.signal,headers:{'content-type':'application/json',apikey:'sb_publishable_mrUsmDx87fKoIe9NyhxZmA_kSwK3Cde'},body:'{}'});
+  clearTimeout(tid);const h=await r.json();if(!r.ok||!h||typeof h!=='object')throw new Error('응답 '+r.status);hlAt=Date.now();
+  const t=x=>x?new Date(x).toLocaleString('ko-KR'):'없음',ago=x=>x?Math.round((Date.now()-new Date(x))/60000):null,a=ago(h.runner_last);
+  const st=a===null||a>5?['멈춤 — 러너 기록이 '+(a===null?'없습니다':a+'분째 없습니다'),'#f6465d']:h.runner_err_1h>0?[`오류 — 최근 1시간 ${h.runner_1h}번 중 ${h.runner_err_1h}번 실패`,'#f6465d']:['정상 — 최근 1시간 '+h.runner_1h+'번 동작','#0ecb81'];
+  $('srvh-sum').textContent=st[0];$('srvh-sum').style.color=st[1];
+  $('srvh').innerHTML=[`러너 마지막 기록: ${E(t(h.runner_last))}`,`DB 크기: ${(h.db_bytes/1048576).toFixed(1)} MB / 500 MB${h.warn_300mb?' <b style="color:#f6465d">300MB 넘음</b>':''}`,
+   `자동 정리: ${h.cleanup?E(t(h.cleanup.at))+' · '+(h.cleanup.ok?'성공':'<b style="color:#f6465d">실패</b>'):'기록 없음'}${h.cleanup_sched?'':' · <b style="color:#f6465d">예약 꺼짐</b>'}`,
+   `호출 기록 ${N(h.run_log_rows)}줄 보관 중 · 확인 ${E(t(h.at))}`].join('<br>');
+ }catch(e){$('srvh-sum').textContent='—';$('srvh').textContent='불러오지 못했습니다: '+(e.name==='AbortError'?'시간 초과':e.message)}
+ finally{hlBusy=false}}
+$('srvh-re').onclick=()=>hlLoad();
+setInterval(()=>{if(!document.hidden&&!document.querySelector('.msec[data-sec="server"]').hidden&&Date.now()-hlAt>60000)hlLoad()},10000);
 /* ---- 관리자 메뉴 ---- */
 (function(){
  var SECS=['member','lux','ex','bot','fut','tuner','backup','server','work'];
@@ -410,6 +430,7 @@ setInterval(()=>{if(!document.hidden&&!document.querySelector('.msec[data-sec="w
   var h=location.hash.replace('#','');
   var sec=SECS.indexOf(h)>=0?h:'member';
   if(sec==='work'&&!WS.busy&&Date.now()-WS.at>5000)wsLoad();
+  if(sec==='server'&&!hlBusy&&Date.now()-hlAt>5000)hlLoad();
   document.querySelectorAll('.msec').forEach(function(el){el.hidden=el.dataset.sec!==sec});
   document.querySelectorAll('#admenu button').forEach(function(b){b.classList.toggle('act',b.dataset.sec===sec)});
  }
