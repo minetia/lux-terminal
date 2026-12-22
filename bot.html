@@ -31,7 +31,7 @@
 </aside></div></main>
 <dialog id="dlg"><p id="dm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="dn" type="button">취소</button><button id="dy" type="button">확인</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script><script src="lux_ui.js?v=8dddbf2c"></script><script src="lux_bot_run.js?v=d0600ba7"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_srv.js?v=70bc064b"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=d0746e54"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script><script src="lux_ui.js?v=8dddbf2c"></script><script src="lux_bot_run.js?v=d0600ba7"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_srv.js?v=756d062e"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=d0746e54"></script>
 <script>
 const{$,E,N,toast}=LuxUI;
 /* 차트 위 선물 표시: lux_chart.js 는 현물 체결 ▲▼와 봇 선만 그린다. 선물 표시는 lux_chart.js 가 내주는 공개 길(LuxChart.futPane · LuxChart.futMarks)로
@@ -230,7 +230,7 @@ const RT_KEY='lux_right_tab',SG_KEY='lux_right_seg',FA_KEY='lux_fauto',RTS=['ord
 const fo=()=>!!(cur&&cur[0].ex.cfg.futOn);
 let rtab=ldk(RT_KEY,RTS,'order'),seg=ldk(SG_KEY,['spot','fut'],'fut'),mode=false,tabs0=null;
 /* 전환 2단계: 관리자 스위치(lux_srv_mode)가 켜져 있으면 이 브라우저는 선물을 판정·주문하지 않고 [선물]은 서버 장부만 보여 준다. 기본 꺼짐 */
-let srvM=LuxSrv.on(),svWho=null,svHS=null,svBusy=false,svAt=0,svRes=null;
+let srvM=LuxSrv.on(),svWho=null,svHS=null,svBusy=false,svAt=0,svRes=null,svTk=null,svOld=false;/* svTk: 서버 로그인 token(lux_13). svOld: lux_13 이 아직 없어 옛 섀도 보기(lux_shadow_view)로 읽는 중 */
 /* 스위치 값은 서버 한 곳(lux_09). 첫 판정 전에 한 번 읽고(srvFirst), POLL_MS 마다·다시 보일 때 다시 읽는다. 못 닿으면 마지막 값 유지 */
 const srvFirst=LuxSrv.sync();
 setInterval(()=>{LuxSrv.sync().then(()=>{if(cur&&LuxSrv.on()!==srvM)render()})},LuxSrv.POLL_MS);
@@ -557,23 +557,38 @@ document.addEventListener('click',e=>{if(!mode)return;const t=e.target;
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='o-fee')e.target.dataset.t='1';if(mode&&(i==='o-lev'||i==='o-sl'))renderHint();
  if(mode&&fa&&(i==='fa-mg'||i==='fa-lev'||i==='fa-tp'||i==='fa-sl')){$('fa-err').hidden=true;fa[i.slice(3)]=e.target.value.trim();faSave();$('fa-slwarn').hidden=!LuxSig.slWarn(faEff(fa.lev),fa.sl);faLevNote()}});
 document.addEventListener('change',e=>{if(mode&&fa&&e.target.id==='fa-pre'){$('fa-err').hidden=true;fa.p=e.target.value;fst={};faLast=null;sgSt=null;faSave();sgStep().then(()=>cur&&render());render()}});
-/* ---- 전환 2단계: [서버 장부] 칸. lux_shadow_view 를 읽기만 한다. 비밀번호 확인값은 이 변수(svHS)에만 둔다 ---- */
+/* ---- 전환 2단계: [서버 장부] 칸 (lux_13: 서버 로그인 token → 진짜 장부 id 1 읽기, 60초·보일 때만·바뀐 것 없으면 짧은 답).
+   비밀번호 확인값은 로그인 때 한 번 보내고 버린다. token 은 sessionStorage lux_srv_tok 에만(탭을 닫으면 사라짐).
+   서버에 lux_13 이 아직 없으면(404) 옛 길: 섀도 장부(id 2)를 lux_shadow_view 로 읽는다(확인값은 이 변수 svHS 에만) ---- */
 function srvHtml(){return `<div class="dn ord-note" id="sv-stop">${SRV_STOP} 다시 이 브라우저로 돌리려면 관리자 화면에서 스위치를 끄세요.</div>
- <form id="sv-f" class="row ord-b" autocomplete="off" style="align-items:end"><div style="flex:1;min-width:120px"><label for="sv-p">비밀번호 (서버 장부 확인용)</label><input id="sv-p" type="password" inputmode="numeric" autocomplete="off"></div><button type="submit" id="sv-go">불러오기</button></form>
- <div class="mut ord-note" id="sv-pnote">비밀번호는 저장하지 않습니다. 이 화면을 닫으면 다시 넣어야 합니다.</div>
+ <form id="sv-f" class="row ord-b" autocomplete="off" style="align-items:end"><div style="flex:1;min-width:120px"><label for="sv-p">비밀번호 (서버 로그인)</label><input id="sv-p" type="password" inputmode="numeric" autocomplete="off"></div><button type="submit" id="sv-go">불러오기</button></form>
+ <div class="mut ord-note" id="sv-pnote">비밀번호는 저장하지 않습니다. 한 번 넣으면 이 탭을 닫을 때까지(최대 12시간) 다시 묻지 않습니다.</div>
+ <div class="row ord-b" id="sv-bar" hidden><button type="button" id="sv-re">지금 다시 읽기</button><button type="button" id="sv-out" class="ghost">서버 로그아웃</button></div>
  <div id="sv-msg" class="mut ord-note"></div><div id="sv-body"></div><div class="mut ord-note" id="sv-mode"></div>
- <div class="mut ord-lim">서버가 1분마다 판정해 이 장부를 씁니다. 이 화면은 보여 주기만 합니다. 아래 [거래 이력]·[판단 기록]은 이 브라우저에 남아 있던 기록입니다.</div>`}
-function renderSrv(){const b=$('sv-body');if(!b)return;$('sv-f').style.display=svHS?'none':'';$('sv-pnote').hidden=!!svHS;
- if(svRes&&svRes.j)setHtml(b,LuxSrv.html(LuxSrv.view(svRes.j),{E,U:x=>Lux.fmt('tUSDT',Math.round(Number(x)||0))}));
- {const m=LuxSrv.mode();$('sv-mode').textContent=`전환 스위치(서버) 켜짐 · ${m.by!=null?String(m.by)+' · ':''}마지막 확인 ${m.chk?Math.max(0,Math.round((Date.now()-m.chk)/60000))+'분 전':'—'}${LuxSrv.stale()?' (서버에 오래 못 닿음 — 마지막 값대로 멈춰 있음)':''}`}
- $('sv-msg').textContent=svBusy?'불러오는 중…':svRes&&svRes.e?svRes.e:svHS?'':'비밀번호를 넣으면 서버 장부를 불러옵니다.'}
-async function srvLoad(){if(svBusy||!svHS)return;svBusy=true;renderSrv();
- try{const j=await LuxSrv.load(svWho,svHS);svRes={j};svAt=Date.now()}
- catch(e){svRes={j:svRes&&svRes.j,e:e.message};if(e.code==='pin'||e.code==='locked'||!svRes.j)svHS=null}
+ <div class="mut ord-lim">서버가 1분마다 판정해 이 장부를 씁니다. 이 화면은 보여 주기만 합니다(보일 때만 1분마다 다시 읽음). 아래 [거래 이력]·[판단 기록] 표는 이 브라우저에 남아 있던 기록이고, 서버 판단 기록은 위 칸에 있습니다.</div>`}
+const svU=x=>Lux.fmt('tUSDT',Math.round(Number(x)||0)),svM=x=>M2(Math.round(Number(x)||0)),svUp=p=>{const px=pxNow();return px>0?Lux.futUp(p,px):null};
+function svMine(){const t=LuxSrv.tokGet();return t&&cur&&t.who===cur[1]?t:null}
+function renderSrv(){const b=$('sv-body');if(!b)return;if(!svTk)svTk=svMine();const inn=!!(svTk||svHS);
+ if(svTk&&!svRes&&!svBusy)setTimeout(srvLoad,0);/* 이 탭에 token 이 이미 있으면 바로 읽는다 */
+ $('sv-f').style.display=inn?'none':'';$('sv-pnote').hidden=inn;$('sv-bar').hidden=!inn;$('sv-re').disabled=svBusy;
+ if(svRes&&svRes.j)setHtml(b,svRes.old?LuxSrv.html(LuxSrv.view(svRes.j),{E,U:svU}):LuxSrv.html2(svRes.j,{E,U:svM,P:svU,up:svUp,got:svAt}));else setHtml(b,'');
+ {const m=LuxSrv.mode();$('sv-mode').textContent=`전환 스위치(서버) 켜짐 · ${m.by!=null?String(m.by)+' · ':''}마지막 확인 ${m.chk?Math.max(0,Math.round((Date.now()-m.chk)/60000))+'분 전':'—'}${LuxSrv.stale()?' (서버에 오래 못 닿음 — 마지막 값대로 멈춰 있음)':''}${svRes&&svRes.old?' · 옛 섀도 보기(id 2)':''}`}
+ $('sv-msg').textContent=svBusy?'불러오는 중…':svRes&&svRes.e?svRes.e:inn?'':'비밀번호를 넣으면 서버에 로그인해 장부를 불러옵니다.'}
+async function srvLoad(){if(svBusy)return;if(!svTk)svTk=svMine();if(!svTk&&!svHS)return;svBusy=true;renderSrv();
+ try{if(svTk&&!svOld){const j=await LuxSrv.read(svTk,svRes&&!svRes.old?svRes.j:null);
+    if(j.off){svRes={j:svRes&&svRes.j,old:svRes&&svRes.old,e:'서버 스위치가 꺼졌습니다. 이 브라우저가 다시 판정합니다.'};await LuxSrv.sync()}else svRes={j,old:false}}
+  else{const j=await LuxSrv.load(svWho,svHS);svRes={j,old:true}}svAt=Date.now()}
+ catch(e){svRes={j:svRes&&svRes.j,old:svRes&&svRes.old,e:e.message};if(e.code==='tok')svTk=null;if(e.code==='pin'||e.code==='locked'||!svRes.j){svHS=null;if(e.code!=='net'&&e.code!=='timeout')svTk=null}}
  finally{svBusy=false;if(cur)render()}}
 document.addEventListener('submit',async e=>{if(e.target.id!=='sv-f')return;e.preventDefault();const pin=String($('sv-p').value||'').trim();if(!pin)return toast('비밀번호를 입력하세요.');
- svWho=cur[1];svHS=await Lux.hashPin(svWho,pin);$('sv-p').value='';srvLoad()});
-setInterval(()=>{if(srvM&&svHS&&inFut()&&!document.hidden&&Date.now()-svAt>60000)srvLoad()},10000);
+ svWho=cur[1];const h=await Lux.hashPin(svWho,pin);$('sv-p').value='';svRes=null;
+ try{svTk=await LuxSrv.login(svWho,h);svOld=false}
+ catch(x){if(x.code==='404'){svOld=true;svHS=h}else{svRes={e:x.message};renderSrv();return}}
+ srvLoad()});
+document.addEventListener('click',e=>{const t=e.target;if(t.id==='sv-re')srvLoad();
+ else if(t.id==='sv-out'){LuxSrv.tokSet(null);svTk=null;svHS=null;svRes=null;render()}});
+setInterval(()=>{if(!(srvM&&inFut()&&!document.hidden))return;if((svTk||svHS)&&Date.now()-svAt>LuxSrv.VIEW_MS)srvLoad();else renderSrv()},10000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&srvM&&inFut()&&(svTk||svHS)&&Date.now()-svAt>LuxSrv.VIEW_MS)srvLoad()});
 function choose(id,toDetail){sel=id;if(toDetail){setTab('detail');try{history.replaceState(null,'','#b'+id)}catch(e){}}render()}
 function route(){const m=/^#b(\d+)$/.exec(location.hash);if(m){sel=+m[1];if(mode&&seg!=='spot'){seg='spot';applyView()}setTab('detail')}else setTab(inFut()?rtab:tab)}
 addEventListener('hashchange',()=>{route();if(cur)render()});

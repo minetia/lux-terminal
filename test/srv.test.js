@@ -46,7 +46,7 @@ const R=(status,body)=>async()=>({status,ok:status===200,json:async()=>body});
  ok(e&&e.code==='404'&&/아직/.test(e.message),'서버 함수 없음 → 안내');
  ok(S.POLL_MS<=120000&&S.GRACE_MS>S.POLL_MS,'러너 유예 > 브라우저 확인 간격');
  done1=true;fin()})();
-let done1=false,done2=false;function fin(){if(!(done1&&done2))return;console.log(bad?`srv: ${bad}/${n} 실패`:`srv: ${n}개 모두 통과`);process.exit(bad?1:0)}
+let done1=false,done2=false,done3=false;function fin(){if(!(done1&&done2&&done3))return;console.log(bad?`srv: ${bad}/${n} 실패`:`srv: ${n}개 모두 통과`);process.exit(bad?1:0)}
 
 // 4. 서버 응답 정리
 const now=Date.parse('2026-12-22T14:00:00Z');
@@ -88,3 +88,43 @@ ok(S.err('???').length>0,'모르는 오류도 문구');
  const r=await S.load(1,'a'.repeat(64),F(200,j));
  ok(r.ok&&sent.p_member===1&&sent.p_hash.length===64&&Object.keys(sent).length===2,'보낸 값 '+JSON.stringify(Object.keys(sent)));
  done2=true;fin()})();
+
+// 8. lux_13 서버 로그인·진짜 장부 읽기 (2026-12-23)
+(async()=>{
+ const ses=mem();let sent=null,url=null;const F=(st,b)=>async(u,o)=>{url=u;sent=JSON.parse(o.body);return{status:st,ok:st===200,json:async()=>b}};
+ const TK='ab'.repeat(24),EXP=new Date(Date.now()+3600e3).toISOString();
+ let e=null;try{await S.login(1,'a'.repeat(64),F(404,{}),ses)}catch(x){e=x}
+ ok(e&&e.code==='404','lux_13 없음 → code 404 (옛 길로)');
+ e=null;try{await S.login(1,'a'.repeat(64),F(200,{ok:false,err:'locked'}),ses)}catch(x){e=x}
+ ok(e&&e.code==='locked'&&/막혔/.test(e.message),'잠김 문구');
+ const t=await S.login(1,'a'.repeat(64),F(200,{ok:true,tok:TK,exp:EXP,led:1}),ses);
+ ok(/lux_login_srv$/.test(url)&&sent.p_member===1&&Object.keys(sent).length===2,'로그인 보낸 값 '+JSON.stringify(Object.keys(sent)));
+ ok(S.TOK==='lux_srv_tok'&&S.TOK.startsWith('lux_'),'token 저장 키 lux_');
+ ok(t.t===TK&&S.tokGet(ses).t===TK,'token 은 sessionStorage 에');
+ ok(!ses.d[S.TOK].includes('a'.repeat(64)),'비밀번호 확인값은 저장하지 않음');
+ ok(S.tokGet(ses,Date.now()+7200e3)===null,'만료된 token 은 안 씀');
+ const J={ok:true,sig:'s1',now:'2026-12-23T01:00:00Z',at:'2026-12-23T00:59:30Z',ver:9,ran:'2026-12-23T00:59:40Z',member:{id:1,code:'L001'},fut_on:true,max_lev:20,fee_bp:55,
+  fut_bal:5e9,spot_bal:1e9,fauto:{preset:'srv',on:true,mg:'100',lev:'20',tp:'',sl:'3'},dec:[{at:'2026-12-23T00:45:01Z',act:'enter',side:1,why:'<b>x</b>'}],
+  pos:[{id:7,who:1,st:'open',side:1,lev:20,ep:1e11,qty:1e6,margin:5e8,liq:9.5e10,auto:true},{id:6,who:1,st:'closed',side:-1,lev:20,pnl:1e8,feeIn:1e6,feeOut:1e6,why:'익절'}]};
+ const a=await S.read(t,null,F(200,J),ses);
+ ok(/lux_view$/.test(url)&&sent.p_tok===TK&&sent.p_sig===null&&a.same===false&&a.ver===9,'처음 읽기는 sig 없이');
+ const b=await S.read(t,a,F(200,{ok:true,same:true,sig:'s1',now:'2026-12-23T01:01:00Z',at:'2026-12-23T01:00:30Z',ver:10,ran:'x'}),ses);
+ ok(sent.p_sig==='s1'&&b.same===true&&b.ver===10&&b.pos.length===2&&b.fut_bal===5e9,'같으면 짧은 답 → 지난 값 + 새 시각');
+ e=null;try{await S.read(t,a,F(200,{ok:false,err:'tok'}),ses)}catch(x){e=x}
+ ok(e&&e.code==='tok'&&S.tokGet(ses)===null,'token 끝남 → 지우고 다시 로그인');
+ const h=S.html2(J,{E:x=>String(x).replace(/</g,'&lt;'),U:x=>String(Math.round(x)),up:p=>2.5e7,got:Date.now()-5000,now:Date.parse('2026-12-23T01:00:00Z')});
+ ok(/sv-up/.test(h)&&/\+25000000/.test(h)&&/\+5\.00%/.test(h),'미실현손익·ROE 표시');
+ ok(/러너 20초 전/.test(h)&&/서버 값 \d+초 전 받음/.test(h),'서버 값·러너 몇 초 전');
+ ok(!h.includes('<b>x</b>')&&/진입/.test(h),'판단 기록 글 이스케이프');
+ ok(!/<button|<input/.test(h),'읽기 전용(단추·입력 없음)');
+ const h2=S.html2(J,{E:String,U:String,up:()=>null});ok(/시세 없음/.test(h2),'시세 없으면 시세 없음');
+ let pe=null;try{await S.push('g'.repeat(10),{v:1},null,false,null,F(200,{ok:false,err:'exists',ver:3}))}catch(x){pe=x}
+ ok(pe&&pe.code==='exists','이미 있음 → code exists');
+ const pr=await S.push('g'.repeat(10),{v:1},'L001',true,3,F(200,{ok:true,ver:4,bytes:100}));
+ ok(/lux_ledger_push$/.test(url)&&sent.p_force===true&&sent.p_ver===3&&pr.ver===4,'덮기는 force+ver 를 보냄');
+ pe=null;try{await S.push('g'.repeat(10),{v:1},null,false,null,F(200,{ok:false,err:'on'}))}catch(x){pe=x}
+ ok(pe&&/끄세요/.test(pe.message),'켜짐이면 거절 문구');
+ const rg=await S.realGet('g'.repeat(10),F(200,{ok:true,none:true}));ok(rg.none&&sent.p_full===false,'id 1 보기는 장부 통째 안 받음');
+ pe=null;try{await S.change(true,'L001','g'.repeat(10),F(200,{ok:false,err:'no_real'}),mem())}catch(x){pe=x}
+ ok(pe&&/올리기/.test(pe.message),'id 1 없이 켜기 → 올리기 먼저 문구');
+ done3=true;fin()})();

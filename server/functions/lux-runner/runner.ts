@@ -16,15 +16,21 @@
      5. `lux.run_log` 한 줄, 잠금 풀기, **짧은 응답**
 
    꼭 지키는 것
-   - **`ledger id=2`(섀도)만 쓴다.** `id=1`은 4단계 동안 건드리지 않는다(9장).
+   - 장부 고르기(v19, 주군 결정 2026-12-23): `lux.srv_mode` 를 호출 처음과 판마다 읽는다.
+     못 읽음·꺼짐 → `id=2`(섀도)만. 켜짐 + 5분(GRACE_MS) 지남 → `id=1`(진짜)만, **선물만**(현물 봇 안 돎), id=2 는 돌리지 않음.
+     켜짐 + 5분 안 → 아무 장부도 판정하지 않고 신호로그만. 응답 `led` 에 고른 장부(1|2|0).
    - 시간대는 **Asia/Manila**여야 한다. 아니면 **아무것도 쓰지 않고** 끝낸다(1단계 확인 결과 1번).
    - 엔진·`step.ts`·`lux_load.ts`를 고치지 않는다. 불러 쓰기만 한다. */
 
 import { ready, step, type StepOut } from './_shared/step.ts';
 import { Blocked, TFSEC, confirmed, type Market } from './bybit.ts';
 
-/** 4단계 동안 서버가 쓰는 장부는 섀도뿐이다. */
+/** 섀도 장부 id. 스위치(lux.srv_mode)가 꺼져 있거나 못 읽으면 이것만 쓴다. */
 export const LEDGER_ID = 2;
+/** 진짜 장부 id (v19). 스위치가 켜지고 GRACE_MS 가 지난 뒤에만 쓴다 — 그때는 선물만 돌린다(현물 봇은 아직 브라우저). */
+export const REAL_ID = 1;
+/** 스위치를 켠 뒤 id=1 을 쓰기 전 기다리는 시간. 브라우저 확인 간격 2분 + 여유(전환계획 2단계 3). */
+export const GRACE_MS = 300000;
 export const LOCK = 'runner';
 export const LOCK_SEC = 70;
 export const GATE_HEADER = 'x-lux-gate';
@@ -59,6 +65,8 @@ export interface Db {
   initShadowLedger(s: any): Promise<boolean>;
   /** lux.fauto 에 upsert. member_id(또는 who) 기준. 넣은/갱신한 행 수를 돌려준다. */
   upsertFauto(rows: any[]): Promise<number>;
+  /** 서버 장부 전환 스위치 `lux.srv_mode` id=1. at 은 ms. 표가 없거나 오류면 null (v19) */
+  srvMode(): Promise<{ on: boolean; at: number } | null>;
 }
 
 export type Deps = {
@@ -75,7 +83,20 @@ export type Deps = {
   log?: (m: string) => void;
 };
 
-export type RunOut = { ok: boolean; n?: number; w?: number; skip?: string; err?: string };
+/** led: 이 호출에서 고른 장부 — 1(진짜)·2(섀도)·0(전환 대기, 아무 장부도 판정 안 함). run_log 칸은 늘리지 않고 응답으로만 알린다(v19). */
+export type RunOut = { ok: boolean; n?: number; w?: number; led?: number; skip?: string; err?: string };
+
+/** 스위치 값으로 장부 고르기 (전환계획 2단계 1~5). 순수 함수.
+    - null(못 읽음)·꺼짐 → 2 (id=1 은 절대 안 씀)
+    - 켜짐 + 바꾼 때로부터 GRACE_MS 지남 → 1
+    - 켜짐 + 아직 → 0 (아무 장부도 판정 안 함. 아직 모르는 브라우저가 판정 중일 수 있는 빈 시간 — 겹침은 없다). wait 는 남은 ms */
+export function pickLedger(m: { on: boolean; at: number } | null | undefined, now: number): { id: number; wait: number } {
+  if (!m || typeof m !== 'object' || m.on !== true) return { id: LEDGER_ID, wait: 0 };
+  const at = Number(m.at);
+  if (!isFinite(at)) return { id: LEDGER_ID, wait: 0 };
+  const left = at + GRACE_MS - now;
+  return left <= 0 ? { id: REAL_ID, wait: 0 } : { id: 0, wait: left };
+}
 
 const num = (v: any) => (typeof v === 'number' && isFinite(v)) ? v : null;
 
@@ -183,7 +204,6 @@ export function sameGate(a: string | null | undefined, b: string | null | undefi
 /* ===================== 한 번 돌기 ===================== */
 export async function runOnce(d: Deps): Promise<RunOut> {
   const db = d.db, mk = d.market, t0 = d.now();
-  const ledgerId = d.ledgerId == null ? LEDGER_ID : d.ledgerId;
   const nTicks = d.ticks == null ? TICKS : d.ticks;
   const tickMs = d.tickMs == null ? TICK_MS : d.tickMs;
   const budget = d.budgetMs == null ? BUDGET_MS : d.budgetMs;
@@ -213,21 +233,98 @@ export async function runOnce(d: Deps): Promise<RunOut> {
   const holder = 'runner-' + t0;
   if (!await db.takeLock(LOCK, LOCK_SEC, holder)) return { ok: true, skip: 'lock' };
 
+  /* --- 장부 고르기 (v19, 전환계획 2단계) ---
+     d.ledgerId 가 주어지면(시험) 그것을 쓰고 스위치는 보지 않는다.
+     id=1 을 돌리는 호출에서는 id=2 를 **돌리지 않는다**: lux.sig_state 가 (member_id, tf) 하나뿐이라
+     두 장부가 같이 돌면 한쪽이 처리한 신호를 다른 쪽이 "이미 처리한 신호"로 보고 서로 막는다. */
+  const fixed = d.ledgerId != null;
+  const readMode = async () => { try { return await db.srvMode() } catch (_e) { return null } };   /* 못 읽으면 null → id=1 안 씀 */
+  const pick = fixed ? { id: d.ledgerId as number, wait: 0 } : pickLedger(await readMode(), d.now());
+  const ledgerId = pick.id;
+
   let ticks = 0, wrote = 0, fills = 0, acts = 0, conflicts = 0;
   const errs: string[] = [];
   let blockedNote = '';
+
+  /* no_shadow 블록은 **id=2 전용**이다. id=2 를 돌릴 차례일 때만 본다(블록 중이면 run_log 없이 바로 끝 — 1분마다 쌓이지 않게) */
+  if (ledgerId === LEDGER_ID && !fixed) {
+    let until = 0;
+    try { until = await db.blockedUntil('no_shadow') } catch (_e) { until = 0 }
+    if (until && until > d.now()) {
+      try { await db.freeLock(LOCK) } catch (_e) {}
+      return { ok: true, skip: 'no_shadow', led: LEDGER_ID };
+    }
+  }
+
   try {
     const E = await ready();
+
+    const tfsOf = (fauto: any[]) => {
+      const set = new Set<string>();
+      for (const fa of fauto) {
+        if (!fa || !fa.on) continue;
+        const p = fa.preset != null ? fa.preset : fa.p;
+        if (E.LuxSig.known(p)) set.add(E.LuxSig.preset(p).tf);
+      }
+      if (!set.size) set.add(E.LuxSig.preset(E.LuxSig.DEFAULT).tf);     /* 신호로그는 늘 낸다 */
+      return [...set];
+    };
+
+    /* --- 신호로그 (1분에 한 번 = 러너 한 번에 한 번). 장부와 상관없다 --- */
+    const sigLog = async (fauto: any[]) => {
+      try {
+        const cached = mk.cached();
+        const pres = new Set<string>();
+        for (const fa of fauto) { const p = fa && (fa.preset != null ? fa.preset : fa.p); if (p && E.LuxSig.known(p)) pres.add(E.LuxSig.preName(p)) }
+        pres.add(E.LuxSig.DEFAULT);
+        const rows = sigRows(E, cached, [...pres], Math.floor(d.now() / 1000));
+        if (rows.length) await db.insertSigLog(rows);                    /* (bar_t,tf,preset) 중복은 DB 가 무시한다 */
+        for (const old of await db.sigLogPending(20)) {
+          const arr = cached[old.tf];
+          if (!arr) continue;
+          const post = postOf(old, arr);
+          if (post && (post.r15 != null || post.r60 != null || post.r240 != null)) await db.updateSigLog(old.id, post);
+        }
+      } catch (e: any) { errs.push('신호로그: ' + String(e && e.message || e)) }
+    };
+
+    /* --- 전환 대기(켠 지 5분 안): 아무 장부도 판정하지 않고 봉만 받아 신호로그만 --- */
+    if (ledgerId === 0) {
+      errs.push(`전환 대기 ${Math.ceil(pick.wait / 1000)}초`);
+      const fauto = fixMem(await db.readFauto());
+      try {
+        for (const tf of tfsOf(fauto)) {
+          const r = await mk.bars(tf);
+          if (r.fresh) {
+            const cf = confirmed(r.arr, tf, Math.floor(d.now() / 1000));
+            if (cf.length) await db.insertKlines('spot', tf, cf);
+          }
+        }
+      } catch (e: any) {
+        if (e instanceof Blocked) blockedNote = 'Bybit 403 — 10분 쉽니다.';
+        else errs.push(String(e && e.message || e));
+      }
+      if (!blockedNote) await sigLog(fauto);
+      throw new Done();
+    }
+
     const led = await db.readLedger(ledgerId);
     if (!led) {
-      /* id=2 없음 → 5분 블록(handle에서 체크, run_log 반복 쌓임 방지) */
-      try { await db.setBlock('no_shadow', 300) } catch {}
-      errs.push(`장부(id=${ledgerId})가 없습니다. 섀도 시작을 먼저 하세요.`);
+      if (ledgerId === REAL_ID) {
+        /* id=1 없음 → 쓰지 않는다. no_shadow 블록은 id=2 전용이라 걸지 않는다 */
+        errs.push('id 1 장부 없음 — 서버 장부로 옮기기를 먼저');
+      } else {
+        /* id=2 없음 → 5분 블록(run_log 반복 쌓임 방지) */
+        try { await db.setBlock('no_shadow', 300) } catch {}
+        errs.push(`장부(id=${ledgerId})가 없습니다. 섀도 시작을 먼저 하세요.`);
+      }
       throw new Done();
     }
     let S = led.s, ver = led.ver;
     const fauto = fixMem(await db.readFauto());
     let stRows = fixMem(await db.readSigState());
+    /* id=1 은 선물만(futTick·futBar·futSig). 현물 봇은 부하 분석 뒤 옮긴다(주군 결정 2026-12-23) */
+    const stepOpts = ledgerId === REAL_ID ? { spot: false } : undefined;
 
     /* 쓰기가 성공할 때까지 들고 있는 것 (5장 3-6 · 계획서 "판단 기록은 쓰기가 성공했을 때만") */
     let pend: { dec: any[]; ex: any[]; st: any[] } = { dec: [], ex: [], st: [] };
@@ -241,29 +338,21 @@ export async function runOnce(d: Deps): Promise<RunOut> {
       pend = { dec: [], ex: [], st: [] };
     };
 
-    /** 장부 쓰기 한 번. 성공하면 참. 어긋나면 새로 읽고 **그동안 들고 있던 기록은 버린다.** */
+    /** 장부 쓰기 한 번. 성공하면 참. 어긋나면 새로 읽고 **그동안 들고 있던 기록은 버린다.**
+        신호 상태도 DB 에서 다시 읽는다 — 버린 판의 sig_state 는 DB 에 안 들어갔는데 메모리에만 "처리함"이 남으면
+        다음 판이 그 신호를 "이미 처리한 신호"로 보고 진입을 잃는다(설계 3-3 "쓰기 실패 뒤 신호 상태" 틈, v19). */
     const save = async (s2: any): Promise<boolean> => {
       const v2 = await db.writeLedger(ledgerId, s2, ver, E.eng);
       if (v2 == null) {
         conflicts++;
         const re = await db.readLedger(ledgerId);
-        if (re) { S = re.s; ver = re.ver } 
+        if (re) { S = re.s; ver = re.ver }
+        stRows = fixMem(await db.readSigState());
         drop();
         return false;
       }
       S = s2; ver = v2; wrote++;
       return true;
-    };
-
-    const tfsOf = () => {
-      const set = new Set<string>();
-      for (const fa of fauto) {
-        if (!fa || !fa.on) continue;
-        const p = fa.preset != null ? fa.preset : fa.p;
-        if (E.LuxSig.known(p)) set.add(E.LuxSig.preset(p).tf);
-      }
-      if (!set.size) set.add(E.LuxSig.preset(E.LuxSig.DEFAULT).tf);     /* 신호로그는 늘 낸다 */
-      return [...set];
     };
 
     for (let i = 0; i < nTicks; i++) {
@@ -273,11 +362,22 @@ export async function runOnce(d: Deps): Promise<RunOut> {
       }
       if (d.now() - t0 > budget) break;
 
+      /* --- 판마다 스위치를 다시 본다 (v19). 고를 장부가 바뀌었으면(켜짐→꺼짐, 대기 끝, 읽기 실패 포함)
+             **이 판부터** 판정·장부 쓰기를 멈추고, 지금까지 들고 있던 것만 아래에서 한 번 정리하고 끝낸다(겹침 막기).
+             읽기 실패는 직전 값을 이어 쓰지 않는다 — null → id=2 로 골라져 id=1 이면 멈춘다(안전 쪽). --- */
+      if (i && !fixed) {
+        const now2 = pickLedger(await readMode(), d.now());
+        if (now2.id !== ledgerId) {
+          errs.push(`장부 전환 감지(id ${ledgerId}→${now2.id}) — ${i}판째부터 멈춤`);
+          break;
+        }
+      }
+
       /* --- 시세·봉 --- */
       let tk: any, bars: Record<string, any[]> = {};
       try {
         tk = await mk.ticker();
-        for (const tf of tfsOf()) {
+        for (const tf of tfsOf(fauto)) {
           const r = await mk.bars(tf);
           bars[tf] = r.arr;
           if (r.fresh) {
@@ -303,7 +403,7 @@ export async function runOnce(d: Deps): Promise<RunOut> {
 
       /* --- 한 판 --- */
       let r: StepOut;
-      try { r = step(S, fauto, stRows, bars, tk) } catch (e: any) { errs.push(String(e && e.message || e)); continue }
+      try { r = step(S, fauto, stRows, bars, tk, stepOpts) } catch (e: any) { errs.push(String(e && e.message || e)); continue }
       for (const x of r.errs) errs.push(`[${x.unit}${x.who == null ? '' : ' ' + x.who}] ${x.why}`);
       fills += r.fills.length; acts += r.decisions.length + r.exits.length;
 
@@ -343,20 +443,7 @@ export async function runOnce(d: Deps): Promise<RunOut> {
     }
 
     /* --- 신호로그 (1분에 한 번 = 러너 한 번에 한 번) --- */
-    try {
-      const cached = mk.cached();
-      const pres = new Set<string>();
-      for (const fa of fauto) { const p = fa && (fa.preset != null ? fa.preset : fa.p); if (p && E.LuxSig.known(p)) pres.add(E.LuxSig.preName(p)) }
-      pres.add(E.LuxSig.DEFAULT);
-      const rows = sigRows(E, cached, [...pres], Math.floor(d.now() / 1000));
-      if (rows.length) await db.insertSigLog(rows);                    /* (bar_t,tf,preset) 중복은 DB 가 무시한다 */
-      for (const old of await db.sigLogPending(20)) {
-        const arr = cached[old.tf];
-        if (!arr) continue;
-        const post = postOf(old, arr);
-        if (post && (post.r15 != null || post.r60 != null || post.r240 != null)) await db.updateSigLog(old.id, post);
-      }
-    } catch (e: any) { errs.push('신호로그: ' + String(e && e.message || e)) }
+    await sigLog(fauto);
 
   } catch (e: any) {
     if (!(e instanceof Done)) errs.push(String(e && e.message || e));
@@ -374,7 +461,7 @@ export async function runOnce(d: Deps): Promise<RunOut> {
     });
   } catch (e: any) { if (d.log) d.log('run_log 를 적지 못했습니다: ' + (e && e.message)) }
 
-  return { ok: true, n: ticks, w: wrote };
+  return { ok: true, n: ticks, w: wrote, led: ledgerId };
 }
 
 class Done extends Error {}
@@ -432,11 +519,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
   if (body && body.action === 'shadow_init') return handleShadowInit(body, d);
   if (body && body.action === 'fauto_sync') return handleFautoSync(body, d);
 
-  /* id=2 없어서 블록 중이면 run_log 없이 바로 끝낸다(1분마다 쌓이지 않게) */
-  try {
-    const until = await d.db.blockedUntil('no_shadow');
-    if (until && until > d.now()) return short({ ok: true, skip: 'no_shadow' });
-  } catch (_e) {}
+  /* no_shadow(id=2 없음) 블록은 v19 부터 runOnce 안에서 **id=2 를 돌릴 차례일 때만** 본다 — id=1 은 막지 않는다 */
 
   /* 403 쉬는 중이면 Bybit 를 아예 부르지 않는다 */
   try {

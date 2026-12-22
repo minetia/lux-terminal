@@ -90,18 +90,37 @@ function mkFetch(o) {
 function mkDb(S, opt) {
   opt = opt || {};
   const db = {
-    calls: [], ids: [], writes: 0, conflict: !!opt.conflict,
+    calls: [], ids: [], wIds: [], writes: 0, writes1: 0, conflict: !!opt.conflict, conflictLeft: opt.conflictOnce ? 1 : 0,
     led: { s: clone(S), ver: 7 },
+    /* 진짜 장부 id=1 (v19). opt.real 이 없으면 id=1 은 없다 */
+    led1: opt.real ? { s: clone(opt.real), ver: 3 } : null,
+    nMode: 0,
+    /* lux.srv_mode 가짜: opt.mode 가 함수면 부를 때마다 값을 돌려준다(Error 면 읽기 실패). 없으면 null(못 읽음) */
+    async srvMode() {
+      db.calls.push('srvMode'); db.nMode++;
+      const m = typeof opt.mode === 'function' ? opt.mode(db.nMode, db) : opt.mode;
+      if (m instanceof Error) throw m;
+      return m == null ? null : clone(m);
+    },
     fauto: opt.fauto || [], stRows: [],
     dec: [], ex: [], kl: [], sig: [], runlog: [], blocks: {},
     onVer: opt.onVer || null, slPending: opt.slPending || [],
     async gate() { return opt.gate === undefined ? GATE : opt.gate },
     async takeLock(name, sec, holder) { db.calls.push('takeLock'); db.lockArgs = [name, sec, holder]; return opt.lock === false ? false : true },
     async freeLock(name) { db.calls.push('freeLock') },
-    async readLedger(id) { db.calls.push('readLedger'); db.ids.push(id); if (opt.noLedger) return null; return { s: clone(db.led.s), ver: db.led.ver, eng: null } },
-    async ledgerVer(id) { db.calls.push('ledgerVer'); db.ids.push(id); if (db.onVer) db.onVer(db); return db.led.ver },
+    async readLedger(id) {
+      db.calls.push('readLedger'); db.ids.push(id);
+      if (id === 1) return db.led1 ? { s: clone(db.led1.s), ver: db.led1.ver, eng: null } : null;
+      if (opt.noLedger) return null; return { s: clone(db.led.s), ver: db.led.ver, eng: null };
+    },
+    async ledgerVer(id) { db.calls.push('ledgerVer'); db.ids.push(id); if (id === 1) return db.led1 ? db.led1.ver : null; if (db.onVer) db.onVer(db); return db.led.ver },
     async writeLedger(id, s, fromVer, eng) {
-      db.calls.push('writeLedger'); db.ids.push(id); db.lastEng = eng;
+      db.calls.push('writeLedger'); db.ids.push(id); db.wIds.push(id); db.lastEng = eng;
+      if (id === 1) {
+        if (!db.led1 || fromVer !== db.led1.ver) return null;
+        db.led1 = { s: clone(s), ver: db.led1.ver + 1 }; db.writes1++; return db.led1.ver;
+      }
+      if (db.conflictLeft > 0) { db.conflictLeft--; return null }          /* 첫 쓰기 한 번만 어긋남 */
       if (db.conflict || fromVer !== db.led.ver) return null;
       db.led = { s: clone(s), ver: db.led.ver + 1 }; db.writes++; return db.led.ver;
     },
@@ -163,7 +182,7 @@ const FA = [{ member_id: '2', preset: 'srv', on: true, mg: '200', lev: '5', tp: 
 /* ===================== 러너 한 번 돌리기 (가짜 시계) ===================== */
 async function runWith(RN, MK, db, o) {
   o = o || {};
-  let NOW = T_NOW; const slept = [];
+  let NOW = o.start == null ? T_NOW : o.start; const slept = [];
   db.clock = () => NOW;
   const market = MK.makeMarket({
     fetch: o.fetch, now: () => NOW, sleep: async ms => { NOW += ms; slept.push(ms) },
@@ -188,7 +207,13 @@ async function runWith(RN, MK, db, o) {
   catch (e) { T(false, '러너를 불러오지 못했습니다: ' + (e && e.stack || e)); return done() }
 
   /* ---- 0. 작은 함수들 ---- */
-  T(RN.LEDGER_ID === 2, '러너는 섀도 장부(id=2)만 쓴다');
+  /* v19: 스위치(lux.srv_mode)가 꺼져 있거나 못 읽으면 섀도(id=2)만 — 아래 13번에서 실제 동작을 본다 */
+  T(RN.LEDGER_ID === 2 && RN.REAL_ID === 1, '섀도 id=2, 진짜 id=1 상수');
+  T(RN.GRACE_MS === 300000, '전환 대기 GRACE_MS = 5분');
+  T(RN.pickLedger(null, T_NOW).id === 2, '스위치를 못 읽으면 id=2');
+  T(RN.pickLedger({ on: false, at: 0 }, T_NOW).id === 2, '스위치 꺼짐이면 id=2');
+  T(RN.pickLedger({ on: true, at: T_NOW - 180000 }, T_NOW).id === 0, '켠 지 3분이면 아무 장부도 안 씀');
+  T(RN.pickLedger({ on: true, at: T_NOW - 300000 }, T_NOW).id === 1, '켠 지 딱 5분이면 id=1');
   T(RN.sameGate(GATE, GATE) === true, '같은 비밀값은 통과');
   T(RN.sameGate(GATE, 'g'.repeat(63)) === false, '길이가 다르면 거절');
   T(RN.sameGate(GATE, 'g'.repeat(63) + 'h') === false, '한 글자만 달라도 거절');
@@ -427,6 +452,138 @@ async function runWith(RN, MK, db, o) {
     const j2 = await r2.out.text();
     T(/"skip":"no_shadow"/.test(j2) && db.runlog.length === 1,
       'no_shadow 블록이면 run_log 추가 없이 skip:"no_shadow": ' + j2 + ' / runlog=' + db.runlog.length);
+  }
+
+  /* ---- 13. v19 장부 고르기 (lux.srv_mode) ---- */
+  const ON6 = { on: true, at: T_NOW - 6 * 60000 }, ON3 = { on: true, at: T_NOW - 3 * 60000 }, OFF = { on: false, at: T_NOW - 3600000 };
+  const pxMove = i => String(90000 + (i % 7) * 600);
+  /* A. 못 읽음(null) → id=2 만 */
+  {
+    const db = mkDb(activeWorld(), { fauto: FA, real: activeWorld() });
+    const { out } = await runWith(RN, MK, db, { fetch: mkFetch({ px: pxMove }), ticks: 3 });
+    T(out.led === 2 && db.ids.every(x => x === 2) && db.writes1 === 0, '스위치 못 읽음 → id=2 만 (led=' + out.led + ', ids=' + [...new Set(db.ids)] + ')');
+  }
+  /* A-2. 읽다 오류 → id=2 만 */
+  {
+    const db = mkDb(activeWorld(), { fauto: FA, real: activeWorld(), mode: () => new Error('표 없음') });
+    const { out } = await runWith(RN, MK, db, { fetch: mkFetch({ px: pxMove }), ticks: 3 });
+    T(out.led === 2 && db.ids.every(x => x === 2) && db.writes1 === 0, '스위치 읽기 오류 → id=2 만');
+  }
+  /* B. 꺼짐 → id=2 만 */
+  {
+    const db = mkDb(activeWorld(), { fauto: FA, real: activeWorld(), mode: OFF });
+    const { out } = await runWith(RN, MK, db, { fetch: mkFetch({ px: pxMove }), ticks: 3 });
+    T(out.led === 2 && db.ids.every(x => x === 2) && db.writes1 === 0 && db.writes >= 1, '스위치 꺼짐 → id=2 만 쓴다');
+  }
+  /* C. 켠 지 3분 → 아무 장부도 판정·쓰기 안 함, 신호로그만, err 에 전환 대기 */
+  {
+    const db = mkDb(activeWorld(), { fauto: FA, real: activeWorld(), mode: ON3 });
+    const { out } = await runWith(RN, MK, db, { fetch: mkFetch({ end: SIG_END }), ticks: 3 });
+    T(out.led === 0 && out.n === 0, '켠 지 3분 → led=0, 판정 0 (n=' + out.n + ')');
+    T(!db.calls.includes('readLedger') && !db.calls.includes('writeLedger') && db.dec.length === 0 && db.ex.length === 0 && !db.calls.includes('writeSigState'),
+      '켠 지 3분 → 장부를 읽지도 쓰지도 않는다 — ' + db.calls.join(','));
+    T(db.calls.includes('insertSigLog') && db.sig.length >= 1, '전환 대기 중에도 신호로그는 적는다 (' + db.sig.length + '줄)');
+    T(/전환 대기 120초/.test(String(db.runlog[0] && db.runlog[0].err)), 'run_log.err 에 전환 대기 n초: ' + (db.runlog[0] && db.runlog[0].err));
+  }
+  /* D. 켠 지 6분 → id=1 만, id=2 안 씀, 현물 봇(botTick) 안 돎 */
+  {
+    const real = activeWorld();
+    const db = mkDb(activeWorld(), { fauto: FA, real, mode: ON6 });
+    const { out } = await runWith(RN, MK, db, { fetch: mkFetch({ px: pxMove }), ticks: 6 });
+    T(out.led === 1, '켠 지 6분 → led=1');
+    T(!db.ids.includes(2) && db.writes === 0, 'id=1 을 돌릴 때 id=2 는 읽지도 쓰지도 않는다 — ids ' + [...new Set(db.ids)]);
+    T(db.writes1 >= 1 && db.wIds.every(x => x === 1), 'id=1 장부를 썼다 (' + db.writes1 + '번)');
+    T(real.ex.cfg.botOn === true && real.ex.bots.some(b => b.st === 'on'), '(시험 확인) id=1 장부에 현물 봇이 켜져 있다');
+    T(db.led1.s.ex.botRunAt === undefined && db.led1.s.ex.bt.length === real.ex.bt.length, 'id=1 에서는 현물 봇 botTick 을 돌리지 않는다');
+    T(JSON.stringify(db.led1.s.ex.bots) === JSON.stringify(real.ex.bots), 'id=1 현물 봇 상태가 그대로다');
+    T(db.dec.length >= 1 && db.dec.every(x => x.ledger_id === 1), '판단 기록 ledger_id=1 (' + db.dec.length + '줄)');
+    T(db.runlog[0].bot_fills === 0, 'run_log.bot_fills 0');
+    /* 같은 장부를 섀도로 돌리면 봇이 돈다(위 확인이 헛것이 아님을 보인다) */
+    const db2 = mkDb(activeWorld(), { fauto: FA, mode: OFF });
+    await runWith(RN, MK, db2, { fetch: mkFetch({ px: pxMove }), ticks: 6 });
+    T(Number.isInteger(db2.led.s.ex.botRunAt), '(대조) id=2 에서는 현물 봇이 돈다');
+  }
+  /* D-2. 청산 줄도 ledger_id=1 */
+  {
+    const db = mkDb(activeWorld(), { fauto: FA, real: activeWorld(1, 0.1), mode: ON6 });
+    await runWith(RN, MK, db, { fetch: mkFetch({ px: i => (i <= 2 ? '90000.00' : '88000.00') }), ticks: 4 });
+    T(db.ex.length >= 1 && db.ex.every(x => x.ledger_id === 1), 'exit_log ledger_id=1 (' + db.ex.length + '줄)');
+  }
+  /* E. 돌다가 꺼짐으로 바뀌면 그 판부터 판정·쓰기 멈춤 */
+  {
+    const db = mkDb(activeWorld(), { fauto: FA, real: activeWorld(), mode: k => (k <= 3 ? ON6 : OFF) });
+    const { out } = await runWith(RN, MK, db, { fetch: mkFetch({ px: pxMove }), ticks: 6 });
+    const mi = db.calls.map((c, i) => [c, i]).filter(x => x[0] === 'srvMode').map(x => x[1]);
+    const after = db.calls.slice(mi[3] || 0);
+    T(out.n === 3, '꺼짐을 본 판부터 판정하지 않는다 (판 ' + out.n + ', 바라는 것 3)');
+    T(mi.length === 4, '판마다 스위치를 다시 읽고, 바뀐 뒤엔 더 읽지 않는다 (' + mi.length + '번)');
+    T(after.filter(c => c === 'ledgerVer').length === 0 && after.filter(c => c === 'writeLedger').length <= 1,
+      '바뀐 뒤엔 새 판정 없이 들고 있던 것만 한 번 정리 — ' + after.join(','));
+    T(!db.ids.includes(2) && db.writes === 0, '같은 호출에서 id=2 로 갈아타지 않는다');
+    T(/전환/.test(String(db.runlog[0].err)), 'run_log.err 에 전환 감지를 적는다: ' + db.runlog[0].err);
+  }
+  /* E-2. 돌다가 스위치 읽기가 한 번 실패해도 id=1 쓰기 멈춤(안전 쪽) */
+  {
+    const db = mkDb(activeWorld(), { fauto: FA, real: activeWorld(), mode: k => (k === 3 ? new Error('끊김') : ON6) });
+    const { out } = await runWith(RN, MK, db, { fetch: mkFetch({ px: pxMove }), ticks: 6 });
+    T(out.n === 2 && db.nMode === 3, '스위치 읽기 실패 한 번이면 그 판부터 id=1 멈춤 (판 ' + out.n + ')');
+  }
+  /* F. id=1 이 없으면 아무것도 쓰지 않고 no_shadow 블록도 안 건다 */
+  {
+    const db = mkDb(activeWorld(), { fauto: FA, mode: ON6 });
+    const { out } = await runWith(RN, MK, db, { fetch: mkFetch({ px: pxMove }), ticks: 3 });
+    T(!db.calls.includes('writeLedger') && db.dec.length === 0 && !db.ids.includes(2), 'id=1 없음 → 장부 쓰기 0, id=2 로 가지 않음');
+    T(/id 1 장부 없음 — 서버 장부로 옮기기를 먼저/.test(String(db.runlog[0].err)), 'run_log.err: ' + db.runlog[0].err);
+    T(db.blocks.no_shadow === undefined, 'id=1 없음으로는 no_shadow 블록을 걸지 않는다');
+    T(out.led === 1, '응답 led=1 (고른 장부)');
+  }
+  /* G. no_shadow 블록은 id=2 전용 — 걸려 있어도 id=1 은 돈다 */
+  {
+    const db = mkDb(activeWorld(), { fauto: FA, real: activeWorld(), mode: ON6 });
+    db.blocks.no_shadow = T_NOW + 3600000;
+    const r = await runWith(RN, MK, db, { fetch: mkFetch({ px: pxMove }), ticks: 2, http: true });
+    const j = await r.out.json();
+    T(j.led === 1 && db.writes1 >= 1, 'no_shadow 블록 중에도 id=1 은 돈다: ' + JSON.stringify(j));
+    const db2 = mkDb(activeWorld(), { fauto: FA, mode: OFF });
+    db2.blocks.no_shadow = T_NOW + 3600000;
+    const r2 = await runWith(RN, MK, db2, { fetch: mkFetch({}), ticks: 2, http: true });
+    const j2 = await r2.out.json();
+    T(j2.skip === 'no_shadow' && db2.runlog.length === 0 && !db2.calls.includes('readLedger'), '꺼짐 + no_shadow 블록이면 그대로 skip: ' + JSON.stringify(j2));
+  }
+  /* H. d.ledgerId 가 주어지면 그것이 먼저 */
+  {
+    const db = mkDb(activeWorld(), { fauto: FA, real: activeWorld(), mode: ON6 });
+    let NOW = T_NOW;
+    const market = MK.makeMarket({ fetch: mkFetch({ px: pxMove }), now: () => NOW, sleep: async ms => { NOW += ms } });
+    const out = await RN.runOnce({ db, market, now: () => NOW, sleep: async ms => { NOW += ms }, tzOffset: () => -480, ticks: 2, ledgerId: 2 });
+    T(out.led === 2 && db.ids.every(x => x === 2) && !db.calls.includes('srvMode'), 'ledgerId=2 를 주면 스위치를 보지 않고 id=2');
+  }
+
+  /* ---- 14. step 여섯째 인자 {spot:false} ---- */
+  {
+    const S = activeWorld();
+    const tk = { now: T_NOW, px: 90000 * U, at: T_NOW };
+    const a = ST.step(S, [], [], {}, tk), b = ST.step(S, [], [], {}, tk, { spot: false }), c = ST.step(S, [], [], {}, tk, { spot: true });
+    T(a.ran.includes('botTick') && c.ran.includes('botTick'), '기본·spot:true 는 현물 봇을 돈다: ' + a.ran);
+    T(!b.ran.includes('botTick') && b.S2.ex.botRunAt === undefined, 'spot:false 면 현물 봇을 건너뛴다: ' + b.ran);
+  }
+
+  /* ---- 15. 장부 쓰기가 ver 어긋남이면 신호 상태도 DB 에서 다시 읽는다 (설계 3-3 틈) ---- */
+  {
+    const run = async (opt) => {
+      const db = mkDb(activeWorld(), Object.assign({ fauto: FA }, opt));
+      /* 시계를 신호 창의 마지막(진행 중) 봉 시작 + 20초로 — 그래야 신호가 묵지 않는다 */
+      await runWith(RN, MK, db, { fetch: mkFetch({ end: SIG_END }), ticks: 3, start: FULL[SIG_END].time * 1000 + 20000 });
+      return db;
+    };
+    const base = await run({});
+    const hit = await run({ conflictOnce: true });
+    const enters = db => db.dec.filter(x => x.act === 'enter').length;
+    const opens = db => (db.led.s.ex.pos || []).filter(p => p.st === 'open' && p.who === 2).length;
+    T(hit.calls.filter(c => c === 'readSigState').length >= 2, '어긋난 뒤 sig_state 를 DB 에서 다시 읽는다 (' + hit.calls.filter(c => c === 'readSigState').length + '번)');
+    T(/ver 어긋남 1번/.test(String(hit.runlog[0].err)), '어긋남 1번을 적었다');
+    T(enters(base) >= 1, '(시험 확인) 어긋남이 없으면 이 창에서 진입한다 (' + enters(base) + ')');
+    T(enters(hit) === enters(base) && opens(hit) === opens(base), '첫 쓰기가 어긋나도 그 신호의 진입이 사라지지 않는다 (진입 ' + enters(hit) + '/' + enters(base) + ', 열린 포지션 ' + opens(hit) + '/' + opens(base) + ')');
   }
 
   done();

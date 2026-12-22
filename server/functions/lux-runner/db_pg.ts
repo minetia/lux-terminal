@@ -68,6 +68,17 @@ export function makeDb(sql: any): Db {
       return Number(r.ver);
     },
 
+    /* 서버 장부 전환 스위치(lux_09). 표가 없거나 오류·줄 없음이면 null — 러너는 null 이면 id=1 을 쓰지 않는다(안전 쪽). v19 */
+    async srvMode() {
+      try {
+        const r = await one(sql`select "on", extract(epoch from at) * 1000 as ms from lux.srv_mode where id = 1`);
+        if (!r) return null;
+        const ms = Number(r.ms);
+        if (!isFinite(ms)) return null;
+        return { on: r.on === true, at: ms };
+      } catch (_e) { return null }
+    },
+
     async readFauto() {
       return await sql`select member_id, preset, mg, lev, tp, sl, "on" from lux.fauto`;
     },

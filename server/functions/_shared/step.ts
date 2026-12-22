@@ -1,6 +1,7 @@
 /* step.ts — 러너 "한 판"을 순수 함수로. 계획서 docs/plan-server.md 5장 3-4 · 7장 1단계.
 
-   step(S, fautoRows, stRows, bars, tk) → {S2, decisions, exits, fills, st2, changed, ...}
+   step(S, fautoRows, stRows, bars, tk, opts?) → {S2, decisions, exits, fills, st2, changed, ...}
+   opts.spot === false → ① 현물 봇을 건너뛴다(v19, 진짜 장부 id=1 용). 기본은 셋 다 돈다.
 
    지키는 것
    - **Bybit도 DB도 부르지 않는다.** 시각은 `tk`로만 받는다. `Date.now()`·`Math.random()`을 쓰지 않는다.
@@ -151,7 +152,11 @@ export type StepOut = {
   changed: boolean; touched: boolean; errs: any[]; notes: any[]; ran: string[];
 };
 
-export function step(S: any, fautoRows: any[], stRows: any[], bars: any, tk: any): StepOut {
+/** opts.spot === false 이면 ① 현물 봇 묶음을 건너뛴다(v19 — 진짜 장부 id=1 은 아직 선물만 서버가 돌린다, 주군 결정 2026-12-23).
+    opts 를 안 주거나 spot 이 false 가 아니면 지금과 똑같다. */
+export type StepOpts = { spot?: boolean };
+
+export function step(S: any, fautoRows: any[], stRows: any[], bars: any, tk: any, opts?: StepOpts): StepOut {
   const E = engine(), L = E.Lux;
   if (!isObj(tk) || !Number.isInteger(tk.now)) throw new Error('시각이 없습니다. tk={now,px,at}로 넘기세요.');
   if (!isObj(S)) throw new Error('장부가 없습니다.');
@@ -186,8 +191,8 @@ export function step(S: any, fautoRows: any[], stRows: any[], bars: any, tk: any
   const tkPx = hasPx ? { now: tk.now, px: tk.px, at: tk.at } : null;
   const tag = (list: any[], src: string) => (list || []).map((x: any) => Object.assign({ src }, x));
 
-  /* ---- ① 현물 봇 (브라우저 BotRun.step) ---- */
-  {
+  /* ---- ① 현물 봇 (브라우저 BotRun.step) — spot:false 면 건너뛴다 ---- */
+  if (!(opts && opts.spot === false)) {
     const bots = (cur.ex && cur.ex.bots) || [];
     const sw = !!(cur.ex && cur.ex.cfg && cur.ex.cfg.botOn);
     if (sw && bots.some((b: any) => b.st === 'on')) {
