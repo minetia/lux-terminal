@@ -17,7 +17,14 @@
         (하루 어긋난 날짜가 섀도 장부에 들어가면 4단계 대조가 통째로 깨진다.)
 
    배포할 때 같이 넣어야 하는 것: `lux_sig.js`·`lux_engine.js` 를 `server/functions/_shared/` 로 **복사**한다
-   (`lux_load.ts` 가 './' 에서 먼저 찾는다). 저장소에는 복사본을 두지 않는다 — 원본 한 벌만 둔다. */
+   (`lux_load.ts` 가 './' 에서 먼저 찾는다). 저장소에는 복사본을 두지 않는다 — 원본 한 벌만 둔다.
+
+   v20 (계획서 E:\md\lux\20261223_서버장부_고침.md, 부록 D)
+     - `_shared/cmd.ts` 를 같이 넣는다(명령 적용·visSig). runner.ts 가 './_shared/cmd.ts' 로 부른다.
+     - 헤더 비밀값은 cron_tick(서버→러너)만 보낸다. 브라우저 CORS 에서 x-lux-gate 를 뺐다(runner.ts CORS).
+     - shadow_init·fauto_sync HTTP 동작은 없다(404). 관리자는 SQL lux_adm_shadow·lux_adm_fauto 를 쓴다.
+     - 필요한 SQL: lux_15(pulse)·lux_16(cmd·semi_used)·lux_17(srv_mode.seq) 이 먼저 반영돼 있어야 한다.
+       없으면 tickHead 가 장부만 읽고 명령 0개로 돈다(db_pg.ts). */
 
 /* ── ① 시간대. 다른 것보다 먼저. ── */
 try { (globalThis as any).Deno?.env?.set('TZ', 'Asia/Manila') } catch (_e) { /* 환경값을 못 고치면 runOnce 가 거른다 */ }

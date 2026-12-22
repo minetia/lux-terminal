@@ -4,13 +4,22 @@
    (2단계 결과 — 공개 키로 `Accept-Profile: lux` 를 보내면 406 "Invalid schema: lux". 이 길을 그대로 둔다.)
 
    접속 문자열은 **환경값으로만** 읽는다(`LUX_DB_URL`). 저장소에는 값을 한 글자도 적지 않는다.
-   이 파일은 **Deno 에서만** 불러온다 — node 시험은 `runner.ts` 에 가짜 Db 를 꽂는다. */
+   이 파일은 **Deno 에서만** 불러온다 — node 시험은 `runner.ts` 에 가짜 Db 를 꽂는다.
+
+   v20 (계획서 E:\md\lux\20261223_서버장부_고침.md §0·§4·§5·§10·§11)
+   - tickHead: ledger ver·updated_at + srv_mode(on·at·seq) + 대기 명령 수를 **쿼리 한 번**으로.
+   - writeLedgerTx: 장부·decision·exit_log·sig_state·lux.cmd 결과·lux.semi_used·lux.fauto·lux.pulse 를
+     `sql.begin` **한 트랜잭션**으로. ver 어긋남이면 아무것도 쓰지 않고 null. 던지면 통째로 되돌려진다
+     (커밋 뒤 접속이 끊긴 경우만 "커밋 여부 모름" — 러너가 다시 읽는다).
+   - 뺌: writeLedger·ledgerVer·srvMode·writeSigState·insertDecisions·insertExits(→ tickHead·writeLedgerTx),
+     initShadowLedger·upsertFauto(HTTP 길을 닫음 → SQL lux_adm_shadow·lux_adm_fauto). */
 
 import postgres from 'https://deno.land/x/postgresjs@v3.4.5/mod.js';
-import type { Db, LedgerRow } from './runner.ts';
+import type { Db, LedgerRow, Head, TxIn, CmdRow, CmdDone } from './runner.ts';
 
 export const DB_URL_ENV = 'LUX_DB_URL';          /* 값이 아니라 **이름**이다 */
 export const GATE_NAME = 'lux_runner_gate';
+export const EXPIRED_MSG = '시간이 지나 처리하지 않았습니다 — 다시 보내 주세요';
 
 export function makeSql(url?: string) {
   const u = url || (globalThis as any).Deno?.env?.get(DB_URL_ENV);
@@ -30,8 +39,51 @@ const jnorm = (v: any): any => { if (Array.isArray(v)) return v.map(jnorm); if (
   const o: any = {}; for (const k of Object.keys(v).sort(bcmp)) { if (v[k] !== undefined) o[k] = jnorm(v[k]) } return o };
 export const jsonbText = (s: any) => JSON.stringify(jnorm(JSON.parse(JSON.stringify(s))));
 
+const DEC_COLS = ['member_id', 'ledger_id', 'at', 'bar_t', 'tf', 'preset', 'act', 'side', 'src',
+  'why', 'age', 'el', 'mg', 'blk', 'pos_id', 'note', 'eng'];
+const EXIT_COLS = ['ledger_id', 'member_id', 'pos_id', 'src', 'why', 'px', 'pnl', 'fee', 'side',
+  'ep', 'qty', 'margin', 'at', 'eng'];
+
+const modeOf = (r: any) => {
+  if (!r || r.on === null || r.on === undefined) return null;
+  const ms = Number(r.ms);
+  if (!isFinite(ms)) return null;
+  return { on: r.on === true, at: ms, seq: r.seq == null ? 0 : Number(r.seq) };
+};
+
 export function makeDb(sql: any): Db {
   const one = async (q: Promise<any[]>) => { const r = await q; return r && r[0] };
+
+  /* 트랜잭션 안에서 쓰는 조각들 (tx = sql.begin 이 넘겨주는 것) */
+  const putSigState = async (tx: any, rows: any[]) => {
+    for (const r of rows) {
+      await tx`
+        insert into lux.sig_state (member_id, tf, st, updated_at)
+        values (${String(r.member_id)}, ${String(r.tf)}, ${sql.json(r.st || {})}, now())
+        on conflict (member_id, tf) do update set st = excluded.st, updated_at = now()`;
+    }
+  };
+  const putFauto = async (tx: any, rows: any[]) => {
+    for (const f of rows) {
+      await tx`
+        insert into lux.fauto (member_id, preset, mg, lev, tp, sl, "on", updated_at)
+        values (${String(f.member_id)}, ${String(f.preset || '')}, ${String(f.mg ?? '')}, ${String(f.lev ?? '')},
+                ${String(f.tp ?? '')}, ${String(f.sl ?? '')}, ${!!f.on}, now())
+        on conflict (member_id) do update
+          set preset = excluded.preset, mg = excluded.mg, lev = excluded.lev,
+              tp = excluded.tp, sl = excluded.sl, "on" = excluded."on", updated_at = now()`;
+    }
+  };
+  /** 명령 결과. st='wait' 인 줄만 바꾼다 — 이미 끝난(expired 등) 줄이면 던져서 통째로 되돌린다(장부만 바뀌는 것을 막음) */
+  const putCmds = async (tx: any, cmds: CmdDone[], ver: number, strict: boolean) => {
+    for (const c of cmds) {
+      const r = await tx`
+        update lux.cmd set st = ${c.st}, res = ${sql.json(c.res || {})}, done_at = now(), ver = ${ver}
+         where id = ${c.id} and st = 'wait' returning id`;
+      if (strict && !r.length) throw new Error(`명령 ${c.id} 이 이미 끝나 있어 되돌립니다`);
+    }
+  };
+
   return {
     async gate() {
       const r = await one(sql`select decrypted_secret as v from vault.decrypted_secrets where name = ${GATE_NAME}`);
@@ -55,28 +107,103 @@ export function makeDb(sql: any): Db {
       LC.set(id, { ver: Number(r.ver), ua: String(r.ua), txt: JSON.stringify(r.s), eng: r.eng });
       return { s: r.s, ver: Number(r.ver), eng: r.eng };
     },
-    async ledgerVer(id) {
-      const r = await one(sql`select ver from lux.ledger where id = ${id}`);
-      return r ? Number(r.ver) : null;
-    },
-    async writeLedger(id, s, fromVer, eng) {
-      const r = await one(sql`
-        update lux.ledger set s = ${sql.json(s)}, ver = ver + 1, eng = ${eng}, updated_at = now()
-         where id = ${id} and ver = ${fromVer} returning ver, updated_at::text as ua`);
-      if (!r) { LC.delete(id); return null }
-      LC.set(id, { ver: Number(r.ver), ua: String(r.ua), txt: jsonbText(s), eng });
-      return Number(r.ver);
+
+    /* 판 머리: 쿼리 한 번. 표가 아직 없을 때(lux_16·17 전)는 장부만 읽고 스위치·명령은 따로 조심스럽게(못 읽으면 null·0) */
+    async tickHead(id): Promise<Head> {
+      try {
+        const r = await one(sql`
+          select l.ver, l.updated_at::text as ua,
+                 m."on" as "on", extract(epoch from m.at) * 1000 as ms, m.seq,
+                 (select count(*)::int from lux.cmd where st = 'wait') as ncmd
+            from (select 1) z
+            left join lux.ledger l on l.id = ${id}
+            left join lux.srv_mode m on m.id = 1`);
+        return {
+          ver: r && r.ver != null ? Number(r.ver) : null, ua: r && r.ua != null ? String(r.ua) : null,
+          mode: modeOf(r), nCmd: r ? Number(r.ncmd) || 0 : 0,
+        };
+      } catch (_e) {
+        const l = await one(sql`select ver, updated_at::text as ua from lux.ledger where id = ${id}`);
+        let mode = null;
+        try { mode = modeOf(await one(sql`select "on" as "on", extract(epoch from at) * 1000 as ms from lux.srv_mode where id = 1`)) } catch (_e2) { mode = null }
+        let nCmd = 0;
+        try { const c = await one(sql`select count(*)::int as n from lux.cmd where st = 'wait'`); nCmd = c ? Number(c.n) || 0 : 0 } catch (_e3) { nCmd = 0 }
+        return { ver: l ? Number(l.ver) : null, ua: l ? String(l.ua) : null, mode, nCmd };
+      }
     },
 
-    /* 서버 장부 전환 스위치(lux_09). 표가 없거나 오류·줄 없음이면 null — 러너는 null 이면 id=1 을 쓰지 않는다(안전 쪽). v19 */
-    async srvMode() {
+    async takeCmds(limit): Promise<CmdRow[]> {
+      const rows = await sql`
+        select id, req::text as req, member_id, kind, arg, extract(epoch from at) * 1000 as ms
+          from lux.cmd where st = 'wait' order by id limit ${limit}`;
+      return rows.map((r: any) => ({
+        id: Number(r.id), req: String(r.req), member_id: Number(r.member_id), kind: String(r.kind), arg: r.arg, at: Number(r.ms),
+      }));
+    },
+
+    async semiSeen(rows) {
+      const out: string[] = [];
+      for (const x of rows) {
+        const r = await one(sql`select 1 as y from lux.semi_used where member_id = ${Number(x.member_id)} and key = ${String(x.key)}`);
+        if (r) out.push(String(x.member_id) + '|' + String(x.key));
+      }
+      return out;
+    },
+
+    /* 한 트랜잭션(§0). update 가 0줄이면(ver 어긋남) 아무것도 쓰지 않고 null */
+    async writeLedgerTx(w: TxIn) {
+      let out: { ver: number; ua: string; sv: number } | null;
       try {
-        const r = await one(sql`select "on", extract(epoch from at) * 1000 as ms from lux.srv_mode where id = 1`);
-        if (!r) return null;
-        const ms = Number(r.ms);
-        if (!isFinite(ms)) return null;
-        return { on: r.on === true, at: ms };
-      } catch (_e) { return null }
+        out = await sql.begin(async (tx: any) => {
+          const r = (await tx`
+            update lux.ledger set s = ${sql.json(w.s)}, ver = ver + 1, eng = ${w.eng}, updated_at = now()
+             where id = ${w.id} and ver = ${w.fromVer} returning ver, updated_at::text as ua`)[0];
+          if (!r) return null;
+          const nv = Number(r.ver);
+          if (w.dec.length) await tx`insert into lux.decision ${tx(w.dec, ...DEC_COLS)} on conflict do nothing`;
+          if (w.ex.length) await tx`insert into lux.exit_log ${tx(w.ex, ...EXIT_COLS)}`;
+          await putSigState(tx, w.st);
+          await putCmds(tx, w.cmds, nv, true);
+          if (w.semi.length) {
+            const rows = w.semi.map(x => ({ member_id: Number(x.member_id), key: String(x.key) }));
+            const ins = await tx`insert into lux.semi_used ${tx(rows, 'member_id', 'key')} on conflict do nothing returning key`;
+            if (ins.length !== rows.length) throw new Error('semi_used: 이미 쓴 신호라 되돌립니다');
+          }
+          await putFauto(tx, w.fauto);
+          /* pulse.sv: 보이는 부분 지문(vis)이 다를 때만 올린다(§5) */
+          const p = (await tx`
+            update lux.pulse set sv = sv + 1, vis = ${w.vis}, at = now()
+             where id = 1 and vis is distinct from ${w.vis} returning sv`)[0]
+            || (await tx`select sv from lux.pulse where id = 1`)[0];
+          return { ver: nv, ua: String(r.ua), sv: p ? Number(p.sv) : 0 };
+        });
+      } catch (e) { LC.delete(w.id); throw e }
+      if (!out) { LC.delete(w.id); return null }
+      LC.set(w.id, { ver: out.ver, ua: out.ua, txt: jsonbText(w.s), eng: w.eng });
+      return { ver: out.ver, sv: out.sv };
+    },
+
+    /* 장부가 안 바뀐 명령(실패·fauto)만. 장부 줄을 잠가 ver 가 같을 때만 */
+    async finishCmds(w) {
+      return await sql.begin(async (tx: any) => {
+        const r = (await tx`select ver from lux.ledger where id = ${w.id} for share`)[0];
+        if (!r || Number(r.ver) !== w.fromVer) return null;
+        await putCmds(tx, w.cmds, Number(r.ver), false);
+        await putFauto(tx, w.fauto);
+        return Number(r.ver);
+      });
+    },
+
+    async expireCmds(sec) {
+      const r = await sql`
+        update lux.cmd set st = 'expired', done_at = now(), res = ${sql.json({ msg: EXPIRED_MSG, err: 'expired' })}
+         where st = 'wait' and at < now() - make_interval(secs => ${sec}) returning id`;
+      return r.length;
+    },
+
+    async bumpSv() {
+      const r = await one(sql`update lux.pulse set sv = sv + 1, at = now() where id = 1 returning sv`);
+      return r ? Number(r.sv) : 0;
     },
 
     async readFauto() {
@@ -85,30 +212,7 @@ export function makeDb(sql: any): Db {
     async readSigState() {
       return await sql`select member_id, tf, st from lux.sig_state`;
     },
-    async writeSigState(rows) {
-      for (const r of rows) {
-        await sql`
-          insert into lux.sig_state (member_id, tf, st, updated_at)
-          values (${String(r.member_id)}, ${String(r.tf)}, ${sql.json(r.st || {})}, now())
-          on conflict (member_id, tf) do update set st = excluded.st, updated_at = now()`;
-      }
-    },
 
-    async insertDecisions(rows) {
-      if (!rows.length) return 0;
-      const r = await sql`insert into lux.decision ${sql(rows,
-        'member_id', 'ledger_id', 'at', 'bar_t', 'tf', 'preset', 'act', 'side', 'src',
-        'why', 'age', 'el', 'mg', 'blk', 'pos_id', 'note', 'eng')}
-        on conflict do nothing returning id`;
-      return r.length;
-    },
-    async insertExits(rows) {
-      if (!rows.length) return 0;
-      const r = await sql`insert into lux.exit_log ${sql(rows,
-        'ledger_id', 'member_id', 'pos_id', 'src', 'why', 'px', 'pnl', 'fee', 'side',
-        'ep', 'qty', 'margin', 'at', 'eng')} returning id`;
-      return r.length;
-    },
     async insertKlines(cat, tf, bars) {
       if (!bars.length) return 0;
       const rows = bars.map((b: any) => ({ cat, tf, t: b.time, o: b.open, h: b.high, l: b.low, c: b.close, v: b.volume, to: null }));
@@ -149,32 +253,6 @@ export function makeDb(sql: any): Db {
         values (${name}, now() + make_interval(secs => ${sec}), 'lux-runner', now())
         on conflict (name) do update set lock_until = excluded.lock_until,
                                          holder = excluded.holder, taken_at = excluded.taken_at`;
-    },
-
-    /* shadow_init: id=2 가 없을 때만 만든다. id=1 은 건드리지 않는다. */
-    async initShadowLedger(s) {
-      const r = await one(sql`
-        insert into lux.ledger (id, s, ver, updated_at)
-        values (2, ${sql.json(s)}, 1, now())
-        on conflict (id) do nothing returning id`);
-      return !!r;
-    },
-    async upsertFauto(rows) {
-      if (!rows.length) return 0;
-      let n = 0;
-      for (const row of rows) {
-        await sql`
-          insert into lux.fauto (member_id, preset, mg, lev, tp, sl, "on")
-          values (${String(row.member_id)}, ${String(row.preset || '')},
-                  ${String(row.mg ?? '')}, ${String(row.lev ?? '')},
-                  ${String(row.tp ?? '')}, ${String(row.sl ?? '')},
-                  ${!!row.on})
-          on conflict (member_id) do update
-            set preset = excluded.preset, mg = excluded.mg, lev = excluded.lev,
-                tp = excluded.tp, sl = excluded.sl, "on" = excluded."on"`;
-        n++;
-      }
-      return n;
     },
   };
 }

@@ -87,21 +87,88 @@ function mkFetch(o) {
 }
 
 /* ===================== 가짜 DB ===================== */
+let DBN = 0;
 function mkDb(S, opt) {
   opt = opt || {};
+  const sn = ++DBN;                                  /* ua 가 시험마다 다르게(러너의 "할 일 없음" 기억이 섞이지 않게) */
+  const sameMem = (a, b) => String(a) === String(b);
   const db = {
-    calls: [], ids: [], wIds: [], writes: 0, writes1: 0, conflict: !!opt.conflict, conflictLeft: opt.conflictOnce ? 1 : 0,
+    calls: [], ids: [], wIds: [], headIds: [], writes: 0, writes1: 0, conflict: !!opt.conflict, conflictLeft: opt.conflictOnce ? 1 : 0,
     led: { s: clone(S), ver: 7 },
     /* 진짜 장부 id=1 (v19). opt.real 이 없으면 id=1 은 없다 */
     led1: opt.real ? { s: clone(opt.real), ver: 3 } : null,
-    nMode: 0,
-    /* lux.srv_mode 가짜: opt.mode 가 함수면 부를 때마다 값을 돌려준다(Error 면 읽기 실패). 없으면 null(못 읽음) */
-    async srvMode() {
-      db.calls.push('srvMode'); db.nMode++;
+    nMode: 0, nHead: 0,
+    /* v20: lux.cmd · lux.semi_used · lux.pulse 가짜 */
+    cmd: [], semi: [], pulse: { sv: 0, vis: null }, txLog: [],
+    stThrowLeft: opt.stThrowOnce ? 1 : 0, commitThrowLeft: opt.commitThrowOnce ? 1 : 0,
+    modeNow() {
+      db.nMode++;
       const m = typeof opt.mode === 'function' ? opt.mode(db.nMode, db) : opt.mode;
       if (m instanceof Error) throw m;
       return m == null ? null : clone(m);
     },
+    L(id) { return id === 1 ? db.led1 : (opt.noLedger ? null : db.led) },
+    ua(id) { const l = db.L(id); return l ? 'u' + sn + '-' + id + '-' + l.ver : null },
+    /* lux_cmd_put 흉내: 같은 req 면 기존 줄 그대로(유일) */
+    put(req, member_id, kind, arg) {
+      if (db.cmd.some(c => c.req === req)) return false;
+      db.cmd.push({ id: db.cmd.length + 1, req, member_id, kind, arg: clone(arg || {}), st: 'wait', at: db.clock(), res: null, ver: null });
+      return true;
+    },
+    cmdOf(req) { return db.cmd.find(c => c.req === req) },
+    /* v20 tickHead: ledger ver·ua + srv_mode + 대기 명령 수 — 쿼리 한 번 */
+    async tickHead(id) {
+      db.calls.push('tickHead'); db.headIds.push(id); db.nHead++;
+      if (db.onVer) db.onVer(db);
+      if (opt.onHead) opt.onHead(db.nHead, db);
+      let m = null; try { m = db.modeNow() } catch (_e) { m = null }
+      const l = db.L(id);
+      return { ver: l ? l.ver : null, ua: db.ua(id), mode: m ? { on: m.on, at: m.at, seq: m.seq || 0 } : null, nCmd: db.cmd.filter(c => c.st === 'wait').length };
+    },
+    async takeCmds(limit) {
+      db.calls.push('takeCmds');
+      return db.cmd.filter(c => c.st === 'wait').sort((a, b) => a.id - b.id).slice(0, limit)
+        .map(c => ({ id: c.id, req: c.req, member_id: c.member_id, kind: c.kind, arg: clone(c.arg), at: c.at }));
+    },
+    async semiSeen(rows) { db.calls.push('semiSeen'); return rows.filter(r => db.semi.some(x => sameMem(x.member_id, r.member_id) && x.key === r.key)).map(r => r.member_id + '|' + r.key) },
+    _fauto(rows) { for (const f of rows || []) { db.fauto = db.fauto.filter(x => !sameMem(x.member_id, f.member_id)).concat([clone(f)]) } },
+    _cmds(list, ver) { for (const d of list || []) { const c = db.cmd.find(x => x.id === d.id && x.st === 'wait'); if (c) { c.st = d.st; c.res = clone(d.res); c.ver = ver } } },
+    _dec(rows) { let k = 0; for (const r of rows) { const key = [r.member_id, r.preset, r.tf, r.bar_t, r.src].join('|'); if (db.dec.some(x => x.key === key)) continue; db.dec.push(Object.assign({ key }, r)); k++ } return k },
+    _st(rows) { for (const r of rows) { db.stRows = db.stRows.filter(x => !(String(x.member_id) === String(r.member_id) && x.tf === r.tf)).concat([clone(r)]) } },
+    /* v20 한 트랜잭션: 하나라도 던지면 아무것도 안 들어간다. ver 어긋남이면 null */
+    async writeLedgerTx(w) {
+      db.calls.push('writeLedgerTx'); db.ids.push(w.id); db.wIds.push(w.id); db.lastEng = w.eng;
+      const L = db.L(w.id);
+      if (w.id !== 1 && db.conflictLeft > 0) { db.conflictLeft--; return null }
+      if (!L || (w.id !== 1 && db.conflict) || w.fromVer !== L.ver) return null;
+      if (db.stThrowLeft > 0 && w.st.length) { db.stThrowLeft--; throw new Error('sig_state 쓰기 실패(가짜) — 통째로 되돌림') }
+      for (const r of w.semi || []) if (db.semi.some(x => sameMem(x.member_id, r.member_id) && x.key === r.key)) throw new Error('semi_used 유일 위반(가짜) — 통째로 되돌림');
+      const nv = L.ver + 1;
+      if (w.id === 1) { db.led1 = { s: clone(w.s), ver: nv }; db.writes1++ } else { db.led = { s: clone(w.s), ver: nv }; db.writes++ }
+      const nd = db._dec(w.dec || []);
+      db.ex.push(...(w.ex || []));
+      db._st(w.st || []);
+      db._cmds(w.cmds, nv);
+      for (const r of w.semi || []) db.semi.push(clone(r));
+      db._fauto(w.fauto);
+      if (w.vis !== db.pulse.vis) { db.pulse.sv++; db.pulse.vis = w.vis }
+      db.txLog.push({ id: w.id, ver: nv, cmds: (w.cmds || []).map(c => c.id), dec: nd, st: (w.st || []).length, semi: (w.semi || []).length, fauto: (w.fauto || []).length });
+      if (db.commitThrowLeft > 0) { db.commitThrowLeft--; throw new Error('접속 끊김(가짜) — 커밋은 됐음') }
+      return { ver: nv, sv: db.pulse.sv };
+    },
+    async finishCmds(w) {
+      db.calls.push('finishCmds');
+      const L = db.L(w.id);
+      if (!L || L.ver !== w.fromVer) return null;
+      db._cmds(w.cmds, L.ver); db._fauto(w.fauto);
+      return L.ver;
+    },
+    async expireCmds(sec) {
+      db.calls.push('expireCmds'); let k = 0;
+      for (const c of db.cmd) if (c.st === 'wait' && c.at < db.clock() - sec * 1000) { c.st = 'expired'; c.res = { msg: '시간이 지나 처리하지 않았습니다 — 다시 보내 주세요' }; k++ }
+      return k;
+    },
+    async bumpSv() { db.calls.push('bumpSv'); return ++db.pulse.sv },
     fauto: opt.fauto || [], stRows: [],
     dec: [], ex: [], kl: [], sig: [], runlog: [], blocks: {},
     onVer: opt.onVer || null, slPending: opt.slPending || [],
@@ -113,22 +180,8 @@ function mkDb(S, opt) {
       if (id === 1) return db.led1 ? { s: clone(db.led1.s), ver: db.led1.ver, eng: null } : null;
       if (opt.noLedger) return null; return { s: clone(db.led.s), ver: db.led.ver, eng: null };
     },
-    async ledgerVer(id) { db.calls.push('ledgerVer'); db.ids.push(id); if (id === 1) return db.led1 ? db.led1.ver : null; if (db.onVer) db.onVer(db); return db.led.ver },
-    async writeLedger(id, s, fromVer, eng) {
-      db.calls.push('writeLedger'); db.ids.push(id); db.wIds.push(id); db.lastEng = eng;
-      if (id === 1) {
-        if (!db.led1 || fromVer !== db.led1.ver) return null;
-        db.led1 = { s: clone(s), ver: db.led1.ver + 1 }; db.writes1++; return db.led1.ver;
-      }
-      if (db.conflictLeft > 0) { db.conflictLeft--; return null }          /* 첫 쓰기 한 번만 어긋남 */
-      if (db.conflict || fromVer !== db.led.ver) return null;
-      db.led = { s: clone(s), ver: db.led.ver + 1 }; db.writes++; return db.led.ver;
-    },
     async readFauto() { db.calls.push('readFauto'); return clone(db.fauto) },
     async readSigState() { db.calls.push('readSigState'); return clone(db.stRows) },
-    async writeSigState(rows) { db.calls.push('writeSigState'); for (const r of rows) { db.stRows = db.stRows.filter(x => !(String(x.member_id) === String(r.member_id) && x.tf === r.tf)).concat([clone(r)]) } },
-    async insertDecisions(rows) { db.calls.push('insertDecisions'); let k = 0; for (const r of rows) { const key = [r.member_id, r.preset, r.tf, r.bar_t, r.src].join('|'); if (db.dec.some(x => x.key === key)) continue; db.dec.push(Object.assign({ key }, r)); k++ } return k },
-    async insertExits(rows) { db.calls.push('insertExits'); db.ex.push(...rows); return rows.length },
     async insertKlines(cat, tf, bars) { db.calls.push('insertKlines'); let k = 0; for (const b of bars) { const key = cat + '|' + tf + '|' + b.time; if (db.kl.some(x => x.key === key)) continue; db.kl.push({ key, cat, tf, t: b.time, c: b.close }); k++ } return k },
     async insertSigLog(rows) { db.calls.push('insertSigLog'); let k = 0; for (const r of rows) { const key = [r.bar_t, r.tf, r.preset].join('|'); if (db.sig.some(x => x.key === key)) continue; db.sig.push(Object.assign({ key, id: db.sig.length + 1 }, r)); k++ } return k },
     async sigLogPending(limit) { db.calls.push('sigLogPending'); return clone(db.slPending).slice(0, limit) },
@@ -136,9 +189,6 @@ function mkDb(S, opt) {
     async insertRunLog(row) { db.calls.push('insertRunLog'); db.runlog.push(row) },
     async blockedUntil(name) { return db.blocks[name] || 0 },
     async setBlock(name, sec) { db.calls.push('setBlock'); db.blocks[name] = db.clock() + sec * 1000; db.blockSec = sec },
-    async initShadowLedger(s) { db.calls.push('initShadowLedger'); if (db.shadowExists) return false; db.shadowExists = true; db.shadowS = clone(s); return true },
-    async upsertFauto(rows) { db.calls.push('upsertFauto'); db.fautoInserted = (db.fautoInserted || 0) + rows.length; return rows.length },
-    shadowExists: !!opt.shadowExists,
     clock: () => T_NOW,
   };
   return db;
@@ -278,8 +328,8 @@ async function runWith(RN, MK, db, o) {
     T(out.n === 10, '10판을 돌았다 (' + out.n + ')');
     T(slept.length === 9 && slept.every(x => x === 5000), '판 사이를 5초씩 쉬었다: ' + slept.join(','));
     T(db.writes === 1, '바뀐 것이 없으면 장부를 끝에 **한 번만** 쓴다 (' + db.writes + '번)');
-    const wi = db.calls.map((c, i) => [c, i]).filter(x => x[0] === 'writeLedger').map(x => x[1]);
-    T(wi.length === 1 && wi[0] > db.calls.lastIndexOf('ledgerVer'), '그 한 번은 마지막 판 뒤다');
+    const wi = db.calls.map((c, i) => [c, i]).filter(x => x[0] === 'writeLedgerTx').map(x => x[1]);
+    T(wi.length === 1 && wi[0] > db.calls.lastIndexOf('tickHead'), '그 한 번은 마지막 판 뒤다');
     T(db.runlog.length === 1 && db.runlog[0].ticks === 10 && db.runlog[0].wrote >= 1, 'run_log 한 줄을 적었다');
     T(db.calls[db.calls.length - 1] === 'insertRunLog' && db.calls.includes('freeLock'), '잠금을 풀고 run_log 를 적는다');
     T(db.ids.every(x => x === 2), 'ledger id=1 은 건드리지 않았다');
@@ -293,7 +343,7 @@ async function runWith(RN, MK, db, o) {
   /* ---- 4. ver 가 바뀌면 다시 읽는다 ---- */
   {
     const db = mkDb(quietWorld(), {
-      onVer: d => { if (d.calls.filter(c => c === 'ledgerVer').length === 3 && !d.bumped) { d.bumped = true; d.led = { s: clone(d.led.s), ver: d.led.ver + 5 } } },
+      onVer: d => { if (d.calls.filter(c => c === 'tickHead').length === 3 && !d.bumped) { d.bumped = true; d.led = { s: clone(d.led.s), ver: d.led.ver + 5 } } },
     });
     const { out } = await runWith(RN, MK, db, { fetch: mkFetch({}), ticks: 5 });
     const reads = db.calls.filter(c => c === 'readLedger').length;
@@ -319,7 +369,7 @@ async function runWith(RN, MK, db, o) {
     T(db.writes === 0, '쓰기가 다 실패하면 장부가 저장되지 않는다');
     T(db.dec.length === 0, '장부 쓰기가 실패하면 판단 기록을 **안 쓴다** (' + db.dec.length + '줄)');
     T(db.ex.length === 0, '장부 쓰기가 실패하면 청산 기록을 안 쓴다');
-    T(db.calls.filter(c => c === 'writeSigState').length === 0, '장부 쓰기가 실패하면 sig_state 도 안 쓴다');
+    T(db.stRows.length === 0, '장부 쓰기가 실패하면 sig_state 도 안 쓴다');
     T(/ver 어긋남/.test(String(db.runlog[0] && db.runlog[0].err)), 'run_log.err 에 어긋남을 적는다: ' + (db.runlog[0] && db.runlog[0].err || '').slice(0, 60));
     T(out.ok === true, '그래도 200 으로 끝난다(다음 크론이 이어 간다)');
   }
@@ -417,24 +467,24 @@ async function runWith(RN, MK, db, o) {
     T(/모르는 봉 단위/.test(threw), '모르는 봉 단위는 거절한다: ' + threw);
   }
 
-  /* ---- 12. shadow_init ---- */
-  /* A. 처음 — id=2 없을 때 → {ok:true,already:false,created:1} */
+  /* ---- 12. shadow_init (v20: HTTP 길을 닫았다 — SQL lux_adm_shadow 로. 자세한 것은 R-7) ---- */
+  /* A. 비밀값이 맞아도 shadow_init 은 404, 장부를 만들지 않는다 */
   {
-    const db = mkDb(quietWorld());
+    const db = mkDb(quietWorld(), { noLedger: true });
     const r = await runWith(RN, MK, db, { fetch: mkFetch({}), http: true,
       body: JSON.stringify({ action: 'shadow_init', s: {}, fauto: [{ member_id: '1', preset: 'srv', on: true, mg: '200', lev: '5', tp: '0.6', sl: '0.5' }] }) });
     const j = await r.out.clone().json();
-    T(r.out.status === 200 && j.ok === true && j.already === false && j.created === 1 && j.fauto === 1,
-      'shadow_init 처음: {ok:true,already:false,created:1,fauto:1}: ' + JSON.stringify(j));
+    T(r.out.status === 404 && j.ok === false && db.calls.length === 0,
+      'shadow_init 은 404 이고 DB 를 건드리지 않는다: ' + r.out.status + ' ' + JSON.stringify(j) + ' / ' + db.calls.join(','));
   }
-  /* B. 두 번째 — 이미 있으면 → {ok:true,already:true,created:0} */
+  /* B. 응답이 짧고 장부·fauto 가 들어가지 않는다 */
   {
-    const db = mkDb(quietWorld(), { shadowExists: true });
+    const db = mkDb(quietWorld());
     const r = await runWith(RN, MK, db, { fetch: mkFetch({}), http: true,
       body: JSON.stringify({ action: 'shadow_init' }) });
-    const j = await r.out.clone().json();
-    T(r.out.status === 200 && j.ok === true && j.already === true && j.created === 0,
-      'shadow_init 두 번째: {ok:true,already:true,created:0}: ' + JSON.stringify(j));
+    const t = await r.out.text();
+    T(r.out.status === 404 && t.length < 40 && db.fauto.length === 0 && db.writes === 0,
+      'shadow_init 두 번째도 404, 짧은 답: ' + t);
   }
   /* C. gate 틀리면 shadow_init 도 401 */
   {
@@ -480,7 +530,7 @@ async function runWith(RN, MK, db, o) {
     const db = mkDb(activeWorld(), { fauto: FA, real: activeWorld(), mode: ON3 });
     const { out } = await runWith(RN, MK, db, { fetch: mkFetch({ end: SIG_END }), ticks: 3 });
     T(out.led === 0 && out.n === 0, '켠 지 3분 → led=0, 판정 0 (n=' + out.n + ')');
-    T(!db.calls.includes('readLedger') && !db.calls.includes('writeLedger') && db.dec.length === 0 && db.ex.length === 0 && !db.calls.includes('writeSigState'),
+    T(!db.calls.includes('readLedger') && !db.calls.includes('writeLedgerTx') && db.dec.length === 0 && db.ex.length === 0 && db.stRows.length === 0,
       '켠 지 3분 → 장부를 읽지도 쓰지도 않는다 — ' + db.calls.join(','));
     T(db.calls.includes('insertSigLog') && db.sig.length >= 1, '전환 대기 중에도 신호로그는 적는다 (' + db.sig.length + '줄)');
     T(/전환 대기 120초/.test(String(db.runlog[0] && db.runlog[0].err)), 'run_log.err 에 전환 대기 n초: ' + (db.runlog[0] && db.runlog[0].err));
@@ -513,11 +563,11 @@ async function runWith(RN, MK, db, o) {
   {
     const db = mkDb(activeWorld(), { fauto: FA, real: activeWorld(), mode: k => (k <= 3 ? ON6 : OFF) });
     const { out } = await runWith(RN, MK, db, { fetch: mkFetch({ px: pxMove }), ticks: 6 });
-    const mi = db.calls.map((c, i) => [c, i]).filter(x => x[0] === 'srvMode').map(x => x[1]);
+    const mi = db.calls.map((c, i) => [c, i]).filter(x => x[0] === 'tickHead').map(x => x[1]);
     const after = db.calls.slice(mi[3] || 0);
     T(out.n === 3, '꺼짐을 본 판부터 판정하지 않는다 (판 ' + out.n + ', 바라는 것 3)');
     T(mi.length === 4, '판마다 스위치를 다시 읽고, 바뀐 뒤엔 더 읽지 않는다 (' + mi.length + '번)');
-    T(after.filter(c => c === 'ledgerVer').length === 0 && after.filter(c => c === 'writeLedger').length <= 1,
+    T(after.filter(c => c === 'tickHead').length === 1 && after.filter(c => c === 'writeLedgerTx').length <= 1,
       '바뀐 뒤엔 새 판정 없이 들고 있던 것만 한 번 정리 — ' + after.join(','));
     T(!db.ids.includes(2) && db.writes === 0, '같은 호출에서 id=2 로 갈아타지 않는다');
     T(/전환/.test(String(db.runlog[0].err)), 'run_log.err 에 전환 감지를 적는다: ' + db.runlog[0].err);
@@ -532,7 +582,7 @@ async function runWith(RN, MK, db, o) {
   {
     const db = mkDb(activeWorld(), { fauto: FA, mode: ON6 });
     const { out } = await runWith(RN, MK, db, { fetch: mkFetch({ px: pxMove }), ticks: 3 });
-    T(!db.calls.includes('writeLedger') && db.dec.length === 0 && !db.ids.includes(2), 'id=1 없음 → 장부 쓰기 0, id=2 로 가지 않음');
+    T(!db.calls.includes('writeLedgerTx') && db.dec.length === 0 && !db.ids.includes(2), 'id=1 없음 → 장부 쓰기 0, id=2 로 가지 않음');
     T(/id 1 장부 없음 — 서버 장부로 옮기기를 먼저/.test(String(db.runlog[0].err)), 'run_log.err: ' + db.runlog[0].err);
     T(db.blocks.no_shadow === undefined, 'id=1 없음으로는 no_shadow 블록을 걸지 않는다');
     T(out.led === 1, '응답 led=1 (고른 장부)');
@@ -556,7 +606,7 @@ async function runWith(RN, MK, db, o) {
     let NOW = T_NOW;
     const market = MK.makeMarket({ fetch: mkFetch({ px: pxMove }), now: () => NOW, sleep: async ms => { NOW += ms } });
     const out = await RN.runOnce({ db, market, now: () => NOW, sleep: async ms => { NOW += ms }, tzOffset: () => -480, ticks: 2, ledgerId: 2 });
-    T(out.led === 2 && db.ids.every(x => x === 2) && !db.calls.includes('srvMode'), 'ledgerId=2 를 주면 스위치를 보지 않고 id=2');
+    T(out.led === 2 && db.ids.every(x => x === 2) && !db.headIds.includes(1), 'ledgerId=2 를 주면 스위치를 보지 않고 id=2');
   }
 
   /* ---- 14. step 여섯째 인자 {spot:false} ---- */
@@ -584,6 +634,131 @@ async function runWith(RN, MK, db, o) {
     T(/ver 어긋남 1번/.test(String(hit.runlog[0].err)), '어긋남 1번을 적었다');
     T(enters(base) >= 1, '(시험 확인) 어긋남이 없으면 이 창에서 진입한다 (' + enters(base) + ')');
     T(enters(hit) === enters(base) && opens(hit) === opens(base), '첫 쓰기가 어긋나도 그 신호의 진입이 사라지지 않는다 (진입 ' + enters(hit) + '/' + enters(base) + ', 열린 포지션 ' + opens(hit) + '/' + opens(base) + ')');
+  }
+
+  /* ===================== v20 (계획서 §8 R-1 ~ R-7) ===================== */
+  const SIG_START = FULL[SIG_END].time * 1000 + 20000;      /* 신호 창의 진행 중 봉 시작 + 20초 */
+  const enters2 = db => db.dec.filter(x => x.act === 'enter' && String(x.member_id) === '2').length;
+  const posOf = (s, who) => ((s && s.ex && s.ex.pos) || []).filter(p => p.who === who);
+  const stHas = (db, who, tf) => db.stRows.some(r => String(r.member_id) === String(who) && r.tf === tf);
+  const sigRun = async (opt, ticks) => {
+    const db = mkDb(activeWorld(), Object.assign({ fauto: FA }, opt));
+    const r = await runWith(RN, MK, db, { fetch: mkFetch({ end: SIG_END }), ticks: ticks || 3, start: SIG_START });
+    return Object.assign(db, { out: r.out });
+  };
+
+  /* ---- R-1. 장부 쓰기 성공 + sig_state 쓰기 던짐 → 통째 되돌림, 다음 판에 진입 하나 ---- */
+  {
+    const base = await sigRun({});
+    T(enters2(base) === 1 && stHas(base, 2, '15m'), '(R-1 시험 확인) 던짐이 없으면 진입 1 + sig_state 2|15m 이 남는다 (진입 ' + enters2(base) + ')');
+    const db = await sigRun({ stThrowOnce: true });
+    const opens = posOf(db.led.s, 2).filter(p => p.st === 'open').length;
+    T(enters2(db) === 1, 'R-1 sig_state 쓰기가 던져도 진입 기록은 정확히 1줄 (' + enters2(db) + ')');
+    T(opens === 1 && posOf(db.led.s, 2).length === 1, 'R-1 열린 포지션 정확히 1개(사라지지도 두 번도 아님) (' + opens + ')');
+    T(stHas(db, 2, '15m'), 'R-1 장부에 진입이 있으면 sig_state 에도 그 신호가 처리됨으로 남는다(어긋남 없음)');
+    T(db.txLog.length >= 1 && db.txLog.every(t => !db.calls.includes('writeSigState')), 'R-1 sig_state 는 장부와 한 트랜잭션(writeLedgerTx)으로만 쓴다');
+  }
+
+  /* ---- R-2. writeLedgerTx null → stRows 를 DB 값으로 되돌리고 다음 판 진입이 살아남 ---- */
+  {
+    const db = await sigRun({ conflictOnce: true });
+    T(db.calls.filter(c => c === 'writeLedgerTx').length >= 2, 'R-2 어긋난 뒤 다시 writeLedgerTx 로 쓴다 (' + db.calls.filter(c => c === 'writeLedgerTx').length + '번)');
+    T(db.calls.filter(c => c === 'readSigState').length >= 2, 'R-2 null 뒤 sig_state 를 DB 에서 다시 읽는다');
+    T(enters2(db) === 1 && posOf(db.led.s, 2).filter(p => p.st === 'open').length === 1, 'R-2 다음 판 진입이 살아남는다 (진입 ' + enters2(db) + ')');
+    T(stHas(db, 2, '15m') && db.txLog.length >= 1 && db.txLog[0].st >= 1, 'R-2 진입과 sig_state 가 같은 트랜잭션에 들어갔다');
+  }
+
+  /* ---- R-3. writeLedgerTx 던짐(커밋 여부 모름) → 그 판 종료, 다음 판에서 S·ver·st 다시 읽음 ---- */
+  {
+    const db = await sigRun({ commitThrowOnce: true }, 4);
+    const reads = db.calls.filter(c => c === 'readLedger').length;
+    T(reads >= 2, 'R-3 던진 뒤 장부를 다시 읽는다 (readLedger ' + reads + '번)');
+    T(db.calls.filter(c => c === 'readSigState').length >= 2, 'R-3 던진 뒤 sig_state 도 다시 읽는다');
+    T(enters2(db) === 1 && posOf(db.led.s, 2).length === 1, 'R-3 커밋된 진입은 하나뿐(두 번 들어가지 않음) (진입 ' + enters2(db) + ', 포지션 ' + posOf(db.led.s, 2).length + ')');
+    T(db.out && db.out.ok === true && /장부 쓰기/.test(String(db.runlog[0] && db.runlog[0].err)), 'R-3 run_log.err 에 쓰기 오류를 적고 200 으로 끝: ' + String(db.runlog[0] && db.runlog[0].err).slice(0, 80));
+  }
+
+  /* ---- R-4. 판 중간에 스위치 꺼짐 → 그 판부터 판정 없음, 들고 있던 것 한 번만 씀 ---- */
+  {
+    const ON6b = { on: true, at: T_NOW - 6 * 60000, seq: 3 }, OFFb = { on: false, at: T_NOW, seq: 4 };
+    const db = mkDb(quietWorld(), { real: activeWorld(1), mode: k => (k <= 3 ? ON6b : OFFb) });
+    const { out } = await runWith(RN, MK, db, { fetch: mkFetch({ px: pxMove }), ticks: 6 });
+    const hi = db.calls.map((c, i) => [c, i]).filter(x => x[0] === 'tickHead').map(x => x[1]);
+    const after = db.calls.slice(hi[hi.length - 1]);
+    T(out.n === 3 && hi.length === 4, 'R-4 꺼짐을 본 판부터 판정하지 않는다 (판 ' + out.n + ', tickHead ' + hi.length + ')');
+    T(after.filter(c => c === 'writeLedgerTx').length === 1 && db.writes1 === 1, 'R-4 들고 있던 것(tickAt)만 트랜잭션으로 한 번 쓴다 — ' + after.join(','));
+    T(!after.includes('takeCmds') && !db.ids.includes(2), 'R-4 꺼진 뒤 명령·id=2 로 가지 않는다');
+  }
+
+  /* ---- R-5. 명령 open·close·fauto·semi ---- */
+  {
+    const ON6c = { on: true, at: T_NOW - 6 * 60000, seq: 1 };
+    const db = mkDb(quietWorld(), { real: activeWorld(), mode: ON6c,
+      onHead: (k, d) => {
+        if (k === 3) d.put('r-close', 2, 'close', {});
+        if (k === 4) { d.put('r-fauto', 2, 'fauto', { preset: 'srv', mg: '150', lev: '4', tp: '0.6', sl: '0.5', on: false }); d.put('r-close2', 2, 'close', {}) }
+      } });
+    const OPEN = { side: 1, margin: 100 * U, lev: 5, tpPct: 0, slPct: 0, feeBp: null };
+    db.put('r-open', 2, 'open', OPEN);
+    db.put('r-open', 2, 'open', OPEN);                     /* 같은 req 두 번(두 번 누르기) */
+    await runWith(RN, MK, db, { fetch: mkFetch({}), ticks: 5 });
+    const o = db.cmdOf('r-open'), c = db.cmdOf('r-close'), f = db.cmdOf('r-fauto'), c2 = db.cmdOf('r-close2');
+    T(db.cmd.filter(x => x.req === 'r-open').length === 1 && o.st === 'ok' && Number.isInteger(o.res && o.res.pos), 'R-5 open ok, 같은 req 는 한 줄: ' + JSON.stringify(o && o.res));
+    const p2 = posOf(db.led1 && db.led1.s, 2);
+    T(p2.length === 1, 'R-5 같은 req 두 번이어도 포지션은 하나 (' + p2.length + ')');
+    const txO = db.txLog.find(t => t.cmds.includes(o.id));
+    T(!!txO && txO.ver === o.ver && txO.id === 1, 'R-5 open 결과가 장부 쓰기와 한 트랜잭션(ver ' + (txO && txO.ver) + '=' + o.ver + ')');
+    T(c && c.st === 'ok' && p2[0] && p2[0].st === 'closed' && db.txLog.some(t => t.cmds.includes(c.id)), 'R-5 close ok, 포지션 닫힘');
+    T(db.ex.some(e => e.ledger_id === 1 && e.member_id === '2' && e.why === '수동 청산'), 'R-5 명령 청산도 exit_log 에 한 줄');
+    T(f && f.st === 'ok' && db.fauto.some(x => String(x.member_id) === '2' && x.preset === 'srv' && x.mg === '150' && x.on === false), 'R-5 fauto 명령이 fauto 표에 들어간다: ' + JSON.stringify(db.fauto));
+    T(c2 && c2.st === 'fail' && c2.res && c2.res.msg === '열린 포지션이 없습니다.', 'R-5 실패 문구는 엔진 글 그대로: ' + JSON.stringify(c2 && c2.res));
+    T(db.calls.includes('finishCmds'), 'R-5 장부가 안 바뀐 명령(fauto·실패)은 finishCmds 로 끝낸다');
+  }
+  {
+    /* semi: 서버 봉으로 key 봉이 2봉 안 + 신호 방향이 같을 때만, semi_used 로 한 번만 */
+    const ON6c = { on: true, at: SIG_START - 6 * 60000, seq: 1 };
+    const w = winAt(SIG_END), sb = Sig.build(w, Sig.preset('srv')), sd = sb.sideAt(w.length - 2);
+    const key = 'srv|15m|' + w[w.length - 2].time, old = 'srv|15m|' + w[w.length - 6].time;
+    const db = mkDb(quietWorld(), { real: activeWorld(), mode: ON6c });
+    const SEMI = { side: sd, key, margin: 100 * U, lev: 5, tpPct: 0, slPct: 0 };
+    db.put('s-1', 2, 'semi', SEMI);
+    db.put('s-2', 2, 'semi', SEMI);                         /* 같은 key 다른 req → 두 번째는 거절 */
+    db.put('s-old', 2, 'semi', Object.assign({}, SEMI, { key: old }));
+    await runWith(RN, MK, db, { fetch: mkFetch({ end: SIG_END }), ticks: 3, start: SIG_START });
+    const a = db.cmdOf('s-1'), b = db.cmdOf('s-2'), z = db.cmdOf('s-old');
+    T(sd === 1 || sd === -1, '(R-5 시험 확인) 신호 봉 방향 ' + sd);
+    T(a.st === 'ok' && posOf(db.led1.s, 2).filter(p => p.semi === 1).length === 1, 'R-5 semi ok → 반자동 포지션 하나: ' + JSON.stringify(a.res));
+    T(db.semi.length === 1 && db.semi[0].key === key && db.txLog.some(t => t.cmds.includes(a.id) && t.semi === 1), 'R-5 semi_used 가 장부와 한 트랜잭션');
+    T(b.st === 'fail' && z.st === 'fail', 'R-5 같은 key 두 번째·묵은 key 는 거절: ' + JSON.stringify([b.res, z.res]));
+  }
+
+  /* ---- R-6. 할 일 없음(열린 pos 없음·fauto 꺼짐·명령 없음) → readLedger 0번 ---- */
+  {
+    const ON6d = { on: true, at: T_NOW - 6 * 60000, seq: 1 };
+    const db = mkDb(quietWorld(), { real: activeWorld(), mode: ON6d });
+    await runWith(RN, MK, db, { fetch: mkFetch({}), ticks: 3 });          /* 첫 호출: 한 번 읽고 "할 일 없음"을 기억 */
+    db.calls.length = 0;
+    const r2 = await runWith(RN, MK, db, { fetch: mkFetch({}), ticks: 3 });
+    T(db.calls.filter(c => c === 'readLedger').length === 0, 'R-6 할 일 없으면 readLedger 0번 — ' + db.calls.join(','));
+    T(!db.calls.includes('writeLedgerTx') && r2.out.ok === true && r2.out.led === 1, 'R-6 쓰지도 않고 ok 로 끝 (led ' + r2.out.led + ')');
+    /* 명령이 오면 그때 읽는다 */
+    db.calls.length = 0;
+    db.put('r6-open', 2, 'open', { side: -1, margin: 100 * U, lev: 3, tpPct: 0, slPct: 0, feeBp: null });
+    await runWith(RN, MK, db, { fetch: mkFetch({}), ticks: 2 });
+    T(db.calls.includes('readLedger') && db.cmdOf('r6-open').st === 'ok', 'R-6 명령이 있으면 읽고 처리한다');
+  }
+
+  /* ---- R-7. CORS 에 x-lux-gate 없음, shadow_init·fauto_sync HTTP 막힘 ---- */
+  {
+    const ah = String(RN.CORS && RN.CORS['access-control-allow-headers'] || '');
+    T(!/x-lux-gate/i.test(ah) && /content-type/.test(ah), 'R-7 CORS allow-headers 에 x-lux-gate 가 없다: ' + ah);
+    for (const act of ['shadow_init', 'fauto_sync']) {
+      const db = mkDb(quietWorld());
+      const r = await runWith(RN, MK, db, { fetch: mkFetch({}), http: true,
+        body: JSON.stringify({ action: act, s: {}, fauto: [{ member_id: '1', preset: 'srv', on: true, mg: '200', lev: '5', tp: '0.6', sl: '0.5' }] }) });
+      T(r.out.status === 404 || r.out.status === 400, 'R-7 ' + act + ' HTTP 는 404·400 (받은 것 ' + r.out.status + ')');
+      T(!db.calls.includes('initShadowLedger') && !db.calls.includes('upsertFauto') && !db.calls.includes('takeLock'), 'R-7 ' + act + ' 는 아무것도 하지 않는다 — ' + db.calls.join(','));
+    }
   }
 
   done();

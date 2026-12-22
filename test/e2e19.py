@@ -80,7 +80,7 @@ with sync_playwright() as p:
     M.goto(U+'convert.html');M.wait_for_selector('#bal:not(:empty)')
     M.evaluate("(async()=>{const t=Date.now();await app.run(s=>Lux.convert(s,1,Lux.quote(s,1,'LUX','tUSDT',2000000,{btc:null,now:t}),t+1),'')})()")
     M.wait_for_function("Lux.exBal(app.S,1,'spot','tUSDT')>1000000000")
-    A.evaluate("app.run(s=>Lux.futSwitch(s,true),'')");A.wait_for_function("app.S.ex.cfg.futOn===true")
+    admhelp.runk_def(A);A.evaluate("runK(s=>Lux.futSwitch(s,true),'')");A.wait_for_function("app.S.ex.cfg.futOn===true")
     A.fill('#fmax','10');A.fill('#ffee','0.080');A.click('#fcf button')
     A.wait_for_function("app.S.ex.cfg.maxLev===10&&app.S.ex.cfg.futFeeBp===80",timeout=15000)
     M.evaluate("app.run(s=>Lux.xfer(s,1,'s2f',500000000),'')")

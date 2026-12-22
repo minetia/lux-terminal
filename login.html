@@ -5,6 +5,15 @@
 <div class="band">시험용 · 실제 자산이 아닙니다</div>
 <div class="hd"><div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#f0b90b"/><path d="M9 7h4v14h10v4H9z" fill="#181a20"/></svg><span>LUX <b>Terminal</b></span></div></div>
 <main class="wrap" style="max-width:460px"><div class="stack">
+<section class="card" id="gcard" aria-label="구글 로그인"><h2 style="margin:0 0 6px">구글로 로그인</h2>
+<div class="mut" style="font-size:12px;margin-bottom:8px">서버 장부와 휴대폰은 구글 로그인을 씁니다. 관리자가 회원과 연결해 둔 계정만 들어갈 수 있습니다.</div>
+<button type="button" id="gg" class="full" style="display:flex;align-items:center;justify-content:center;gap:8px"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path fill="#4285f4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.7H9v3.3h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z"/><path fill="#34a853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.7H.9v2.3A9 9 0 0 0 9 18z"/><path fill="#fbbc05" d="M3.9 10.8a5.4 5.4 0 0 1 0-3.5V5H.9a9 9 0 0 0 0 8.1z"/><path fill="#ea4335" d="M9 3.6c1.3 0 2.5.5 3.5 1.4l2.6-2.6A9 9 0 0 0 .9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z"/></svg><span>Google로 로그인</span></button>
+<form id="mfa" hidden autocomplete="off" style="margin-top:10px"><label for="otp" style="margin-top:0">인증 앱 6자리 (관리자 2단계 확인)</label>
+<input id="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456" autocomplete="one-time-code" required>
+<button id="otpgo" class="full" style="margin-top:6px">확인</button></form>
+<p id="gmsg" role="status" style="min-height:1.2em;font-size:13px;margin:8px 0 0"></p>
+<button type="button" id="gout" class="g" hidden style="margin-top:4px">구글 로그아웃</button>
+</section>
 <div class="card warn"><h1>시험용 로그인: 보안이 없습니다</h1><div class="mut" style="margin-top:6px">이 화면은 시험 전용입니다. 실제 계정·비밀번호를 넣지 마세요. 시험 회원 코드(예: L003)와 시험용 비밀번호 4자리만 씁니다. 처음 비밀번호는 0000입니다.</div></div>
 <form class="card" id="f" autocomplete="off">
 <label for="c" style="margin-top:0">회원 코드</label><input id="c" placeholder="L003" maxlength="8" required>
@@ -32,12 +41,38 @@
 </div>
 </details>
 </div></main><div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script><script src="lux_auth.js?v=1451905e"></script>
 <script>
 const $=i=>document.getElementById(i);
 const app=LuxStore.app(()=>{},m=>{$('err').textContent=m});
-if(LuxStore.login.get())location.replace('main.html');
+let NEXT=LuxAuth.safeNext(new URLSearchParams(location.search).get('next'));
+const SP=new URLSearchParams(location.search+'&'+location.hash.replace(/^#/,'')),BACK=SP.has('code')||SP.has('error');
+if(LuxStore.login.get()&&!BACK)location.replace(NEXT);
 app.boot();
+/* ---- 구글 로그인 (lux_auth.js). 오류 문구에는 code 만 담는다 ---- */
+const GERR={denied:'구글 로그인을 취소했거나 거절되었습니다.',pkce:'로그인을 시작한 정보가 없습니다(다른 탭에서 시작했거나 이미 쓴 주소). 다시 눌러 주세요.',state:'로그인을 시작한 지 10분이 넘었습니다. 다시 눌러 주세요.',
+ http:'서버가 로그인을 받지 않았습니다. 다시 눌러 주세요.',net:'서버에 닿지 못했습니다. 인터넷을 확인해 주세요.',auth:'구글 로그인이 끝났습니다. 다시 로그인해 주세요.'};
+const gmsg=(t,cls)=>{const m=$('gmsg');m.textContent=t||'';m.className=cls||''};
+const gerr=c=>gmsg((GERR[c]||'구글 로그인을 마치지 못했습니다.')+' (code: '+c+')','dn');
+$('gg').onclick=async()=>{$('gg').disabled=true;gmsg('구글로 이동합니다…');try{await LuxAuth.start({next:NEXT})}catch(e){$('gg').disabled=false;gerr('net')}};
+$('gout').onclick=async()=>{$('gout').disabled=true;await LuxAuth.signOut();$('gout').hidden=true;$('mfa').hidden=true;$('gout').disabled=false;gmsg('구글에서 로그아웃했습니다.')};
+async function gEnter(){const s=LuxAuth.session();if(!s)return;
+ $('gout').hidden=false;gmsg('구글 계정을 확인하는 중…');
+ const m=await LuxAuth.me(null,{force:true});
+ if(!m.ok){gerr(m.code||'http');if(m.code==='auth')$('gout').hidden=true;return}
+ if(!m.member){gmsg('아직 회원과 연결되지 않았습니다. 관리자에게 알려 주세요.','dn');return}
+ if(m.needAal2){$('mfa').hidden=false;gmsg(m.member.code+' · 관리자 계정은 인증 앱 6자리를 한 번 더 확인합니다.');$('otp').focus();return}
+ LuxStore.login.set(m.member.id);gmsg(m.member.code+' 로 들어갑니다…','up');location.replace(NEXT)}
+$('mfa').onsubmit=async e=>{e.preventDefault();const c=$('otp').value.trim();
+ if(!/^\d{6}$/.test(c)){gmsg('숫자 6자리를 넣어 주세요.','dn');return}
+ $('otpgo').disabled=true;
+ try{let fs;try{fs=await LuxAuth.factors()}catch(x){gerr(x.code||'http');return}
+  const f=fs.find(x=>x.status==='verified');if(!f){gmsg('등록된 인증 앱이 없습니다. 관리자에게 알려 주세요.','dn');return}
+  const r=await LuxAuth.mfaVerify(f.id,c);
+  if(!r.ok){$('otp').value='';if(r.code==='bad')gmsg('6자리가 맞지 않습니다. 인증 앱의 새 숫자를 넣어 주세요. (code: bad)','dn');else gerr(r.code||'http');return}
+  await gEnter()}finally{$('otpgo').disabled=false}};
+(async()=>{if(BACK){const r=await LuxAuth.finish();if(!r.ok){if(r.code!=='no_code')gerr(r.code);return}NEXT=r.next||NEXT}
+ await gEnter()})();
 $('f').onsubmit=async e=>{e.preventDefault();$('err').textContent='';$('go').disabled=true;
  try{if(!app.S)await app.boot();await app.sync();const id=await Lux.login(app.S,$('c').value,$('p').value);LuxStore.login.set(id);location.replace('main.html')}
  catch(x){$('err').textContent=x.message;$('p').value=''}finally{$('go').disabled=false}};

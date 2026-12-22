@@ -5,7 +5,7 @@
 <div id="hd"></div>
 <main class="wrap"><div class="grid">
 <section class="card g-total" aria-label="총 자산"><h2>총 자산 <span class="mut">(시험 · 원화와 시험 USDT 환산)</span></h2>
-<div class="big tot-krw" id="tk">—</div><div class="tot-usd" id="tu">—</div>
+<div class="big tot-krw" id="tk">—</div><div class="tot-usd" id="tu">—</div><div class="mut" id="tsrc" hidden>선물: 서버 장부 · 현물: 이 브라우저</div>
 <div class="split"><div><small>현물 계정</small><b id="sk">—</b><span id="su">—</span></div><div><small>선물 계정</small><b id="fk">—</b><span id="fu">—</span></div><div id="bx"><small>봇 계정</small><b id="bk">—</b><span id="bu">—</span></div></div>
 <div class="mix" id="mix" hidden></div><div class="mixl" id="mixl"></div>
 <div class="note" id="tnote" hidden></div></section>
@@ -24,7 +24,7 @@
 <section class="card g-recent" aria-label="최근 내역"><h2>최근 내역</h2><div id="recent"></div><div class="mut" id="rnone" hidden>아직 내역이 없습니다.</div><a class="more" href="history.html" id="all">전체 보기 →</a></section>
 </div></main>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script><script src="lux_ui.js?v=8dddbf2c"></script><script src="lux_bot_run.js?v=d0600ba7"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_srv.js?v=5c005d84"></script><script src="lux_ui.js?v=daea3cd6"></script><script src="lux_bot_run.js?v=d0600ba7"></script>
 <script>
 const{$,E,N,fa}=LuxUI;
 const usd2=u=>(Math.floor(u/10000)/100).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -38,8 +38,9 @@ function renderPx(){renderCoins();const b=LuxUI.price(),t=LuxUI.ticker(),a=LuxUI
  $('px-hi').textContent=b&&t&&t.hi!=null?t.hi.toLocaleString('en-US',{minimumFractionDigits:2})+'':'—';$('px-lo').textContent=b&&t&&t.lo!=null?t.lo.toLocaleString('en-US',{minimumFractionDigits:2})+'':'—';
  $('px-age').textContent=b?`${a}초 전 갱신`:'연결 끊김 · 다시 시도 중'}
 function render(){if(!cur)return;const[S,id]=cur,cf=S.ex.cfg,btc=LuxUI.price(),v=LuxUI.value(S,id,btc);
- $('tk').textContent='≈ '+N(v.totK)+'원';$('tu').textContent='≈ '+usd2(v.totU)+' 시험 USDT';
- $('sk').textContent=N(v.spotK)+'원';$('su').textContent=usd2(v.spotU)+' 시험 USDT · LUX·USDT·BTC';$('fk').textContent=N(v.futK)+'원';$('fu').textContent=usd2(v.futU)+' 시험 USDT · USDT만';
+ const sv=svMine(id);if(sv){const fb=Math.trunc(Number(sv.fut_bal)),fk=Number(BigInt(fb)*BigInt(cf.krwPerUsdt)/1000000n);v.totK+=fk-v.futK;v.totU+=fb-v.futU;v.futK=fk;v.futU=fb}
+ $('tk').textContent='≈ '+N(v.totK)+'원';$('tsrc').hidden=!sv;$('tu').textContent='≈ '+usd2(v.totU)+' 시험 USDT';
+ $('sk').textContent=N(v.spotK)+'원';$('su').textContent=usd2(v.spotU)+' 시험 USDT · LUX·USDT·BTC';$('fk').textContent=N(v.futK)+'원';$('fu').textContent=usd2(v.futU)+' 시험 USDT · '+(sv?'(서버 장부)'+(Date.now()-svAt>180000?' · 늦음':''):'USDT만');$('fu').classList.toggle('srvb',!!sv);
  const nt=$('tnote'),lostSat=v.sb+v.botS;nt.hidden=!(!btc&&lostSat>0);nt.textContent=`BTC 가격 없음: 시험 BTC ${Lux.fmt('tBTC',lostSat)}가 총 자산에서 빠져 있습니다.`;
  $('bk').textContent=N(v.botK)+'원';$('bu').textContent=Lux.fmt('tUSDT',v.botC)+' 시험 USDT'+(v.botS>0?' · BTC '+Lux.fmt('tBTC',v.botS):'')+` · 봇 ${v.botN}개`;
  $('t-bot-s').textContent=(S.ex.bots||[]).some(b=>b.who===id&&b.st==='on')?`켜진 봇 ${(S.ex.bots||[]).filter(b=>b.who===id&&b.st==='on').length}개`:'분할매수 · 그리드';
@@ -57,6 +58,12 @@ function render(){if(!cur)return;const[S,id]=cur,cf=S.ex.cfg,btc=LuxUI.price(),v
  $('td-n').textContent=N(tc.length);$('td-u').textContent=N(used);$('td-r').textContent=mxd>0?N(Math.max(0,mxd-used))+' LUX':'한도 없음';$('td-m').hidden=!(mxd>0);$('td-b').style.width=mxd>0?Math.min(100,used/mxd*100)+'%':'0';
  $('pxline').textContent=btc?`BTC 현재가: Bybit 공개 시세 · ${age}초 전`:'BTC 현재가: Bybit 시세를 받지 못했습니다 (가격 없음)';
  const rows=LuxUI.history(S,id).slice(0,5);$('recent').innerHTML=rows.map(h=>LuxUI.recHtml(S,id,h)).join('');$('rnone').hidden=rows.length>0}
+/* 서버 장부(srvM)이고 구글 세션이 있으면 선물 계정 칸은 서버 fut_bal 을 보인다. 부르는 것은 계약된 LuxSrv.view 뿐(읽기만) */
+let SV=null,svAt=0,svBusy=false;
+const srvM=()=>{try{return typeof LuxSrv!=='undefined'&&typeof LuxSrv.on==='function'&&LuxSrv.on()===true&&typeof LuxAuth!=='undefined'&&!!LuxAuth.session()}catch(e){return false}};
+const svMine=id=>{if(!SV||!srvM())return null;const m=SV.member;if(m&&m.id!=null&&Number(m.id)!==id)return null;return Number.isFinite(Number(SV.fut_bal))?SV:null};
+async function svPull(){if(svBusy||document.hidden)return;if(!srvM()){if(SV){SV=null;render()}return}svBusy=true;
+ try{const v=await LuxSrv.view(SV);if(v&&typeof v==='object'&&v.fut_bal!=null&&Number.isFinite(Number(v.fut_bal))){SV=v;svAt=Date.now()}}catch(e){}finally{svBusy=false}render()}
 const app=LuxUI.boot({title:null,draw:(S,id)=>{cur=[S,id];render()}});
-if(app){BotRun.start(app);const poll=async()=>{await Promise.all([LuxUI.fetchBybit(),LuxUI.fetchCoins()]);await BotRun.step();render()};poll();setInterval(poll,BotRun.TICK);setInterval(render,1000)}
+if(app){svPull();setInterval(svPull,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)svPull()});BotRun.start(app);const poll=async()=>{await Promise.all([LuxUI.fetchBybit(),LuxUI.fetchCoins()]);await BotRun.step();render()};poll();setInterval(poll,BotRun.TICK);setInterval(render,1000)}
 </script></body></html>

@@ -13,6 +13,9 @@ def run():
     with sync_playwright() as pw:
         br=pw.chromium.launch()
         cx=br.new_context()
+        # 진짜 Supabase 는 부르지 않는다(반영 묶음 밖). 서버 응답은 "꺼짐"으로 가짜 처리.
+        cx.route('**/*.supabase.co/**',lambda r: r.fulfill(status=200,content_type='application/json',
+            body='{"ok":true,"on":false,"c":0,"s":0,"q":0,"mq":0,"at":null,"log":[]}'))
         P=cx.new_page()
         errs=[]
         P.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
@@ -45,11 +48,11 @@ def run():
             P.wait_for_selector('.msec[data-sec="server"]:not([hidden])',timeout=3000)
             assert P.is_visible('#srv-start'),'srv-start 단추가 없습니다'
 
-            # 7. [서버 섀도 시작] 클릭 → toast
-            P.click('#srv-start')
-            toast=P.wait_for_selector('#toast:not([hidden])',timeout=3000)
-            txt=toast.text_content()
-            assert '아직 배포되지 않았습니다' in txt,f'toast 내용이 맞지 않습니다: {txt}'
+            # 7. 구글 관리자 세션이 없으면 [서버 섀도 시작]은 잠기고 안내가 보인다(화면 자체는 PIN 관리자로 열림)
+            P.wait_for_function("document.getElementById('srv-start').disabled===true",timeout=5000)
+            sv=P.query_selector('.msec[data-sec="server"]')
+            gb=[b for b in sv.query_selector_all('.gbn') if b.is_visible()]
+            assert gb and '구글 관리자 로그인이 필요합니다' in gb[0].text_content(),'서버 섹션에 구글 로그인 안내가 없습니다'
 
             # 8. 뒤로(hashchange) → member로 돌아가는지
             P.evaluate("location.hash='#member'")

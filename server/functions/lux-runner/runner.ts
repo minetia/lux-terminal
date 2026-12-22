@@ -20,9 +20,20 @@
      못 읽음·꺼짐 → `id=2`(섀도)만. 켜짐 + 5분(GRACE_MS) 지남 → `id=1`(진짜)만, **선물만**(현물 봇 안 돎), id=2 는 돌리지 않음.
      켜짐 + 5분 안 → 아무 장부도 판정하지 않고 신호로그만. 응답 `led` 에 고른 장부(1|2|0).
    - 시간대는 **Asia/Manila**여야 한다. 아니면 **아무것도 쓰지 않고** 끝낸다(1단계 확인 결과 1번).
-   - 엔진·`step.ts`·`lux_load.ts`를 고치지 않는다. 불러 쓰기만 한다. */
+   - 엔진·`step.ts`·`lux_load.ts`를 고치지 않는다. 불러 쓰기만 한다.
+
+   v20 (계획서 E:\md\lux\20261223_서버장부_고침.md §0·§4·§5·§6)
+   - 판마다: `tickHead`(ver·ua·스위치·대기 명령 수, 쿼리 한 번) → 필요하면 `takeCmds(5)` → `applyCmds`(명령 먼저)
+     → `step()` → 장부가 바뀌었으면 `writeLedgerTx`(장부·판단·청산·sig_state·명령 결과·semi_used·fauto·pulse 한 트랜잭션),
+     안 바뀌었는데 끝낼 명령이 있으면 `finishCmds`.
+   - writeLedgerTx 가 null(ver 어긋남)이거나 던지면 S·ver·stRows(+fauto)를 **DB 에서 다시 읽고** pend 를 버린다.
+     던졌으면 그 판을 끝내고 다음 판에서 tickHead 부터 다시 한다(커밋 여부를 모르니 DB 가 정답).
+   - 호출 처음에 `expireCmds(300)`. 신호로그를 넣거나 고쳤으면 `bumpSv()`.
+   - 할 일이 없으면(열린 포지션 없음·현물 봇 없음·fauto 꺼짐·명령 없음, 그리고 지난번과 같은 ver·ua) 장부를 읽지 않는다.
+   - shadow_init·fauto_sync HTTP 길은 닫았다(SQL lux_adm_shadow·lux_adm_fauto 로). CORS 에서 x-lux-gate 를 뺐다. */
 
 import { ready, step, type StepOut } from './_shared/step.ts';
+import { applyCmds, visSig, type CmdRow, type CmdDone, type CmdOut } from './_shared/cmd.ts';
 import { Blocked, TFSEC, confirmed, type Market } from './bybit.ts';
 
 /** 섀도 장부 id. 스위치(lux.srv_mode)가 꺼져 있거나 못 읽으면 이것만 쓴다. */
@@ -39,21 +50,27 @@ export const TICKS = 10, TICK_MS = 5000, BUDGET_MS = 50000;
 /** Asia/Manila = UTC+8 → getTimezoneOffset() === -480. 여름시간이 없어 늘 같다. */
 export const TZ_OFFSET = -480;
 
+/** 명령 대기를 이보다 오래 한 것은 expired (§4, 초) */
+export const CMD_EXPIRE_SEC = 300;
+/** 한 판에 받는 명령 수 (§4) */
+export const CMD_TAKE = 5;
+
 export type LedgerRow = { s: any; ver: number; eng?: string | null };
+export type SrvMode = { on: boolean; at: number; seq: number };
+export type Head = { ver: number | null; ua: string | null; mode: SrvMode | null; nCmd: number };
+export type TxIn = {
+  id: number; s: any; fromVer: number; eng: string; vis: string;
+  dec: any[]; ex: any[]; st: any[]; cmds: CmdDone[]; semi: { member_id: number; key: string }[]; fauto: any[];
+};
+export type { CmdRow, CmdDone };
 
 export interface Db {
-  gate(): Promise<string | null>;                                   /* Vault 비밀값 */
+  gate(): Promise<string | null>;                                   /* Vault 비밀값 (cron 전용) */
   takeLock(name: string, sec: number, holder: string): Promise<boolean>;
   freeLock(name: string): Promise<void>;
   readLedger(id: number): Promise<LedgerRow | null>;
-  ledgerVer(id: number): Promise<number | null>;
-  /** 성공하면 새 `ver`, `where ver = 읽은 ver` 에 걸리면 **null** */
-  writeLedger(id: number, s: any, fromVer: number, eng: string): Promise<number | null>;
   readFauto(): Promise<any[]>;
   readSigState(): Promise<any[]>;
-  writeSigState(rows: any[]): Promise<void>;
-  insertDecisions(rows: any[]): Promise<number>;
-  insertExits(rows: any[]): Promise<number>;
   insertKlines(cat: string, tf: string, bars: any[]): Promise<number>;
   insertSigLog(rows: any[]): Promise<number>;
   sigLogPending(limit: number): Promise<any[]>;
@@ -61,12 +78,19 @@ export interface Db {
   insertRunLog(row: any): Promise<void>;
   blockedUntil(name: string): Promise<number>;                      /* ms. 0 이면 안 쉬는 중 */
   setBlock(name: string, sec: number): Promise<void>;
-  /** id=2 행을 처음 만든다. 이미 있으면 false(덮어쓰지 않는다). id=1은 건드리지 않는다. */
-  initShadowLedger(s: any): Promise<boolean>;
-  /** lux.fauto 에 upsert. member_id(또는 who) 기준. 넣은/갱신한 행 수를 돌려준다. */
-  upsertFauto(rows: any[]): Promise<number>;
-  /** 서버 장부 전환 스위치 `lux.srv_mode` id=1. at 은 ms. 표가 없거나 오류면 null (v19) */
-  srvMode(): Promise<{ on: boolean; at: number } | null>;
+  /* ---- v20 ---- */
+  /** 쿼리 한 번: 그 장부의 ver·updated_at, srv_mode(on·at ms·seq, 없으면 null), 대기 명령 수 */
+  tickHead(id: number): Promise<Head>;
+  /** st='wait' 만 id 순. 읽기만 한다(상태를 바꾸지 않는다) */
+  takeCmds(limit: number): Promise<CmdRow[]>;
+  /** 한 트랜잭션. null = ver 어긋남(아무것도 안 씀). 던지면 커밋 여부를 모른다 */
+  writeLedgerTx(w: TxIn): Promise<{ ver: number; sv: number } | null>;
+  /** 장부가 안 바뀐 명령 결과·fauto. ver ≠ fromVer 면 null */
+  finishCmds(w: { id: number; fromVer: number; cmds: CmdDone[]; fauto: any[] }): Promise<number | null>;
+  expireCmds(maxWaitSec: number): Promise<number>;
+  bumpSv(): Promise<number>;
+  /** (계약 추가) 이미 lux.semi_used 에 있는 것을 'member_id|key' 로. 없으면 트랜잭션의 유일 제약만 믿는다 */
+  semiSeen?(rows: { member_id: number; key: string }[]): Promise<string[]>;
 }
 
 export type Deps = {
@@ -202,6 +226,24 @@ export function sameGate(a: string | null | undefined, b: string | null | undefi
 }
 
 /* ===================== 한 번 돌기 ===================== */
+
+/** "할 일 없음" 기억 — 장부 id → 그때 본 ver·ua. 같은 일꾼 안에서만 산다(db_pg 의 장부 기억 LC 와 같은 뜻).
+    같은 ver·ua 이고 fauto 가 다 꺼져 있고 명령이 없으면 장부를 읽지 않는다(§14 전송량, R-6). */
+const IDLE = new Map<number, { ver: number; ua: string | null }>();
+export function resetIdle(): void { IDLE.clear() }
+
+/** 장부 스스로 할 일이 없는가: 열린 포지션 없음 + (현물을 돌리는 장부면) 켜진 현물 봇 없음 */
+export function idleLedger(S: any, spot: boolean): boolean {
+  const ex = S && S.ex;
+  if (!ex) return true;
+  if ((Array.isArray(ex.pos) ? ex.pos : []).some((p: any) => p && p.st === 'open')) return false;
+  if (spot && ex.cfg && ex.cfg.botOn && (Array.isArray(ex.bots) ? ex.bots : []).some((b: any) => b && b.st === 'on')) return false;
+  return true;
+}
+
+const memOf = (o: any) => (o && (o.member_id != null ? o.member_id : o.who));
+const msgOf = (e: any) => String(e && e.message || e);
+
 export async function runOnce(d: Deps): Promise<RunOut> {
   const db = d.db, mk = d.market, t0 = d.now();
   const nTicks = d.ticks == null ? TICKS : d.ticks;
@@ -233,31 +275,54 @@ export async function runOnce(d: Deps): Promise<RunOut> {
   const holder = 'runner-' + t0;
   if (!await db.takeLock(LOCK, LOCK_SEC, holder)) return { ok: true, skip: 'lock' };
 
-  /* --- 장부 고르기 (v19, 전환계획 2단계) ---
-     d.ledgerId 가 주어지면(시험) 그것을 쓰고 스위치는 보지 않는다.
-     id=1 을 돌리는 호출에서는 id=2 를 **돌리지 않는다**: lux.sig_state 가 (member_id, tf) 하나뿐이라
-     두 장부가 같이 돌면 한쪽이 처리한 신호를 다른 쪽이 "이미 처리한 신호"로 보고 서로 막는다. */
+  /* d.ledgerId 가 주어지면(시험) 그것을 쓰고 스위치는 보지 않는다 */
   const fixed = d.ledgerId != null;
-  const readMode = async () => { try { return await db.srvMode() } catch (_e) { return null } };   /* 못 읽으면 null → id=1 안 씀 */
-  const pick = fixed ? { id: d.ledgerId as number, wait: 0 } : pickLedger(await readMode(), d.now());
-  const ledgerId = pick.id;
+  let ledgerId = fixed ? (d.ledgerId as number) : LEDGER_ID;
 
   let ticks = 0, wrote = 0, fills = 0, acts = 0, conflicts = 0;
   const errs: string[] = [];
   let blockedNote = '';
-
-  /* no_shadow 블록은 **id=2 전용**이다. id=2 를 돌릴 차례일 때만 본다(블록 중이면 run_log 없이 바로 끝 — 1분마다 쌓이지 않게) */
-  if (ledgerId === LEDGER_ID && !fixed) {
-    let until = 0;
-    try { until = await db.blockedUntil('no_shadow') } catch (_e) { until = 0 }
-    if (until && until > d.now()) {
-      try { await db.freeLock(LOCK) } catch (_e) {}
-      return { ok: true, skip: 'no_shadow', led: LEDGER_ID };
-    }
-  }
+  let skipOut: RunOut | null = null;
 
   try {
     const E = await ready();
+
+    /* --- 명령 시간 지남(§4): 5분 넘게 기다린 명령은 expired --- */
+    try {
+      const k = await db.expireCmds(CMD_EXPIRE_SEC);
+      if (k) errs.push(`명령 ${k}개 시간 지남`);
+    } catch (e: any) { errs.push('명령 정리: ' + msgOf(e)) }
+
+    /* --- 장부 고르기 (v19 그대로, 읽기는 tickHead 하나로) ---
+       id=1 을 돌리는 호출에서는 id=2 를 **돌리지 않는다**: lux.sig_state 가 (member_id, tf) 하나뿐이라
+       두 장부가 같이 돌면 한쪽이 처리한 신호를 다른 쪽이 "이미 처리한 신호"로 보고 서로 막는다.
+       tickHead 가 던지면(DB 못 닿음) 아무 장부도 돌리지 않는다(안전 쪽). */
+    let head: Head;
+    let pick: { id: number; wait: number };
+    try {
+      if (fixed) { head = await db.tickHead(ledgerId); pick = { id: ledgerId, wait: 0 } }
+      else {
+        head = await db.tickHead(REAL_ID);
+        pick = pickLedger(head.mode, d.now());
+        if (pick.id === LEDGER_ID) {
+          head = await db.tickHead(LEDGER_ID);
+          const p2 = pickLedger(head.mode, d.now());
+          if (p2.id !== LEDGER_ID) { errs.push(`장부 전환 감지(처음, id ${LEDGER_ID}→${p2.id}) — 다음 호출에서 다시`); throw new Done() }
+        }
+      }
+    } catch (e: any) {
+      if (e instanceof Done) throw e;
+      errs.push('tickHead: ' + msgOf(e));
+      throw new Done();
+    }
+    ledgerId = pick.id;
+
+    /* no_shadow 블록은 **id=2 전용**이다. 블록 중이면 run_log 없이 바로 끝 — 1분마다 쌓이지 않게 */
+    if (ledgerId === LEDGER_ID && !fixed) {
+      let until = 0;
+      try { until = await db.blockedUntil('no_shadow') } catch (_e) { until = 0 }
+      if (until && until > d.now()) { skipOut = { ok: true, skip: 'no_shadow', led: LEDGER_ID }; throw new Done() }
+    }
 
     const tfsOf = (fauto: any[]) => {
       const set = new Set<string>();
@@ -270,28 +335,8 @@ export async function runOnce(d: Deps): Promise<RunOut> {
       return [...set];
     };
 
-    /* --- 신호로그 (1분에 한 번 = 러너 한 번에 한 번). 장부와 상관없다 --- */
-    const sigLog = async (fauto: any[]) => {
-      try {
-        const cached = mk.cached();
-        const pres = new Set<string>();
-        for (const fa of fauto) { const p = fa && (fa.preset != null ? fa.preset : fa.p); if (p && E.LuxSig.known(p)) pres.add(E.LuxSig.preName(p)) }
-        pres.add(E.LuxSig.DEFAULT);
-        const rows = sigRows(E, cached, [...pres], Math.floor(d.now() / 1000));
-        if (rows.length) await db.insertSigLog(rows);                    /* (bar_t,tf,preset) 중복은 DB 가 무시한다 */
-        for (const old of await db.sigLogPending(20)) {
-          const arr = cached[old.tf];
-          if (!arr) continue;
-          const post = postOf(old, arr);
-          if (post && (post.r15 != null || post.r60 != null || post.r240 != null)) await db.updateSigLog(old.id, post);
-        }
-      } catch (e: any) { errs.push('신호로그: ' + String(e && e.message || e)) }
-    };
-
-    /* --- 전환 대기(켠 지 5분 안): 아무 장부도 판정하지 않고 봉만 받아 신호로그만 --- */
-    if (ledgerId === 0) {
-      errs.push(`전환 대기 ${Math.ceil(pick.wait / 1000)}초`);
-      const fauto = fixMem(await db.readFauto());
+    /** 판정 없이 봉만 받는다(전환 대기·할 일 없음일 때 신호로그용) */
+    const barsOnce = async (fauto: any[]) => {
       try {
         for (const tf of tfsOf(fauto)) {
           const r = await mk.bars(tf);
@@ -302,14 +347,40 @@ export async function runOnce(d: Deps): Promise<RunOut> {
         }
       } catch (e: any) {
         if (e instanceof Blocked) blockedNote = 'Bybit 403 — 10분 쉽니다.';
-        else errs.push(String(e && e.message || e));
+        else errs.push(msgOf(e));
       }
+    };
+
+    /* --- 신호로그 (1분에 한 번 = 러너 한 번에 한 번). 장부와 상관없다. 넣거나 고쳤으면 pulse.sv 올림(§5) --- */
+    const sigLog = async (fauto: any[]) => {
+      let touched = 0;
+      try {
+        const cached = mk.cached();
+        const pres = new Set<string>();
+        for (const fa of fauto) { const p = fa && (fa.preset != null ? fa.preset : fa.p); if (p && E.LuxSig.known(p)) pres.add(E.LuxSig.preName(p)) }
+        pres.add(E.LuxSig.DEFAULT);
+        const rows = sigRows(E, cached, [...pres], Math.floor(d.now() / 1000));
+        if (rows.length) touched += Number(await db.insertSigLog(rows)) || 0;      /* (bar_t,tf,preset) 중복은 DB 가 무시한다 */
+        for (const old of await db.sigLogPending(20)) {
+          const arr = cached[old.tf];
+          if (!arr) continue;
+          const post = postOf(old, arr);
+          if (post && (post.r15 != null || post.r60 != null || post.r240 != null)) { await db.updateSigLog(old.id, post); touched++ }
+        }
+      } catch (e: any) { errs.push('신호로그: ' + msgOf(e)) }
+      if (touched) { try { await db.bumpSv() } catch (e: any) { errs.push('pulse: ' + msgOf(e)) } }
+    };
+
+    /* --- 전환 대기(켠 지 5분 안): 아무 장부도 판정하지 않고 봉만 받아 신호로그만 --- */
+    if (ledgerId === 0) {
+      errs.push(`전환 대기 ${Math.ceil(pick.wait / 1000)}초`);
+      const fauto = fixMem(await db.readFauto());
+      await barsOnce(fauto);
       if (!blockedNote) await sigLog(fauto);
       throw new Done();
     }
 
-    const led = await db.readLedger(ledgerId);
-    if (!led) {
+    if (head.ver == null) {
       if (ledgerId === REAL_ID) {
         /* id=1 없음 → 쓰지 않는다. no_shadow 블록은 id=2 전용이라 걸지 않는다 */
         errs.push('id 1 장부 없음 — 서버 장부로 옮기기를 먼저');
@@ -320,41 +391,73 @@ export async function runOnce(d: Deps): Promise<RunOut> {
       }
       throw new Done();
     }
-    let S = led.s, ver = led.ver;
-    const fauto = fixMem(await db.readFauto());
-    let stRows = fixMem(await db.readSigState());
+
+    let fauto = fixMem(await db.readFauto());
     /* id=1 은 선물만(futTick·futBar·futSig). 현물 봇은 부하 분석 뒤 옮긴다(주군 결정 2026-12-23) */
-    const stepOpts = ledgerId === REAL_ID ? { spot: false } : undefined;
+    const spot = ledgerId !== REAL_ID;
+    const stepOpts = spot ? undefined : { spot: false };
+    /* 명령은 진짜 장부(id=1)에만 — lux_cmd_put 이 켜짐+유예 지남일 때만 받는다 */
+    const cmdOn = ledgerId === REAL_ID;
 
-    /* 쓰기가 성공할 때까지 들고 있는 것 (5장 3-6 · 계획서 "판단 기록은 쓰기가 성공했을 때만") */
+    let S: any = null, ver = 0, stRows: any[] = [], loaded = false;
+    /* 쓰기가 성공할 때까지 들고 있는 것 (판단·청산·신호 상태는 장부와 한 트랜잭션으로만 들어간다) */
     let pend: { dec: any[]; ex: any[]; st: any[] } = { dec: [], ex: [], st: [] };
-    let dirty = false;                                   /* lastTick 만 바뀐 것도 포함 */
+    let dirty = false;                                   /* lastTick·tickAt 만 바뀐 것 */
     const drop = () => { pend = { dec: [], ex: [], st: [] }; dirty = false };
+    let last: Head = head;
+    const mem = IDLE.get(ledgerId);
+    const needLoad = (h: Head) => !(mem && mem.ver === h.ver && mem.ua === h.ua
+      && !fauto.some((f: any) => f && f.on) && !(cmdOn && h.nCmd > 0));
 
-    const flush = async () => {
-      if (pend.dec.length) wrote += await db.insertDecisions(pend.dec);
-      if (pend.ex.length) wrote += await db.insertExits(pend.ex);
-      if (pend.st.length) await db.writeSigState(pend.st);
-      pend = { dec: [], ex: [], st: [] };
+    /** S·ver·stRows(·fauto)를 DB 에서 다시 읽고 들고 있던 것을 버린다. 트랜잭션이라 셋은 늘 같은 판이다(§0) */
+    const reread = async (withFauto: boolean): Promise<boolean> => {
+      drop();
+      try {
+        const re = await db.readLedger(ledgerId);
+        if (!re) { loaded = false; return false }
+        S = re.s; ver = re.ver;
+        stRows = fixMem(await db.readSigState());
+        if (withFauto) fauto = fixMem(await db.readFauto());
+        loaded = true;
+        return true;
+      } catch (e: any) { loaded = false; errs.push('다시 읽기: ' + msgOf(e)); return false }
     };
 
-    /** 장부 쓰기 한 번. 성공하면 참. 어긋나면 새로 읽고 **그동안 들고 있던 기록은 버린다.**
-        신호 상태도 DB 에서 다시 읽는다 — 버린 판의 sig_state 는 DB 에 안 들어갔는데 메모리에만 "처리함"이 남으면
-        다음 판이 그 신호를 "이미 처리한 신호"로 보고 진입을 잃는다(설계 3-3 "쓰기 실패 뒤 신호 상태" 틈, v19). */
-    const save = async (s2: any): Promise<boolean> => {
-      const v2 = await db.writeLedger(ledgerId, s2, ver, E.eng);
-      if (v2 == null) {
-        conflicts++;
-        const re = await db.readLedger(ledgerId);
-        if (re) { S = re.s; ver = re.ver }
-        stRows = fixMem(await db.readSigState());
-        drop();
+    const exitRow = (x: any, at: any) => ({
+      ledger_id: ledgerId, member_id: String(x.who), pos_id: x.id, src: x.src == null ? null : x.src, why: x.why,
+      px: x.px, pnl: x.pnl, fee: x.fee, side: x.side, ep: x.ep, qty: x.qty, margin: x.margin,
+      at: at, eng: E.eng,
+    });
+
+    /** 장부 + 들고 있던 것 + 명령 결과를 한 트랜잭션으로. 성공하면 참.
+        null(ver 어긋남)·던짐(커밋 여부 모름) 둘 다 DB 를 다시 읽어 맞춘다 — 메모리에만 "처리함"이 남으면
+        다음 판이 신호를 잃거나(어긋남) 두 번 처리한다(커밋됨). §0 G1·G2·G3 */
+    const save = async (s2: any, ac: CmdOut | null): Promise<boolean> => {
+      const w: TxIn = {
+        id: ledgerId, s: s2, fromVer: ver, eng: E.eng, vis: visSig(s2),
+        dec: pend.dec, ex: pend.ex, st: pend.st,
+        cmds: ac ? ac.done : [], semi: ac ? ac.semi : [], fauto: ac ? ac.fauto : [],
+      };
+      let res: { ver: number; sv: number } | null;
+      try { res = await db.writeLedgerTx(w) } catch (e: any) {
+        errs.push('장부 쓰기 오류(커밋 여부 모름 — 다시 읽음): ' + msgOf(e));
+        await reread(true);
         return false;
       }
-      S = s2; ver = v2; wrote++;
+      if (res == null) { conflicts++; await reread(true); return false }
+      S = s2; ver = res.ver; wrote += 1 + w.dec.length + w.ex.length;
+      pend = { dec: [], ex: [], st: [] }; dirty = false;
       return true;
     };
+    /** 장부가 안 바뀐 명령(실패·fauto)만 끝낸다. ver 가 같을 때만 */
+    const finish = async (ac: CmdOut) => {
+      try {
+        const v = await db.finishCmds({ id: ledgerId, fromVer: ver, cmds: ac.done, fauto: ac.fauto });
+        if (v == null) { conflicts++; await reread(true) }
+      } catch (e: any) { errs.push('명령 결과 쓰기 오류(다시 읽음): ' + msgOf(e)); await reread(true) }
+    };
 
+    let h = head;
     for (let i = 0; i < nTicks; i++) {
       if (i) {
         const w = (t0 + i * tickMs) - d.now();
@@ -362,15 +465,28 @@ export async function runOnce(d: Deps): Promise<RunOut> {
       }
       if (d.now() - t0 > budget) break;
 
-      /* --- 판마다 스위치를 다시 본다 (v19). 고를 장부가 바뀌었으면(켜짐→꺼짐, 대기 끝, 읽기 실패 포함)
-             **이 판부터** 판정·장부 쓰기를 멈추고, 지금까지 들고 있던 것만 아래에서 한 번 정리하고 끝낸다(겹침 막기).
-             읽기 실패는 직전 값을 이어 쓰지 않는다 — null → id=2 로 골라져 id=1 이면 멈춘다(안전 쪽). --- */
-      if (i && !fixed) {
-        const now2 = pickLedger(await readMode(), d.now());
-        if (now2.id !== ledgerId) {
-          errs.push(`장부 전환 감지(id ${ledgerId}→${now2.id}) — ${i}판째부터 멈춤`);
-          break;
+      /* --- 판마다 머리를 다시 본다 (v19 스위치 다시 읽기 + ver + 명령 수를 쿼리 한 번으로).
+             고를 장부가 바뀌었으면(켜짐→꺼짐, 대기 끝, 읽기 실패 포함) **이 판부터** 판정·명령을 멈추고,
+             들고 있던 것만 아래에서 한 번 쓰고 끝낸다(겹침 막기). 첫 판은 방금 읽은 머리를 쓴다. --- */
+      if (i) {
+        try { h = await db.tickHead(ledgerId) } catch (e: any) { errs.push('tickHead: ' + msgOf(e)); break }
+        if (!fixed) {
+          const now2 = pickLedger(h.mode, d.now());
+          if (now2.id !== ledgerId) {
+            errs.push(`장부 전환 감지(id ${ledgerId}→${now2.id}) — ${i}판째부터 멈춤`);
+            break;
+          }
         }
+      }
+      last = h;
+      if (h.ver == null) { errs.push(`장부(id=${ledgerId})가 사라졌습니다`); break }
+
+      if (!loaded) {
+        if (!needLoad(h)) continue;                      /* 할 일 없음: 장부를 읽지 않는다(R-6) */
+        if (!await reread(false)) { errs.push(`장부(id=${ledgerId})를 읽지 못했습니다`); break }
+      } else if (h.ver !== ver) {
+        /* 남이 썼다(관리자 push 등) → 다시 읽고 들고 있던 것은 버린다 */
+        if (!await reread(false)) break;
       }
 
       /* --- 시세·봉 --- */
@@ -387,69 +503,101 @@ export async function runOnce(d: Deps): Promise<RunOut> {
         }
       } catch (e: any) {
         if (e instanceof Blocked) { blockedNote = 'Bybit 403 — 10분 쉽니다.'; break }   /* 403 이면 이 판을 끝낸다 */
-        errs.push(String(e && e.message || e));
+        errs.push(msgOf(e));
         continue;
       }
       ticks++;
 
-      /* --- 남이 썼으면 다시 읽는다 (api 가 수동 주문을 넣었을 때) --- */
-      const v = await db.ledgerVer(ledgerId);
-      if (v != null && v !== ver) {
-        const re = await db.readLedger(ledgerId);
-        if (re) { S = re.s; ver = re.ver }
-        stRows = fixMem(await db.readSigState());
-        drop();
+      /* --- 명령 먼저 (§4) --- */
+      let ac: CmdOut | null = null;
+      if (cmdOn && h.nCmd > 0) {
+        let cmds: CmdRow[] = [];
+        try { cmds = await db.takeCmds(CMD_TAKE) } catch (e: any) { errs.push('명령 읽기: ' + msgOf(e)) }
+        if (cmds.length) {
+          let okBars = true;
+          const semiRows: { member_id: number; key: string }[] = [];
+          for (const c of cmds) {
+            if (!c || c.kind !== 'semi') continue;
+            const key = String(c.arg && c.arg.key != null ? c.arg.key : '');
+            const tf = key.split('|')[1];
+            if (tf && !bars[tf] && TFSEC[tf]) {
+              try { bars[tf] = (await mk.bars(tf)).arr } catch (e: any) {
+                okBars = false;
+                if (e instanceof Blocked) blockedNote = 'Bybit 403 — 10분 쉽니다.'; else errs.push(msgOf(e));
+              }
+            }
+            semiRows.push({ member_id: c.member_id, key });
+          }
+          let used = new Set<string>();
+          if (okBars && semiRows.length && db.semiSeen) {
+            try { used = new Set(await db.semiSeen(semiRows)) } catch (e: any) { errs.push('semi_used 읽기: ' + msgOf(e)) }
+          }
+          /* 봉을 못 받았으면 이번 판은 명령을 건드리지 않는다(다음 판에 다시) */
+          if (okBars) {
+            const cfgOf = (m: any) => fauto.find((f: any) => f && String(memOf(f)) === String(m)) || null;
+            ac = applyCmds(E, S, cmds, tk, bars, cfgOf, used);
+            for (const f of ac.fauto) fauto = fauto.filter((x: any) => String(memOf(x)) !== String(f.member_id)).concat(fixMem([f]));
+            for (const x of ac.exits) pend.ex.push(exitRow(x, tk && tk.now));
+            acts += ac.exits.length;
+          }
+        }
       }
 
-      /* --- 한 판 --- */
-      let r: StepOut;
-      try { r = step(S, fauto, stRows, bars, tk, stepOpts) } catch (e: any) { errs.push(String(e && e.message || e)); continue }
-      for (const x of r.errs) errs.push(`[${x.unit}${x.who == null ? '' : ' ' + x.who}] ${x.why}`);
-      fills += r.fills.length; acts += r.decisions.length + r.exits.length;
-
-      const at = tk && tk.now;
-      pend.dec.push(...r.decisions.map((x: any) => ({
-        member_id: String(x.member_id), ledger_id: ledgerId, at: x.at == null ? at : x.at, bar_t: x.bar,
-        tf: x.tf, preset: x.pre, act: x.act, side: x.side, src: x.src, why: x.why,
-        age: x.age, el: x.el, mg: x.mg, blk: x.blk, pos_id: x.pos, note: x.note, eng: E.eng,
-      })));
-      pend.ex.push(...r.exits.map((x: any) => ({
-        ledger_id: ledgerId, member_id: String(x.who), pos_id: x.id, src: x.src, why: x.why,
-        px: x.px, pnl: x.pnl, fee: x.fee, side: x.side, ep: x.ep, qty: x.qty, margin: x.margin,
-        at: at, eng: E.eng,
-      })));
-      for (const s of r.st2) {
-        const k = String(s.member_id) + '|' + String(s.tf);
-        pend.st = pend.st.filter(y => String(y.member_id) + '|' + String(y.tf) !== k);
-        pend.st.push(s);
+      /* --- 한 판 (자동) --- */
+      const S1 = ac ? ac.S2 : S;
+      let r: StepOut | null = null;
+      try { r = step(S1, fauto, stRows, bars, tk, stepOpts) } catch (e: any) { errs.push(msgOf(e)) }
+      if (r) {
+        for (const x of r.errs) errs.push(`[${x.unit}${x.who == null ? '' : ' ' + x.who}] ${x.why}`);
+        fills += r.fills.length; acts += r.decisions.length + r.exits.length;
+        const at = tk && tk.now;
+        pend.dec.push(...r.decisions.map((x: any) => ({
+          member_id: String(x.member_id), ledger_id: ledgerId, at: x.at == null ? at : x.at, bar_t: x.bar,
+          tf: x.tf, preset: x.pre, act: x.act, side: x.side, src: x.src, why: x.why,
+          age: x.age, el: x.el, mg: x.mg, blk: x.blk, pos_id: x.pos, note: x.note, eng: E.eng,
+        })));
+        pend.ex.push(...r.exits.map((x: any) => exitRow(x, at)));
+        for (const s of r.st2) {
+          const k = String(s.member_id) + '|' + String(s.tf);
+          pend.st = pend.st.filter(y => String(y.member_id) + '|' + String(y.tf) !== k);
+          pend.st.push(s);
+        }
+        /* 다음 판이 이어지도록 신호 상태는 메모리에서도 이어 쓴다(쓰기가 실패하면 reread 가 DB 값으로 되돌린다) */
+        for (const s of r.st2) {
+          const k = String(s.member_id) + '|' + String(s.tf);
+          stRows = stRows.filter((y: any) => String(memOf(y)) + '|' + String(y.tf) !== k).concat([s]);
+        }
       }
-      /* 다음 판이 이어지도록 신호 상태는 메모리에서도 이어 쓴다 */
-      for (const s of r.st2) {
-        const k = String(s.member_id) + '|' + String(s.tf);
-        stRows = stRows.filter((y: any) => String(y.member_id != null ? y.member_id : y.who) + '|' + String(y.tf) !== k).concat([s]);
-      }
+      const S2 = r ? r.S2 : S1;
 
-      if (r.changed) {
-        if (await save(r.S2)) await flush();
-      } else if (r.touched) {
-        S = r.S2;                                     /* 쓰지 않고 들고만 있는다(5장 3-5) */
-        dirty = true;
+      if ((ac && ac.changed) || (r && r.changed)) {
+        await save(S2, ac);                              /* 던지거나 null 이면 이 판은 여기서 끝, 다음 판은 tickHead 부터 */
+      } else {
+        if (r && r.touched) { S = S2; dirty = true }      /* 쓰지 않고 들고만 있는다(5장 3-5) */
+        if (ac && ac.done.length) await finish(ac);
       }
     }
 
-    /* --- 끝낼 때 한 번은 꼭 쓴다 (그리드 60초 기준이 끊기지 않게) --- */
-    if (dirty || pend.dec.length || pend.ex.length || pend.st.length) {
-      if (await save(S)) await flush();
+    /* --- 끝낼 때 한 번은 꼭 쓴다 (그리드 60초 기준이 끊기지 않게). 스위치가 바뀌었어도 들고 있던 것만 한 번 --- */
+    if (loaded && (dirty || pend.dec.length || pend.ex.length || pend.st.length)) await save(S, null);
+
+    /* --- 할 일 없음 기억: 마지막에 본 머리와 ver 가 같을 때만(우리가 썼으면 ua 를 모른다) --- */
+    if (loaded) {
+      if (last.ver === ver && idleLedger(S, spot)) IDLE.set(ledgerId, { ver, ua: last.ua });
+      else IDLE.delete(ledgerId);
     }
 
-    /* --- 신호로그 (1분에 한 번 = 러너 한 번에 한 번) --- */
+    /* --- 신호로그 (1분에 한 번 = 러너 한 번에 한 번). 판정을 안 해 봉이 없으면 봉만 받는다 --- */
+    if (!blockedNote && !Object.keys(mk.cached()).length) await barsOnce(fauto);
     await sigLog(fauto);
 
   } catch (e: any) {
-    if (!(e instanceof Done)) errs.push(String(e && e.message || e));
+    if (!(e instanceof Done)) errs.push(msgOf(e));
   } finally {
     try { await db.freeLock(LOCK) } catch (_e) { /* 잠금은 70초 뒤 저절로 풀린다 */ }
   }
+
+  if (skipOut) return skipOut;
 
   const st = mk.stat();
   if (blockedNote) errs.push(blockedNote);
@@ -468,42 +616,28 @@ class Done extends Error {}
 
 /* ===================== HTTP ===================== */
 /** 짧은 응답만 돌려준다(계획서 3장 1번 — btc-pon `_http_response` 가 24MB였다). */
-/** 관리자 화면(GitHub Pages)에서 부를 수 있게 하는 CORS 헤더. 모든 응답에 붙인다. 2026-12-22 */
+/** 관리자 화면(GitHub Pages)에서 ping 을 부를 수 있게 하는 CORS 헤더. 모든 응답에 붙인다. 2026-12-22
+    v20: x-lux-gate 를 뺐다 — 비밀값은 cron_tick(서버→러너)만 보낸다. 브라우저는 비밀값을 보낼 길이 없다(§11 lux_18). */
 export const CORS: Record<string, string> = {
   'access-control-allow-origin': 'https://minetia.github.io',
   'access-control-allow-methods': 'POST, OPTIONS',
-  'access-control-allow-headers': 'content-type, x-lux-gate',
+  'access-control-allow-headers': 'content-type',
   'access-control-max-age': '600',
   'vary': 'origin',
 };
 const short = (o: any, status = 200) =>
   new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', ...CORS } });
 
-/** shadow_init: id=2 가 없을 때만 만든다. id=1 은 읽지도 쓰지도 않는다. */
-/** fauto_sync: 관리자가 브라우저 자동매매 설정(lux_fauto)을 서버 fauto 표로 다시 보낸다. 장부는 건드리지 않는다(v17) */
-async function handleFautoSync(body: any, d: Deps): Promise<Response> {
-  const rows = (Array.isArray(body && body.fauto) ? body.fauto : []).map(fautoRow).filter(Boolean);
-  if (!rows.length) return short({ ok: false, err: 'no_fauto' }, 400);
-  const n = await d.db.upsertFauto(rows);
-  return short({ ok: true, fauto: n });
-}
-
-async function handleShadowInit(body: any, d: Deps): Promise<Response> {
-  const s = (body && typeof body.s === 'object' && body.s !== null) ? body.s : {};
-  const created = await d.db.initShadowLedger(s);
-  if (!created) return short({ ok: true, already: true, created: 0, fauto: 0 });
-  const fautoRows: any[] = (Array.isArray(body && body.fauto) ? body.fauto : []).map(fautoRow).filter(Boolean);
-  const fautoCreated = fautoRows.length > 0 ? await d.db.upsertFauto(fautoRows) : 0;
-  /* 섀도 없음 블록 해제 — 1초 뒤 풀린다(take_lock greatest(sec,1) 규칙에 맞춤) */
-  try { await d.db.setBlock('no_shadow', -1) } catch {}
-  return short({ ok: true, already: false, created: 1, fauto: fautoCreated });
-}
+/** v20 에서 닫은 HTTP 동작. SQL `lux_adm_shadow`·`lux_adm_fauto`(관리자, Bearer)로 옮겼다(§10 "뺌") */
+export const GONE_ACTIONS = ['shadow_init', 'fauto_sync'];
 
 export async function handle(req: Request, d: Deps): Promise<Response> {
   /* 브라우저 사전 요청(OPTIONS)은 비밀값 없이 바로 통과시킨다 — 그래야 본 요청(POST)이 온다 */
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   /* 관리자 [서버 확인]: 비밀값 없이 살아 있는지만 알린다(DB·Bybit 안 부름) */
-  try { const pb = await req.clone().json(); if (pb && pb.action === 'ping') return short({ ok: true, ping: true }) } catch {}
+  let body: any = {};
+  try { body = await req.clone().json() } catch {}
+  if (body && body.action === 'ping') return short({ ok: true, ping: true });
   let gate: string | null = null;
   try { gate = await d.db.gate() } catch (e: any) {
     const gateMsg = String(e && e.message || e);
@@ -513,13 +647,10 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
   const got = req.headers.get(GATE_HEADER);
   if (!sameGate(got, gate)) return short({ ok: false }, 401);
 
-  /* body 파싱 — shadow_init action */
-  let body: any = {};
-  try { body = await req.clone().json() } catch {}
-  if (body && body.action === 'shadow_init') return handleShadowInit(body, d);
-  if (body && body.action === 'fauto_sync') return handleFautoSync(body, d);
+  /* 닫은 동작은 아무것도 하지 않고 404 */
+  if (body && typeof body.action === 'string' && GONE_ACTIONS.includes(body.action)) return short({ ok: false, err: 'gone' }, 404);
 
-  /* no_shadow(id=2 없음) 블록은 v19 부터 runOnce 안에서 **id=2 를 돌릴 차례일 때만** 본다 — id=1 은 막지 않는다 */
+  /* no_shadow(id=2 없음) 블록은 runOnce 안에서 **id=2 를 돌릴 차례일 때만** 본다 — id=1 은 막지 않는다 */
 
   /* 403 쉬는 중이면 Bybit 를 아예 부르지 않는다 */
   try {
@@ -537,4 +668,3 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
 }
 
 export default runOnce;
-

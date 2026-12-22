@@ -7,6 +7,7 @@
 <section class="card"><h2>서버 사본 (섀도 · 읽기 전용)</h2>
 <div class="mut">다른 기기(휴대폰 등)에서도 서버에 있는 <b>섀도 사본</b>으로 자동매매 설정·선물 잔고·포지션을 볼 수 있습니다. 매매 판단은 지금처럼 PC 화면이 하고, 서버는 1분마다 같은 판단을 따로 돌려 사본을 만듭니다. 그래서 PC 화면과 조금 다를 수 있습니다. 여기서는 아무것도 바꾸지 않습니다.</div>
 <form id="sf" class="row" style="margin-top:10px;align-items:end" autocomplete="off"><div style="flex:1;min-width:120px"><label for="sc">회원 코드</label><input id="sc" autocapitalize="characters" placeholder="L001" required></div><div style="flex:1;min-width:120px"><label for="sp">비밀번호 (PC에서 쓰는 것)</label><input id="sp" type="password" inputmode="numeric" autocomplete="off" required></div><button>불러오기</button></form>
+<div id="s-g" class="mut" hidden style="margin-top:6px">구글로 로그인되어 있어 서버 값을 바로 불러옵니다(비밀번호 입력 없음).</div>
 <div class="mut" style="margin-top:6px">비밀번호는 이 화면에 저장하지 않습니다. 서버가 PC 장부의 사본과 맞춰 확인합니다(10분에 5번까지).</div></section>
 <section class="card" id="s-sum" hidden><h2>사본 상태 <button type="button" class="g" id="s-re" style="font-size:13px;padding:4px 10px;margin-left:6px">새로 고침</button></h2>
 <div class="big" id="s-age" style="font-size:18px">—</div><div class="mut" id="s-line" style="margin-top:6px;line-height:1.8"></div></section>
@@ -14,7 +15,7 @@
 <section class="card" id="s-op" hidden><h2>열린 포지션 (서버 사본)</h2><div id="s-op-b"></div></section>
 <section class="card" id="s-cl" hidden><h2>최근 청산 (서버 사본) <span class="mut" id="s-cl-n"></span></h2><div class="tw"><table><thead><tr><th>포지션</th><th class="num">진입 → 청산</th><th class="num">손익</th></tr></thead><tbody id="s-cl-t"></tbody></table></div></section>
 </div></main>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script><script src="lux_ui.js?v=8dddbf2c"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script><script src="lux_ui.js?v=daea3cd6"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_srv.js?v=5c005d84"></script>
 <script>
 /* 서버 섀도 사본 보기 (작업 현황 32). public.lux_shadow_view 를 공개 키로 부른다. 쓰는 것 없음.
    비밀번호는 변수에만 둔다(저장소·주소·console 어디에도 남기지 않는다). 확인값(해시)만 보낸다. */
@@ -29,6 +30,16 @@ function draw(){}
 const app=LuxUI.boot({title:'서버 사본',draw});
 {const lg=LuxUI.login();if(lg&&Number.isInteger(lg.id))$('sc').value=Lux.code(lg.id)}
 function idOf(c){const m=/^L(\d{1,6})$/.exec(String(c||'').trim().toUpperCase());return m?Number(m[1]):null}
+/* 구글 세션이 있으면 LuxSrv.view/rows 로 서버 값을 읽는다(토큰은 LuxAuth 안에서만 쓰고 여기서는 보지 않는다). 없으면 아래 옛 경로(PIN 확인값)를 그대로 쓴다 */
+const G=()=>typeof LuxAuth!=='undefined'&&typeof LuxSrv!=='undefined'&&LuxAuth.session&&LuxAuth.session()&&typeof LuxSrv.view==='function';
+let gOn=false,gPrev=null;
+async function loadG(){if(busy)return;busy=true;$('s-age').textContent='불러오는 중…';
+ try{let j=await LuxSrv.view(gPrev);if(!j||j.ok===false)throw new Error(LuxSrv.err((j&&(j.code||j.err))||'http'));
+  if(!Array.isArray(j.pos)&&LuxSrv.rows){try{const r=await LuxSrv.rows('pos',0);if(r&&Array.isArray(r.rows))j=Object.assign({},j,{pos:r.rows})}catch(e){}}
+  gPrev=j;lastAt=Date.now();show(j)}
+ catch(e){$('s-sum').hidden=false;$('s-age').textContent='불러오지 못했습니다';$('s-age').style.color='#f6465d';$('s-line').textContent=e&&e.message?e.message:'불러오지 못했습니다.'}
+ finally{busy=false}}
+function startG(){gOn=true;$('sf').hidden=true;$('sf').style.display='none';$('s-g').hidden=false;loadG()}
 async function load(){if(busy||!HS)return;busy=true;$('s-age').textContent='불러오는 중…';
  try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),10000);
   const r=await fetch(RPC,{method:'POST',signal:ac.signal,headers:{'content-type':'application/json',apikey:PK},body:JSON.stringify({p_member:who,p_hash:HS})});clearTimeout(t);
@@ -40,7 +51,7 @@ async function load(){if(busy||!HS)return;busy=true;$('s-age').textContent='불�
  finally{busy=false}}
 function show(j){const at=new Date(j.at),ago=Math.max(0,Math.round((new Date(j.now)-at)/60000));
  $('s-sum').hidden=false;$('s-age').textContent=ago<=2?`서버 사본 · ${ago}분 전 갱신`:`서버 사본 · ${ago}분 전 갱신 (늦음)`;$('s-age').style.color=ago<=2?'#0ecb81':'#f6465d';
- $('s-line').innerHTML=[`${E(j.member.code)} ${E(j.member.name||'')} · 마지막 갱신 ${E(at.toLocaleString('ko-KR'))} · 장부 판 ${E(j.ver)}`,
+ $('s-line').innerHTML=[`${E((j.member||{}).code)} ${E((j.member||{}).name||'')} · 마지막 갱신 ${E(at.toLocaleString('ko-KR'))} · 장부 판 ${E(j.ver)}`,
   `선물(모의) ${j.fut_on?'켜짐':'꺼짐'} · 최대 ${E(j.max_lev??20)}배 · 선물 잔고 <b>${U(j.fut_bal)}</b> 시험 USDT`,
   '섀도 사본입니다 — PC 화면의 장부와 다를 수 있고, 여기서는 바꿀 수 없습니다.'].join('<br>');
  const f=j.fauto;$('s-fa').hidden=false;
@@ -53,6 +64,7 @@ function show(j){const at=new Date(j.at),ago=Math.max(0,Math.round((new Date(j.n
 $('sf').onsubmit=async e=>{e.preventDefault();const id=idOf($('sc').value),pin=String($('sp').value||'').trim();
  if(!id)return toast('회원 코드를 L001 처럼 입력하세요.');if(!pin)return toast('비밀번호를 입력하세요.');
  who=id;HS=await Lux.hashPin(id,pin);$('sp').value='';load()};
-$('s-re').onclick=()=>{if(!HS)return toast('회원 코드와 비밀번호로 먼저 불러오세요.');load()};
-setInterval(()=>{if(HS&&!document.hidden&&Date.now()-lastAt>60000)load()},10000);
+$('s-re').onclick=()=>{if(gOn)return loadG();if(!HS)return toast('회원 코드와 비밀번호로 먼저 불러오세요.');load()};
+setInterval(()=>{if(!document.hidden&&Date.now()-lastAt>60000){if(gOn)loadG();else if(HS)load()}},10000);
+if(G())startG();
 </script></body></html>

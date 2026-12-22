@@ -54,14 +54,25 @@ function mount(title){const h=$('hd');if(!h)return;
  h.innerHTML=`<div class="band">시험용 · 실제 자산이 아닙니다</div><header class="hd"><a class="logo" href="main.html" aria-label="LUX Terminal 메인으로">${LOGO}<span>LUX <b>Terminal</b></span></a><div class="hr"><span class="chip" id="who"></span><button class="g" id="out" type="button">로그아웃</button></div></header>`;
  if(title){const s=$('subhd');if(s)s.innerHTML=`<a href="main.html">← 메인</a><h1>${E(title)}</h1>`}
  $('out').onclick=leave}
-/* [관리자]는 Lux.isAdm이 참일 때만 그린다(아니면 아예 없음). 머리글 맨 끝(로그아웃 다음) */
-function admMenu(S,id){const hr=document.querySelector('#hd .hr');if(!hr)return;let a=$('adm');
- if(!Lux.isAdm(S,id)){if(a)a.remove();return}
+/* [관리자]는 구글 세션이 있으면 LuxAuth.me().adm===true 이고 그 회원이 지금 회원일 때만 그린다(아니면 아예 없음).
+   구글 세션이 없으면 로컬 Lux.isAdm(넘어가는 동안 잠김 방지). 머리글 맨 끝(로그아웃 다음) */
+const GA=()=>typeof LuxAuth!=='undefined'&&LuxAuth&&typeof LuxAuth.me==='function'?LuxAuth:null;
+let admBusy=false;
+async function admMenu(S,id){const hr=document.querySelector('#hd .hr');if(!hr||admBusy)return;let a=$('adm');
+ const A=GA();let ok=false;
+ if(A&&A.session()){admBusy=true;try{const m=await A.me();ok=!!(m&&m.ok&&m.adm===true&&m.member&&m.member.id===id)}catch(e){ok=false}finally{admBusy=false}}
+ /* 넘어가는 동안(구글 세션 없음): 로컬 PIN 관리자는 그대로 링크를 본다 — 잠김 방지. 서버 쪽 일은 admin.html 이 구글 adm 으로 따로 막는다 */
+ else ok=Lux.isAdm(S,id);
+ a=$('adm');if(!ok){if(a)a.remove();return}
  if(a)return;a=document.createElement('a');a.id='adm';a.className='admb';a.href='admin.html';a.textContent='관리자';hr.appendChild(a)}
-function leave(){LuxStore.login.clear();location.replace('login.html')}
-/* 페이지 시작: 로그인 확인 → 머리글 → 저장 불러오기 → 그리기. draw(S,id,member) */
-function boot(o){if(!login()){location.replace('login.html');return null}
- mount(o.title);addEventListener('pageshow',()=>{if(!login())location.replace('login.html')});
+/* 로그아웃: PIN 세션을 지우고, 구글 세션이 있으면 그것도 나간다(남겨 두면 login.html 이 곧바로 다시 들여보냄) */
+async function leave(){LuxStore.login.clear();const A=GA();if(A&&A.session()){try{await A.signOut()}catch(e){}}location.replace('login.html')}
+const here=()=>{const n=String(location.pathname||'').split('/').pop();return /^[a-z0-9_]+\.html$/i.test(n)?n:'main.html'};
+/* 로그인 없음: 구글 세션이 있으면 login.html 이 회원을 확인하고 이 화면으로 돌려보낸다(?next=) */
+const toLogin=()=>location.replace(GA()&&GA().session()?'login.html?next='+here():'login.html');
+/* 페이지 시작: 로그인 확인(PIN 세션 또는 구글 회원) → 머리글 → 저장 불러오기 → 그리기. draw(S,id,member) */
+function boot(o){if(!login()){toLogin();return null}
+ mount(o.title);addEventListener('pageshow',()=>{if(!login())toLogin()});
  let app;app=LuxStore.app(()=>{const S=app.S,l=login();if(!S||!l)return;const m=Lux.get(S,l.id);if(!m){leave();return}
   admMenu(S,l.id);const w=$('who');if(w)w.innerHTML=`${E(m.code)}<small>${E(m.name)}${m.off?' · 정지':''}</small>`;document.body.hidden=false;o.draw(S,l.id,m)},toast);
  app.boot();setInterval(()=>app.sync(),o.sync||5000);return app}
