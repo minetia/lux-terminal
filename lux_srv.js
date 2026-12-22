@@ -1,24 +1,41 @@
-/* lux_srv.js — 서버 장부 전환 2단계(PC 준비, 주군 2026-12-22 "보내").
+/* lux_srv.js — 서버 장부 전환 2단계 (주군 2026-12-22 "보내", 같은 날 고침 "전환 스위치를 서버에 두는 1~4번").
 
-   두 가지만 한다.
-   1. 전환 스위치(lux_srv_mode): 관리자 화면에서 켜고 끈다. 기본은 꺼짐.
-      켜져 있으면 이 브라우저의 선물 자동매매·판정(faStep·ftStep)과 선물 주문 단추가 멈추고,
-      [선물] 화면은 서버 장부를 읽어 보여 주기만 한다. 꺼져 있으면 지금과 하나도 다르지 않다.
-      값이 망가졌거나 못 읽으면 꺼짐으로 본다(켜짐으로 오해하지 않는다).
-   2. 서버 장부 읽기: public.lux_shadow_view 를 공개 키로 부른다. 비밀번호 확인값(해시)만 보낸다.
-      비밀번호·확인값은 부르는 쪽 변수에만 두고, 여기서는 저장하지 않는다.
+   1. 전환 스위치: 값은 **서버 한 곳**(lux.srv_mode, lux_09)에 있다. 브라우저는 그 값의 사본만 lux_srv_mode 에 둔다.
+      - 화면을 열 때·다시 보일 때·POLL_MS(2분)마다 public.lux_srv_mode_get 으로 읽어 사본을 바꾼다.
+      - 바꾸기는 관리자 화면에서 관리자 비밀값과 함께 public.lux_srv_mode_set 으로만 한다. 비밀값은 저장하지 않는다.
+      - 서버에 못 닿으면(끊김·404·500) **마지막으로 읽은 값을 그대로 쓴다**. 켜짐을 한 번 읽었으면 끊겨도 멈춘 채로 있다.
+      - 한 번도 읽지 못했으면 꺼짐(지금처럼 브라우저가 판정). 서버는 아직 섀도 장부(id=2)에만 쓰므로 둘이 같은 장부로 매매하지 않는다.
+      - 20727cc 때 브라우저 혼자 켠 값(v:1)은 따르지 않는다. 값이 망가졌거나 못 읽으면 꺼짐.
+      켜짐이면 이 브라우저의 선물 판정(faStep·ftStep)·주문·반자동이 멈추고 [선물]은 서버 장부만 보여 준다.
+   2. 서버 장부 읽기: public.lux_shadow_view (비밀번호 확인값만 보냄).
 
    장부·설정을 바꾸는 일은 없다. lux_engine.js 는 부르지 않는다. */
 const LuxSrv=(()=>{
-const KEY='lux_srv_mode';
-const RPC='https://bkhnpuymukgsdkbhtnlm.supabase.co/rest/v1/rpc/lux_shadow_view',PK='sb_publishable_mrUsmDx87fKoIe9NyhxZmA_kSwK3Cde';
+const KEY='lux_srv_mode',BASE='https://bkhnpuymukgsdkbhtnlm.supabase.co/rest/v1/rpc/',RPC=BASE+'lux_shadow_view',PK='sb_publishable_mrUsmDx87fKoIe9NyhxZmA_kSwK3Cde';
+const POLL_MS=120000,STALE_MS=600000,GRACE_MS=300000;/* 러너가 진짜 장부를 쓰기 시작하기 전 기다릴 시간(3단계 계획). 브라우저 확인 간격보다 길어야 한다 */
 const ls=st=>st||(typeof localStorage!=='undefined'?localStorage:null);
 function mode(st){try{const o=JSON.parse(ls(st).getItem(KEY));
-  if(o&&typeof o==='object'&&!Array.isArray(o)&&o.on===true)return{on:true,at:Number(o.at)||0,by:o.by??null};
-  if(o&&typeof o==='object'&&!Array.isArray(o))return{on:false,at:Number(o.at)||0,by:o.by??null}}catch(e){}
- return{on:false,at:0,by:null}}
+  if(o&&typeof o==='object'&&!Array.isArray(o)&&o.v===2&&typeof o.on==='boolean')return{on:o.on,at:o.at||null,by:o.by??null,chk:Number(o.chk)||0,seen:true}}catch(e){}
+ return{on:false,at:null,by:null,chk:0,seen:false}}
 const on=st=>mode(st).on===true;
-function set(v,by,st,now){ls(st).setItem(KEY,JSON.stringify({v:1,on:v===true,at:now||Date.now(),by:by??null}))}
+const stale=(st,now)=>{const m=mode(st);return !m.seen||(now||Date.now())-m.chk>STALE_MS};
+function remember(j,st,now){try{ls(st).setItem(KEY,JSON.stringify({v:2,on:j.on===true,at:j.at||null,by:j.by??null,chk:now||Date.now()}))}catch(e){}}
+async function post(fn,body,F){const f=F||fetch;let t=null,ac=null;if(typeof AbortController!=='undefined'){ac=new AbortController();t=setTimeout(()=>ac.abort(),8000)}
+ try{return await f(BASE+fn,{method:'POST',signal:ac&&ac.signal,headers:{'content-type':'application/json',apikey:PK},body:JSON.stringify(body)})}finally{if(t)clearTimeout(t)}}
+/* 서버 값 읽기. 실패해도 던지지 않고 {ok:false,code} — 사본은 그대로 둔다 */
+async function sync(F,st,now){try{const r=await post('lux_srv_mode_get',{},F);
+  if(r.status===404)return{ok:false,code:'404'};
+  const j=await r.json();if(!r.ok||!j||j.ok!==true||typeof j.on!=='boolean')return{ok:false,code:'http'};
+  remember(j,st,now);return{ok:true,on:j.on,j}}
+ catch(e){return{ok:false,code:e&&e.name==='AbortError'?'timeout':'net'}}}
+/* 관리자 바꾸기. 실패하면 Error(문구, code). 성공하면 사본도 바로 바꾼다 */
+const CERR={gate:'관리자 비밀값이 맞지 않습니다. (10분에 5번까지)',locked:'여러 번 틀려 잠시 막혔습니다. 10분 뒤 다시 해 주세요.',bad:'입력이 올바르지 않습니다.'};
+async function change(v,by,gate,F,st,now){let r;
+ try{r=await post('lux_srv_mode_set',{p_on:v===true,p_by:by==null?null:String(by),p_gate:String(gate||'')},F)}
+ catch(e){const x=new Error('서버에 닿지 못했습니다 — 인터넷을 확인해 주세요.');x.code='net';throw x}
+ if(r.status===404){const x=new Error('서버에 전환 스위치가 아직 없습니다(23시 묶음에 올릴 예정).');x.code='404';throw x}
+ const j=await r.json();if(!j||j.ok!==true){const x=new Error(CERR[j&&j.err]||('바꾸지 못했습니다 (응답 '+r.status+')'));x.code=(j&&j.err)||'http';throw x}
+ remember(j,st,now);return j}
 const ERR={pin:'회원 코드 또는 비밀번호가 맞지 않습니다. (10분에 5번까지)',locked:'여러 번 틀려 잠시 막혔습니다. 10분 뒤 다시 해 주세요.',
  no_shadow:'서버 장부가 아직 없습니다. 관리자 화면에서 [서버 섀도 시작]을 먼저 눌러 주세요.',bad:'입력이 올바르지 않습니다.'};
 const err=c=>ERR[c]||'서버 장부를 불러오지 못했습니다.';
@@ -50,6 +67,6 @@ async function load(who,hash,fetchFn){const F=fetchFn||fetch;let t=null,ac=null;
  catch(e){if(e&&e.name==='AbortError'){const x=new Error('시간 초과 — 인터넷을 확인해 주세요.');x.code='timeout';throw x}
   if(e&&!e.code){const x=new Error('서버에 닿지 못했습니다 — 인터넷을 확인해 주세요.');x.code='net';throw x}throw e}
  finally{if(t)clearTimeout(t)}}
-return{KEY,mode,on,set,err,view,html,load};
+return{KEY,POLL_MS,STALE_MS,GRACE_MS,mode,on,stale,sync,change,err,view,html,load};
 })();
 if(typeof module!=='undefined')module.exports=LuxSrv;

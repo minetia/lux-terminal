@@ -3,22 +3,50 @@ const S=require('../lux_srv.js');
 let bad=0,n=0;const ok=(c,m)=>{n++;if(!c){bad++;console.log('실패: '+m)}};
 const mem=()=>{const d={};return{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},d}};
 
-// 1. 기본은 꺼짐, 저장 키는 lux_ 로 시작
+// 1. 기본은 꺼짐, 저장 키는 lux_ 로 시작. 스위치는 서버 값의 '사본'이다
 let st=mem();
 ok(S.KEY==='lux_srv_mode','저장 키 '+S.KEY);
 ok(S.on(st)===false,'아무것도 없으면 꺼짐');
-ok(S.mode(st).on===false,'mode 기본 꺼짐');
+ok(S.mode(st).on===false&&S.mode(st).seen===false,'mode 기본 꺼짐, 서버 값 본 적 없음');
 
-// 2. 켜고 끄기, 누가·언제 남김
-S.set(true,1,st,1700000000000);
-ok(S.on(st)===true,'켠 뒤 켜짐');
-let m=S.mode(st);ok(m.by===1&&m.at===1700000000000,'누가·언제 '+JSON.stringify(m));
-S.set(false,1,st,1700000001000);ok(S.on(st)===false,'끈 뒤 꺼짐');
-ok(Object.keys(st.d).every(k=>k.startsWith('lux_')),'저장 키는 lux_ 만');
+// 2. 20727cc 의 브라우저 혼자 켠 값(v:1)은 따르지 않는다 → 꺼짐
+st.setItem(S.KEY,JSON.stringify({v:1,on:true,at:1,by:1}));ok(S.on(st)===false,'옛 브라우저 값(v1)은 무시');
 
-// 3. 망가진 값·엉뚱한 값은 꺼짐으로 본다(켜짐으로 오해하지 않음)
-for(const v of['{','null','true','{"on":"yes"}','{"on":1}','[]']){st.setItem(S.KEY,v);ok(S.on(st)===false,'망가진 값은 꺼짐: '+v)}
+// 3. 망가진 값·엉뚱한 값은 꺼짐
+for(const v of['{','null','true','{"v":2,"on":"yes"}','{"v":2,"on":1}','[]']){st.setItem(S.KEY,v);ok(S.on(st)===false,'망가진 값은 꺼짐: '+v)}
 ok(S.on({getItem:()=>{throw new Error('막힘')}})===false,'저장소를 못 읽어도 꺼짐');
+
+// 3a. 서버 값 따르기(sync): 켜짐을 읽으면 켜짐, 서버에 못 닿으면 마지막 값 유지
+const R=(status,body)=>async()=>({status,ok:status===200,json:async()=>body});
+(async()=>{
+ st=mem();
+ let r=await S.sync(R(200,{ok:true,on:true,at:'2026-12-22T15:00:00Z',by:'L001'}),st,1000);
+ ok(r.ok&&r.on===true&&S.on(st)===true,'서버 켜짐 → 켜짐');
+ ok(S.mode(st).by==='L001'&&S.mode(st).chk===1000&&S.mode(st).seen===true,'누가·읽은 때 '+JSON.stringify(S.mode(st)));
+ r=await S.sync(async()=>{throw new TypeError('Failed to fetch')},st,2000);
+ ok(!r.ok&&r.code==='net'&&S.on(st)===true,'못 닿으면 켜짐 그대로 유지');
+ r=await S.sync(R(404,{}),st,3000);
+ ok(!r.ok&&r.code==='404'&&S.on(st)===true,'404 여도 마지막 값 유지');
+ r=await S.sync(R(500,{}),st,3500);ok(!r.ok&&S.on(st)===true,'500 여도 유지');
+ r=await S.sync(R(200,{ok:true,on:false,at:'2026-12-22T15:10:00Z',by:'L001'}),st,4000);
+ ok(r.ok&&S.on(st)===false,'서버 꺼짐 → 꺼짐');
+ ok(Object.keys(st.d).every(k=>k.startsWith('lux_')),'저장 키는 lux_ 만');
+ // 3b. 한 번도 못 읽었으면 꺼짐(서버는 아직 섀도 장부만 쓴다)
+ const st2=mem();r=await S.sync(async()=>{throw new TypeError('x')},st2,1);ok(S.on(st2)===false&&S.mode(st2).seen===false,'못 읽은 적만 있으면 꺼짐');
+ // 3c. 오래 못 읽었는지(stale): 마지막으로 읽은 지 10분 넘으면 true
+ ok(S.stale(st,4000+S.STALE_MS+1)===true&&S.stale(st,4000+1000)===false,'오래 못 읽음 판단');
+ // 3d. 바꾸기(change): 비밀값은 보내기만 하고 어디에도 남기지 않음, 성공하면 사본도 바뀜
+ let sent=null;const F2=(b)=>async(u,o)=>{sent={u,b:JSON.parse(o.body)};return{status:200,ok:true,json:async()=>b}};
+ r=await S.change(true,'L001','gate-value-xyz',F2({ok:true,on:true,at:'2026-12-22T15:20:00Z',by:'L001'}),st,5000);
+ ok(r.ok&&S.on(st)===true&&/lux_srv_mode_set/.test(sent.u)&&sent.b.p_on===true&&sent.b.p_by==='L001','켜기 보냄 '+JSON.stringify(Object.keys(sent.b)));
+ ok(!JSON.stringify(st.d).includes('gate-value-xyz'),'비밀값은 저장 안 함');
+ let e=null;try{await S.change(false,'L001','wrong-gate',F2({ok:false,err:'gate'}),st,6000)}catch(x){e=x}
+ ok(e&&e.code==='gate'&&S.on(st)===true,'틀린 비밀값 → 안 바뀜');
+ e=null;try{await S.change(false,'L001','gate-value-xyz',R(404,{}),st,6000)}catch(x){e=x}
+ ok(e&&e.code==='404'&&/아직/.test(e.message),'서버 함수 없음 → 안내');
+ ok(S.POLL_MS<=120000&&S.GRACE_MS>S.POLL_MS,'러너 유예 > 브라우저 확인 간격');
+ done1=true;fin()})();
+let done1=false,done2=false;function fin(){if(!(done1&&done2))return;console.log(bad?`srv: ${bad}/${n} 실패`:`srv: ${n}개 모두 통과`);process.exit(bad?1:0)}
 
 // 4. 서버 응답 정리
 const now=Date.parse('2026-12-22T14:00:00Z');
@@ -59,4 +87,4 @@ ok(S.err('???').length>0,'모르는 오류도 문구');
  ok(e&&e.code==='net'&&/닿지/.test(e.message),'연결 실패 → 한글 문구');
  const r=await S.load(1,'a'.repeat(64),F(200,j));
  ok(r.ok&&sent.p_member===1&&sent.p_hash.length===64&&Object.keys(sent).length===2,'보낸 값 '+JSON.stringify(Object.keys(sent)));
- console.log(bad?`srv: ${bad}/${n} 실패`:`srv: ${n}개 모두 통과`);process.exit(bad?1:0)})();
+ done2=true;fin()})();

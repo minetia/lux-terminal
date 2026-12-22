@@ -31,7 +31,7 @@
 </aside></div></main>
 <dialog id="dlg"><p id="dm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="dn" type="button">취소</button><button id="dy" type="button">확인</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script><script src="lux_ui.js?v=8dddbf2c"></script><script src="lux_bot_run.js?v=d0600ba7"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_srv.js?v=77e787a3"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=d0746e54"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script><script src="lux_ui.js?v=8dddbf2c"></script><script src="lux_bot_run.js?v=d0600ba7"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_srv.js?v=70bc064b"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=d0746e54"></script>
 <script>
 const{$,E,N,toast}=LuxUI;
 /* 차트 위 선물 표시: lux_chart.js 는 현물 체결 ▲▼와 봇 선만 그린다. 선물 표시는 lux_chart.js 가 내주는 공개 길(LuxChart.futPane · LuxChart.futMarks)로
@@ -231,6 +231,9 @@ const fo=()=>!!(cur&&cur[0].ex.cfg.futOn);
 let rtab=ldk(RT_KEY,RTS,'order'),seg=ldk(SG_KEY,['spot','fut'],'fut'),mode=false,tabs0=null;
 /* 전환 2단계: 관리자 스위치(lux_srv_mode)가 켜져 있으면 이 브라우저는 선물을 판정·주문하지 않고 [선물]은 서버 장부만 보여 준다. 기본 꺼짐 */
 let srvM=LuxSrv.on(),svWho=null,svHS=null,svBusy=false,svAt=0,svRes=null;
+/* 스위치 값은 서버 한 곳(lux_09). 첫 판정 전에 한 번 읽고(srvFirst), POLL_MS 마다·다시 보일 때 다시 읽는다. 못 닿으면 마지막 값 유지 */
+const srvFirst=LuxSrv.sync();
+setInterval(()=>{LuxSrv.sync().then(()=>{if(cur&&LuxSrv.on()!==srvM)render()})},LuxSrv.POLL_MS);
 const SRV_STOP='관리자가 서버 장부로 전환해 두었습니다. 이 브라우저에서는 선물 주문·자동매매를 하지 않습니다.';
 const inFut=()=>mode&&seg==='fut';
 const bnow=()=>inFut()?null:(myBots().find(x=>x.id===sel)||null);
@@ -558,10 +561,11 @@ document.addEventListener('change',e=>{if(mode&&fa&&e.target.id==='fa-pre'){$('f
 function srvHtml(){return `<div class="dn ord-note" id="sv-stop">${SRV_STOP} 다시 이 브라우저로 돌리려면 관리자 화면에서 스위치를 끄세요.</div>
  <form id="sv-f" class="row ord-b" autocomplete="off" style="align-items:end"><div style="flex:1;min-width:120px"><label for="sv-p">비밀번호 (서버 장부 확인용)</label><input id="sv-p" type="password" inputmode="numeric" autocomplete="off"></div><button type="submit" id="sv-go">불러오기</button></form>
  <div class="mut ord-note" id="sv-pnote">비밀번호는 저장하지 않습니다. 이 화면을 닫으면 다시 넣어야 합니다.</div>
- <div id="sv-msg" class="mut ord-note"></div><div id="sv-body"></div>
+ <div id="sv-msg" class="mut ord-note"></div><div id="sv-body"></div><div class="mut ord-note" id="sv-mode"></div>
  <div class="mut ord-lim">서버가 1분마다 판정해 이 장부를 씁니다. 이 화면은 보여 주기만 합니다. 아래 [거래 이력]·[판단 기록]은 이 브라우저에 남아 있던 기록입니다.</div>`}
 function renderSrv(){const b=$('sv-body');if(!b)return;$('sv-f').style.display=svHS?'none':'';$('sv-pnote').hidden=!!svHS;
  if(svRes&&svRes.j)setHtml(b,LuxSrv.html(LuxSrv.view(svRes.j),{E,U:x=>Lux.fmt('tUSDT',Math.round(Number(x)||0))}));
+ {const m=LuxSrv.mode();$('sv-mode').textContent=`전환 스위치(서버) 켜짐 · ${m.by!=null?String(m.by)+' · ':''}마지막 확인 ${m.chk?Math.max(0,Math.round((Date.now()-m.chk)/60000))+'분 전':'—'}${LuxSrv.stale()?' (서버에 오래 못 닿음 — 마지막 값대로 멈춰 있음)':''}`}
  $('sv-msg').textContent=svBusy?'불러오는 중…':svRes&&svRes.e?svRes.e:svHS?'':'비밀번호를 넣으면 서버 장부를 불러옵니다.'}
 async function srvLoad(){if(svBusy||!svHS)return;svBusy=true;renderSrv();
  try{const j=await LuxSrv.load(svWho,svHS);svRes={j};svAt=Date.now()}
@@ -619,9 +623,9 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
  if(document.visibilityState!=='visible')return;
  const gone=hidAt&&Date.now()-hidAt>=2000;
  /* 보이게 된 탭이 잠금을 가져온다(지금 임자는 하던 한 걸음을 끝낸 뒤 넘긴다) */
- const cl=BotRun.claim();
- if(!mode||!fa||!fa.on)return;
- if(gone)faLate=true;hidAt=0;fc.at=0;cl.then(()=>faStep()).then(()=>cur&&render())});
-if(app){BotRun.start(app);const poll=async()=>{await LuxUI.fetchBybit();await BotRun.step();await ftStep();await faStep();await sgStep();await sigLogStep();render()};poll();setInterval(poll,BotRun.TICK);setInterval(renderBar,1000);route()}
+ const cl=BotRun.claim(),sy=LuxSrv.sync();
+ if(!mode||!fa||!fa.on){sy.then(()=>cur&&render());return}
+ if(gone)faLate=true;hidAt=0;fc.at=0;Promise.all([cl,sy]).then(()=>faStep()).then(()=>cur&&render())});
+if(app){BotRun.start(app);const poll=async()=>{await LuxUI.fetchBybit();await BotRun.step();await srvFirst;await ftStep();await faStep();await sgStep();await sigLogStep();render()};poll();setInterval(poll,BotRun.TICK);setInterval(renderBar,1000);route()}
 </script>
 </body></html>
