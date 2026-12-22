@@ -397,7 +397,7 @@ async function runWith(RN, MK, db, o) {
   {
     const db = mkDb(quietWorld());
     const r = await runWith(RN, MK, db, { fetch: mkFetch({}), http: true,
-      body: JSON.stringify({ action: 'shadow_init', s: {}, fauto: [{ member_id: 'L001', preset: 'srv', on: true, mg: '200', lev: '5', tp: '0.6', sl: '0.5' }] }) });
+      body: JSON.stringify({ action: 'shadow_init', s: {}, fauto: [{ member_id: '1', preset: 'srv', on: true, mg: '200', lev: '5', tp: '0.6', sl: '0.5' }] }) });
     const j = await r.out.clone().json();
     T(r.out.status === 200 && j.ok === true && j.already === false && j.created === 1 && j.fauto === 1,
       'shadow_init 처음: {ok:true,already:false,created:1,fauto:1}: ' + JSON.stringify(j));

@@ -82,6 +82,15 @@ const num = (v: any) => (typeof v === 'number' && isFinite(v)) ? v : null;
 /** DB 의 `member_id` 는 **글자**인데 장부의 회원 번호는 **숫자**다(`lux_engine.js` `get()` 은 `===` 로 찾는다).
     읽어 올 때 숫자로 되돌리고, 적을 때는 다시 글자로 적는다. */
 export const toId = (v: any) => (typeof v === 'string' && /^-?\d+$/.test(v)) ? Number(v) : v;
+/* 브라우저 lux_fauto {who,p,…} 와 표 이름 {member_id,preset,…} 둘 다 받는다. 회원 번호·프리셋이 없으면 버린다(v17) */
+export const fautoRow = (o: any): any => {
+  if (!o || typeof o !== 'object') return null;
+  const id = String(o.member_id != null ? o.member_id : o.who);
+  const p = o.preset != null ? o.preset : o.p;
+  if (!/^\d+$/.test(id) || typeof p !== 'string' || !p.trim()) return null;
+  return { member_id: id, preset: p, mg: o.mg, lev: o.lev, tp: o.tp, sl: o.sl, on: !!o.on };
+};
+
 const fixMem = (rows: any[]) => (Array.isArray(rows) ? rows : []).map((r: any) =>
   (r && typeof r === 'object') ? Object.assign({}, r, {
     member_id: r.member_id !== undefined ? toId(r.member_id) : r.member_id,
@@ -382,11 +391,19 @@ const short = (o: any, status = 200) =>
   new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', ...CORS } });
 
 /** shadow_init: id=2 가 없을 때만 만든다. id=1 은 읽지도 쓰지도 않는다. */
+/** fauto_sync: 관리자가 브라우저 자동매매 설정(lux_fauto)을 서버 fauto 표로 다시 보낸다. 장부는 건드리지 않는다(v17) */
+async function handleFautoSync(body: any, d: Deps): Promise<Response> {
+  const rows = (Array.isArray(body && body.fauto) ? body.fauto : []).map(fautoRow).filter(Boolean);
+  if (!rows.length) return short({ ok: false, err: 'no_fauto' }, 400);
+  const n = await d.db.upsertFauto(rows);
+  return short({ ok: true, fauto: n });
+}
+
 async function handleShadowInit(body: any, d: Deps): Promise<Response> {
   const s = (body && typeof body.s === 'object' && body.s !== null) ? body.s : {};
   const created = await d.db.initShadowLedger(s);
   if (!created) return short({ ok: true, already: true, created: 0, fauto: 0 });
-  const fautoRows: any[] = Array.isArray(body && body.fauto) ? body.fauto : [];
+  const fautoRows: any[] = (Array.isArray(body && body.fauto) ? body.fauto : []).map(fautoRow).filter(Boolean);
   const fautoCreated = fautoRows.length > 0 ? await d.db.upsertFauto(fautoRows) : 0;
   /* 섀도 없음 블록 해제 — 1초 뒤 풀린다(take_lock greatest(sec,1) 규칙에 맞춤) */
   try { await d.db.setBlock('no_shadow', -1) } catch {}
@@ -411,6 +428,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
   let body: any = {};
   try { body = await req.clone().json() } catch {}
   if (body && body.action === 'shadow_init') return handleShadowInit(body, d);
+  if (body && body.action === 'fauto_sync') return handleFautoSync(body, d);
 
   /* id=2 없어서 블록 중이면 run_log 없이 바로 끝낸다(1분마다 쌓이지 않게) */
   try {

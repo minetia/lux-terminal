@@ -118,13 +118,13 @@ nav.admenu button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
 </div>
 <div class="msec" data-sec="server" hidden>
 <div class="card"><h2>서버</h2><div class="mut">lux-runner Edge Function으로 브라우저 자료를 Supabase에 올립니다.</div>
-<div class="row" style="margin-top:12px;gap:8px"><button id="srv-start">서버 섀도 시작</button><button id="srv-ping" class="g" type="button">서버 연결 확인</button></div>
+<div class="row" style="margin-top:12px;gap:8px"><button id="srv-start">서버 섀도 시작</button><button id="srv-ping" class="g" type="button">서버 연결 확인</button><button id="srv-fa" class="g" type="button">자동매매 설정 서버로 보내기</button></div><div class="mut" style="margin-top:6px">[자동매매 설정 서버로 보내기]: 이 브라우저의 선물 자동매매 설정(켜짐·프리셋·증거금·배율·익절·손절)을 서버 fauto 표에 다시 적습니다. 장부는 건드리지 않습니다. 회원 화면에서 설정을 바꾼 뒤 눌러 주세요.</div>
 <div class="mut" style="margin-top:8px">현재 장부(S)를 ledger id=2(섀도)로 올리고, lux_fauto를 fauto 표에 넣습니다. 관리자 비밀값이 필요합니다.</div>
 <div id="srv-status" class="mut" style="margin-top:8px"></div></div>
 <div class="card"><h2>서버 상태 <button type="button" class="g" id="srvh-re" style="font-size:13px;padding:4px 10px;margin-left:6px">새로 고침</button></h2>
 <div id="srvh-sum" class="big" style="font-size:18px">—</div>
 <div id="srvh" class="mut" style="margin-top:6px;line-height:1.8">불러오는 중…</div>
-<div class="mut" style="margin-top:6px">러너는 1분마다 불립니다. 지난 기록은 하루 1번 자동 정리됩니다(호출 기록 3일, 응답 1일 보관).</div></div>
+<div class="mut" style="margin-top:6px">러너는 1분마다 불립니다. 지난 기록은 하루 1번 자동 정리됩니다(호출 기록·응답 1일 보관).</div></div>
 </div>
 </div>
 <dialog id="bsd"><p>자동매매 전체 스위치를 <b>끕니다</b>.<br>켜져 있는 모든 봇이 새 체결을 멈춥니다(보유분은 그대로, 상태는 켜짐 그대로). 다시 켜면 이어서 진행합니다.</p><div class="row" style="justify-content:flex-end"><button class="g" id="bsn" type="button">취소</button><button class="r" id="bsy" type="button">끄기</button></div></dialog>
@@ -365,6 +365,22 @@ $('tn-paste-go').onclick=()=>{const st=LuxTuner.load();
 $('tn-exp').onclick=()=>{const r=tnSel&&LuxTuner.rowAt(LuxTuner.load(),tnSel);if(r)$('tn-paste').value=LuxTuner.exportJson(r)};
 app.boot();setInterval(()=>{app.sync();drawGf()},3000);
 /* ---- 서버 ---- */
+/* 자동매매 설정 다시 보내기(v17 러너 fauto_sync). 비밀값은 변수에만 두고 어디에도 저장하지 않는다 */
+$('srv-fa').onclick=async()=>{
+ let fa=null;try{fa=JSON.parse(localStorage.getItem('lux_fauto')||'null')}catch{}
+ if(!fa||!Number.isInteger(fa.who)||typeof fa.p!=='string'||!fa.p)return toast('이 브라우저에 선물 자동매매 설정이 없습니다. 회원 화면 [자동매매] 탭에서 먼저 저장해 주세요.');
+ const gate=(prompt('관리자 비밀값(x-lux-gate)을 입력하세요')||'').replace(/\s+/g,'');
+ if(!gate)return;
+ toast('자동매매 설정 보내는 중…');
+ try{
+  const res=await fetch('https://bkhnpuymukgsdkbhtnlm.supabase.co/functions/v1/lux-runner',{method:'POST',headers:{'content-type':'application/json','x-lux-gate':gate},body:JSON.stringify({action:'fauto_sync',fauto:[fa]})});
+  let j={};try{j=await res.json()}catch{}
+  if(res.status===401)toast('비밀값이 맞지 않습니다(401). Vault의 lux_runner_gate 값을 다시 붙여 넣어 주세요.');
+  else if(!res.ok)toast('서버 오류 '+res.status+(j.err==='no_fauto'?': 보낼 설정이 올바르지 않습니다.':''));
+  else if(j.fauto===undefined)toast('서버 러너가 아직 이 기능이 없는 판입니다(v17 배포 필요).');
+  else toast('자동매매 설정을 서버에 적었습니다 ('+Lux.code(fa.who)+' · '+fa.p+' · '+(fa.on?'켜짐':'꺼짐')+').');
+ }catch(e){toast('연결 실패: 서버에 닿지 못했습니다(인터넷 또는 브라우저 차단). 비밀값과는 상관없습니다.')}
+};
 $('srv-start').onclick=async()=>{
  const gate=(prompt('관리자 비밀값(x-lux-gate)을 입력하세요')||'').replace(/\s+/g,'');
  if(!gate)return;
@@ -414,7 +430,7 @@ function wsDraw(){const p=WS.p,rows=WS.rows[p]||[];
 $('wsub').addEventListener('click',e=>{const b=e.target.closest('[data-wp]');if(!b||b.dataset.wp===WS.p)return;WS.p=b.dataset.wp;wsDraw();wsLoad()});
 $('wre').onclick=()=>wsLoad();
 $('wcols').addEventListener('click',e=>{const b=e.target.closest('[data-wk]');if(!b)return;WS.open[b.dataset.wk]=!WS.open[b.dataset.wk];wsDraw()});
-setInterval(()=>{if(!document.hidden&&!document.querySelector('.msec[data-sec="work"]').hidden&&Date.now()-WS.at>60000)wsLoad()},10000);
+setInterval(()=>{if(!document.hidden&&!document.querySelector('.msec[data-sec="work"]').hidden&&Date.now()-WS.at>300000)wsLoad()},10000);
 /* ---- 서버 상태 (읽기 전용: public.lux_health) ---- */
 let hlBusy=false,hlAt=0;
 async function hlLoad(){if(hlBusy)return;hlBusy=true;$('srvh').textContent='불러오는 중…';
@@ -430,7 +446,7 @@ async function hlLoad(){if(hlBusy)return;hlBusy=true;$('srvh').textContent='불�
  }catch(e){$('srvh-sum').textContent='—';$('srvh').textContent='불러오지 못했습니다: '+(e.name==='AbortError'?'시간 초과':e.message)}
  finally{hlBusy=false}}
 $('srvh-re').onclick=()=>hlLoad();
-setInterval(()=>{if(!document.hidden&&!document.querySelector('.msec[data-sec="server"]').hidden&&Date.now()-hlAt>60000)hlLoad()},10000);
+setInterval(()=>{if(!document.hidden&&!document.querySelector('.msec[data-sec="server"]').hidden&&Date.now()-hlAt>180000)hlLoad()},10000);
 /* ---- 관리자 메뉴 ---- */
 (function(){
  var SECS=['member','lux','ex','bot','fut','tuner','backup','server','work'];
