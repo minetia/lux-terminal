@@ -24,7 +24,14 @@ nav.admenu{position:sticky;top:0;z-index:10;background:#f3f5f9;padding:4px 0 8px
 nav.admenu::-webkit-scrollbar{display:none}
 nav.admenu button{font-size:14px;padding:8px 14px;margin-right:4px;border-radius:8px;border:1px solid #c5ccd8;background:#fff;color:#1b2230;cursor:pointer;white-space:nowrap;width:auto}
 nav.admenu button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
+@media(min-width:641px){nav.admenu{white-space:normal;overflow-x:visible}nav.admenu button{margin-bottom:4px}}
 .msec[hidden]{display:none!important}
+.wsub button{font-size:14px;padding:7px 14px;border-radius:8px;border:1px solid #c5ccd8;background:#fff;color:#1b2230}.wsub button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
+.wcols{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}@media(max-width:640px){.wcols{grid-template-columns:1fr}}
+.wcol{background:#f6f8fb;border-radius:10px;padding:10px;min-width:0}.wcol h3{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.wcnt{font-size:13px;padding:1px 9px;border-radius:10px;border:1px solid #c5ccd8;background:#fff;color:#1b2230}button.wcnt{cursor:pointer;color:#2f4fd8;border-color:#2f4fd8}
+.witem{background:#fff;border-radius:8px;padding:8px 10px;margin-bottom:6px;box-shadow:0 1px 2px #0001;overflow-wrap:anywhere}.witem b{display:block;font-size:14px}.witem .mut{font-size:12px;white-space:pre-wrap}
+.wmore{width:100%;font-size:13px;padding:6px;background:#fff;color:#2f4fd8;border:1px dashed #2f4fd8;border-radius:8px}
 </style></head>
 <body class="lock">
 <div id="pg" hidden><div class="card"><h2>비밀번호를 먼저 바꾸세요</h2><div class="mut">관리자 비밀번호가 처음 값(0000)이라 그대로는 관리자 화면에 들어갈 수 없습니다. 0000이 아닌 숫자 4자리로 바꾸면 들어갑니다.</div><form id="pgf" autocomplete="off" style="margin-top:10px"><label for="pgp">새 비밀번호 (숫자 4자리)</label><input id="pgp" type="password" inputmode="numeric" maxlength="4" required><div id="pge" class="mi" role="alert" style="min-height:1.4em"></div><button>바꾸고 들어가기</button></form></div></div>
@@ -41,6 +48,7 @@ nav.admenu button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
 <button data-sec="tuner">학습기</button>
 <button data-sec="backup">백업·초기화</button>
 <button data-sec="server">서버</button>
+<button data-sec="work">작업 현황</button>
 </nav>
 <div class="msec" data-sec="member">
 <div class="card"><h2>회사 지갑</h2><div class="mut">LUX를 받는 지갑 (발행량 <span id="sup"></span> LUX)</div><div class="big" id="cb"></div>
@@ -99,6 +107,13 @@ nav.admenu button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
 <div class="msec" data-sec="backup" hidden>
 <div class="card"><h2>백업</h2><button class="g" id="bk">백업 파일 받기</button> <span class="mut">지금 장부 전체를 파일로 저장합니다.</span></div>
 <div class="card" style="border:2px solid #c62828"><h2>시험 장부 초기화 (처음 상태로)</h2><div class="mut">시험 회원 5명, 각 10,000 LUX, 회사 지갑 처음 잔액으로 되돌립니다. 이 화면의 모든 시험 기록과 시험 비밀번호가 사라지고, 이 브라우저의 lux_ 저장 자료만 지웁니다(다른 사이트 자료는 건드리지 않습니다).</div><button class="r" id="rs" style="margin-top:10px">초기화…</button></div>
+</div>
+<div class="msec" data-sec="work" hidden>
+<div class="card"><h2>작업 현황</h2>
+<div class="row wsub" id="wsub"><button type="button" data-wp="lux" class="act">LUX 터미널</button><button type="button" data-wp="btc">BTC 터미널</button><button type="button" class="g" id="wre" style="margin-left:auto">새로 고침</button></div>
+<div class="mut" id="wst" style="margin-top:6px">불러오는 중…</div>
+<div class="wcols" id="wcols"></div>
+<div class="mut" style="margin-top:8px">이 목록은 읽기만 합니다. 내용은 감독 AI가 서버에서 직접 고칩니다.</div></div>
 </div>
 <div class="msec" data-sec="server" hidden>
 <div class="card"><h2>서버</h2><div class="mut">lux-runner Edge Function으로 브라우저 자료를 Supabase에 올립니다.</div>
@@ -366,12 +381,35 @@ $('srv-ping').onclick=async()=>{
   $('srv-status').textContent=res.ok?`서버 응답 ${ms}ms · ok:${j.ok} · ver:${j.ver||'-'}`:`응답 ${res.status} · ${(j.err||JSON.stringify(j)).slice(0,60)}`;
  }catch(e){$('srv-status').textContent='연결 오류: '+e.message}
 };
+/* ---- 작업 현황 (읽기 전용: 공개 키로 public.work_status_list만 부른다) ---- */
+const WS={p:'lux',rows:{lux:null,btc:null},open:{},busy:false,at:0};
+const WCOL=[['wait','대기'],['doing','작업 중'],['done','완료']],WMAX=5;
+async function wsLoad(){if(WS.busy)return;WS.busy=true;const p=WS.p;$('wst').textContent='불러오는 중…';
+ try{const ctrl=new AbortController(),tid=setTimeout(()=>ctrl.abort(),10000);
+  const r=await fetch('https://bkhnpuymukgsdkbhtnlm.supabase.co/rest/v1/rpc/work_status_list',{method:'POST',signal:ctrl.signal,headers:{'content-type':'application/json',apikey:'sb_publishable_mrUsmDx87fKoIe9NyhxZmA_kSwK3Cde'},body:JSON.stringify({p_project:p})});
+  clearTimeout(tid);const j=await r.json();
+  if(!r.ok||!Array.isArray(j))throw new Error('응답 '+r.status);
+  WS.rows[p]=j;WS.at=Date.now();$('wst').textContent=`갱신 ${new Date().toLocaleTimeString('ko-KR')} · ${j.length}건`;
+ }catch(e){$('wst').textContent='불러오지 못했습니다: '+(e.name==='AbortError'?'시간 초과':e.message)}
+ finally{WS.busy=false}wsDraw()}
+function wsDraw(){const p=WS.p,rows=WS.rows[p]||[];
+ document.querySelectorAll('#wsub [data-wp]').forEach(b=>b.classList.toggle('act',b.dataset.wp===p));
+ $('wcols').innerHTML=WCOL.map(([k,nm])=>{const xs=rows.filter(r=>r.status===k),key=p+':'+k,op=!!WS.open[key],more=xs.length-WMAX;
+  const cnt=more>0?`<button type="button" class="wcnt" data-wk="${key}" title="눌러서 ${op?'접기':'펼치기'}">${xs.length}</button>`:`<span class="wcnt">${xs.length}</span>`;
+  const items=(op?xs:xs.slice(0,WMAX)).map(r=>`<div class="witem"><b>${E(r.title)}</b>${r.note?`<div class="mut">${E(r.note)}</div>`:''}<div class="mut">${E(new Date(r.updated_at).toLocaleString('ko-KR'))}</div></div>`).join('');
+  const tail=more>0?`<button type="button" class="wmore" data-wk="${key}">${op?'접기':'+'+more+'건'}</button>`:'';
+  return`<div class="wcol" data-col="${k}"><h3>${nm} ${cnt}</h3>${items||'<div class="mut">없음</div>'}${tail}</div>`}).join('')}
+$('wsub').addEventListener('click',e=>{const b=e.target.closest('[data-wp]');if(!b||b.dataset.wp===WS.p)return;WS.p=b.dataset.wp;wsDraw();wsLoad()});
+$('wre').onclick=()=>wsLoad();
+$('wcols').addEventListener('click',e=>{const b=e.target.closest('[data-wk]');if(!b)return;WS.open[b.dataset.wk]=!WS.open[b.dataset.wk];wsDraw()});
+setInterval(()=>{if(!document.hidden&&!document.querySelector('.msec[data-sec="work"]').hidden&&Date.now()-WS.at>60000)wsLoad()},10000);
 /* ---- 관리자 메뉴 ---- */
 (function(){
- var SECS=['member','lux','ex','bot','fut','tuner','backup','server'];
+ var SECS=['member','lux','ex','bot','fut','tuner','backup','server','work'];
  function applyHash(){
   var h=location.hash.replace('#','');
   var sec=SECS.indexOf(h)>=0?h:'member';
+  if(sec==='work'&&!WS.busy&&Date.now()-WS.at>5000)wsLoad();
   document.querySelectorAll('.msec').forEach(function(el){el.hidden=el.dataset.sec!==sec});
   document.querySelectorAll('#admenu button').forEach(function(b){b.classList.toggle('act',b.dataset.sec===sec)});
  }
