@@ -26,6 +26,8 @@ def call(gate, body, timeout=60):
             return json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
         return {'ok': False, 'err': 'http %d' % e.code}
+    except (urllib.error.URLError, OSError, ValueError) as e:   # 로그온 직후 인터넷 안 붙음 등: 죽지 않고 다음 번에
+        return {'ok': False, 'err': '연결 실패 %s' % type(e).__name__}
 
 
 def safe_path(p):
@@ -98,6 +100,7 @@ def main():
     gate = (os.environ.get('LUX_GATE') or '').strip()
     if not gate:
         print('LUX_GATE 환경값이 없습니다. 관리자 비밀값을 사용자 환경값 LUX_GATE 로 넣어 주세요.')
+        log('LUX_GATE 없음 — 사용자 환경값을 넣어야 받기 시작')
         return 2
     total = ok = 0
     for _ in range(20):                # 한 번에 최대 100개씩, 20번까지

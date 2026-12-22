@@ -106,6 +106,16 @@ try:
     T(P.main() == 1, '틀린 비밀값 → 실패'); os.environ['LUX_GATE'] = P_GATE
     os.environ['LUX_GATE'] = ''; T(P.main() == 2, '비밀값 없음 → 2'); os.environ['LUX_GATE'] = P_GATE
 
+    # 7-2. 작업 스케줄러로 혼자 돌 때: 비밀값 없음도 기록에 남는다
+    os.environ['LUX_GATE'] = ''; P.main(); os.environ['LUX_GATE'] = P_GATE
+    T('LUX_GATE 없음' in open(os.path.join(TMP, 'pull_log.txt'), encoding='utf-8').read(), '비밀값 없음 → 기록에 남김')
+    # 7-3. 로그온 직후 인터넷 안 붙음: 오류로 죽지 않고 1 + 기록
+    F0 = P.FUNC; P.FUNC = 'http://127.0.0.1:9/none'
+    try: rc = P.main()
+    except Exception as e: rc = 'raise %s' % e
+    P.FUNC = F0
+    T(rc == 1 and '연결 실패' in open(os.path.join(TMP, 'pull_log.txt'), encoding='utf-8').read(), '서버에 못 닿음 → 1, 기록에 연결 실패')
+
     # 8. 기록에 비밀값 없음
     T(GATE not in open(os.path.join(TMP, 'pull_log.txt'), encoding='utf-8').read(), '기록에 비밀값 없음')
 finally:
