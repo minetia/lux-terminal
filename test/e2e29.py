@@ -79,7 +79,7 @@ def board_rows(variant='normal'):
     ]
 
 
-EXPECT_ORDER = [4, 2, 12, 9, 3, 14, 10, 8, 5, 13, 11, 1, 6, 7]
+EXPECT_ORDER = [4, 2, 12, 3, 14, 10, 9, 8, 5, 13, 11, 1, 6, 7]   # 13:21Z 주군 승인: 제목 낱말은 중까지(9번 보안 구멍 → 중)
 NOTE_MARK = '기록-둘째-MARK'
 
 
@@ -342,7 +342,7 @@ def work_checks(P, tag):
     # 3) 등급
     ps = P.evaluate("()=>{const c={high:0,mid:0,low:0};document.querySelectorAll('#wgrid .wcard:not([data-id=\"6\"]):not([data-id=\"7\"])').forEach(e=>{const m=e.className.match(/p-(high|mid|low)/);if(m)c[m[1]]++});return c}")
     sm = P.inner_text('#wpsum').replace('\n', ' ') if P.query_selector('#wpsum') else ''
-    ck(ps == {'high': 4, 'mid': 3, 'low': 5} and re.search(r'상\s*4\D+중\s*3\D+하\s*5', sm) is not None, f'{tag}: 위쪽 "상 n · 중 n · 하 n" == 카드에서 센 값 {sm!r} / {ps}')
+    ck(ps == {'high': 3, 'mid': 4, 'low': 5} and re.search(r'상\s*3\D+중\s*4\D+하\s*5', sm) is not None, f'{tag}: 위쪽 "상 n · 중 n · 하 n" == 카드에서 센 값 {sm!r} / {ps}')
     cols = P.evaluate("()=>{const o={};['high','mid','low'].forEach(k=>{const e=document.querySelector('#wgrid .wcard.p-'+k);o[k]=e?getComputedStyle(e).borderLeftColor:null});const g={};['high','mid','low'].forEach(k=>{const e=document.querySelector('#wgrid .wpri.'+k);g[k]=e?[getComputedStyle(e).color,e.textContent.trim().slice(0,1)]:null});return [o,g]}")
     ck(cols[0] == {'high': 'rgb(246, 70, 93)', 'mid': 'rgb(224, 161, 0)', 'low': 'rgb(138, 147, 166)'}, f'{tag}: 등급 색 띠 상 빨강/중 노랑/하 회색 {cols[0]}')
     ck(cols[1]['high'] and cols[1]['high'][1] == '상' and cols[1]['mid'][1] == '중' and cols[1]['low'][1] == '하' and cols[1]['high'][0] == 'rgb(246, 70, 93)', f'{tag}: 등급 점에 글자 상/중/하가 같이 있음 {cols[1]}')
@@ -357,10 +357,10 @@ def work_checks(P, tag):
     ck(P.evaluate("LuxBoard.state.last.rows.find(r=>r.id===4).prio") == 'mid', f'{tag}: 서버에서 받은 저장값은 그대로 mid(화면에서만 올림)')
     # 5) 자동 기준
     auto = {}
-    for i, want in ((9, '상'), (10, '중'), (11, '하'), (13, '하')):
+    for i, want in ((9, '중'), (10, '중'), (11, '하'), (13, '하')):
         t = P.inner_text(f'#wgrid .wcard[data-id="{i}"]')
         auto[i] = ('자동' in t) and (want in t) and (re.search(r'p-(high|mid|low)', P.get_attribute(f'#wgrid .wcard[data-id="{i}"]', 'class')).group(1) == {'상': 'high', '중': 'mid', '하': 'low'}[want])
-    ck(all(auto.values()), f'{tag}: 등급이 비어 있으면 자동 기준(보안 구멍→상, 신호 연구→중, 그 밖→하) + "자동" 까닭 {auto}')
+    ck(all(auto.values()), f'{tag}: 등급이 비어 있으면 자동 기준(보안 구멍→중(낱말은 중까지), 신호 연구→중, 그 밖→하) + "자동" 까닭 {auto}')
     # 6) 지금 하는 중 두 칸
     tops = P.eval_on_selector_all('#wtop .wtopc', 'e=>e.map(x=>x.innerText.replace(/\\s+/g," "))')
     ck(len(tops) == 2 and 'LUX' in tops[0] and '12시 묶음 적용' in tops[0] and '언제부터' in tops[0] and '마지막 움직임' in tops[0] and 'BTC' in tops[1] and 'btc 지금 일' in tops[1] and '멈춤 의심' not in ''.join(tops), f'{tag}: LUX·BTC 지금 하는 작업 두 칸 {tops}')

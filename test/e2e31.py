@@ -43,6 +43,8 @@ def rows(variant='normal'):
         R(34, 'lux', 'doing', '화면 고치기', 'ai', 3, ow=3, prio='low', started=30),
         R(35, 'btc', 'now', 'btc 지금 일(시작 시각 빈 줄)', 'ai', 2, ow=2, prio='mid'),
         R(36, 'lux', 'now', 'lux 지금 일', 'ai', 2, ow=2, prio='mid', started=20),
+        R(37, 'lux', 'wait', '2단계 서버 이력(장부 오래된 기록)', 'ai', 115, ow=115),   # 등급 칸 비어 있음 → 자동
+
     ] + [R(40 + i, 'lux', 'doing', '카드 채우기 %d 번째 일 제목 조금 길게' % i, 'ai', 5 + i, ow=5 + i, prio='low') for i in range(8)]
 
 
@@ -121,6 +123,11 @@ def common(P, tag):
         info = P.evaluate("q=>{const e=document.querySelector(q);return e?{pri:!!e.querySelector('.wpri'),cls:e.className,txt:e.innerText}:null}", q)
         ck(info and not info['pri'] and 'p-high' not in info['cls'] and 'p-mid' not in info['cls'] and '자동' not in info['txt'] and '끝남' in info['txt'],
            f'{tag}: 끝난 줄 {i} 카드에 등급 점·까닭 없음 {info}')
+    # 주군 승인(13:21Z): 제목 낱말만으로는 '중'까지. '상'은 직접 정함·다른 일 2개 이상 기다림·주군 차례 6시간 넘음 때만
+    k = P.evaluate("()=>{const c=document.querySelector('#wgrid .wcard[data-id=\"37\"]');return c?{cls:c.className,txt:c.innerText}:null}")
+    ck(k and 'p-mid' in k['cls'] and '중' in k['txt'] and '장부' in k['txt'], f"{tag}: 제목에 '장부'가 있는 작업 AI 줄은 '중' {k}")
+    ap = P.evaluate("()=>[LuxBoard.autoPrio({title:'장부 보안 러너'}).prio,LuxBoard.autoPrio({title:'신호 연구'}).prio,LuxBoard.autoPrio({title:'글자'}).prio,LuxBoard.autoPrio({title:'x',blocks:2}).prio,LuxBoard.effPrio({title:'x',prio:'high',status:'doing'},Date.now()).prio]")
+    ck(ap == ['mid', 'mid', 'low', 'high', 'high'], f'{tag}: 자동 등급 규칙(낱말 상→중, 기다림 2개→상, 직접 정한 상 그대로) {ap}')
     open_card(P, 32)
     dt = P.inner_text('#wdet')
     ck('등급' not in dt and not P.query_selector('#wpsel'), f'{tag}: 끝난 줄 상세에 등급 줄·등급 바꾸기 없음')

@@ -62,8 +62,8 @@
     var t = String(r.title || '') + ' ' + String(r.prio_why || '');
     var b = Number(r.blocks) || 0, m;
     if (b >= 2) return { prio: 'high', why: '자동: 다른 일 ' + b + '개가 기다림' };
-    if ((m = HI_RE.exec(t))) return { prio: 'high', why: "자동: 제목에 '" + m[0] + "' 포함" };
-    if ((m = MID_RE.exec(t))) return { prio: 'mid', why: "자동: 제목에 '" + m[0] + "' 포함" };
+    /* 주군 승인(2026-12-23 13:21Z): 제목 낱말만으로는 '중'까지. '상'은 직접 정함·다른 일 2개 이상 기다림·주군 차례 6시간 넘음 때만 */
+    if ((m = HI_RE.exec(t)) || (m = MID_RE.exec(t))) return { prio: 'mid', why: "자동: 제목에 '" + m[0] + "' 포함" };
     return { prio: 'low', why: '자동: 급한 낱말 없음' };
   }
   /* 화면에 보일 등급. 중 + 주군 차례 + 6시간 넘음 → 상으로 올려 표시(저장값은 그대로) */
