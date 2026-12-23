@@ -124,7 +124,37 @@ async function cmd(kind,arg,F,req,st){req=req||uuid();const bad=(code,msg)=>({ok
    sGet(sig): lux_s_get → {ok,same,sig,ver,at,member,adm,s}. 오류는 code 있는 Error.
    act(fn,a,o): cmd('act',{fn,a}) 한 건을 보내고, 같은 req 로 2초마다 다시 물어 결과를 기다린다(최대 3분).
      결과 {st:'ok'|'fail'|'expired'|'err', res, err}. err 는 화면에 보일 글(res.msg = 엔진 한국어 글). 회원 번호는 보내지 않는다(서버가 토큰으로 안다). o 는 시험용 {F,sleep,every,max} */
-const sGet=(sig,F)=>rpc('lux_s_get',{p_sig:sig||null},F,true);
+/* ---- 이력 표 되붙이기 (lux_30 · 러너 v26 LUX_ARC=1) ----
+   러너가 오래된 기록을 lux.ledger_hist 로 옮기고 장부에는 이월 줄(arc)만 남긴다. 화면·합치기는 이력 줄로 빼기 전 장부를 다시 만들어 쓴다.
+   arcUndoAll(S,rows): rows=[{arc,part:'led'|'bt'|'pos'|'conv'|'plan',item}] 를 큰 묶음부터 거꾸로(server/functions/_shared/arc.ts arcUndo 와 같은 일).
+   - 순수 함수: S 를 바꾸지 않고 새 복사본을 돌려준다. 엔진은 부르지 않는다.
+   - 묶음 plan 이 없으면 그 묶음과 그보다 오래된 묶음은 붙이지 않는다(이월 줄을 못 빼면 잔고를 두 번 센다).
+   - 같은 번호 항목은 한 번만 붙인다(같은 줄이 두 번 와도 겹치지 않음). */
+function arcUndoAll(S,rows){if(!S||!S.ex||!Array.isArray(rows)||!rows.length)return S;
+ const by=new Map();for(const r of rows){const a=Number(r&&r.arc);if(!Number.isInteger(a)||a<1||!r.item||typeof r.item!=='object')continue;
+  if(!by.has(a))by.set(a,{plan:null,led:[],bt:[],pos:[],conv:[]});const g=by.get(a);if(r.part==='plan')g.plan=r.item;else if(Array.isArray(g[r.part]))g[r.part].push(r.item)}
+ if(!by.size)return S;
+ const O=JSON.parse(JSON.stringify(S)),X=O.ex,cp=x=>JSON.parse(JSON.stringify(x)),byId=(a,b)=>a.id-b.id;
+ const add=(k,items)=>{if(!items.length)return;const cur=Array.isArray(X[k])?X[k]:[],have=new Set(cur.map(x=>x.id));
+  for(const it of items)if(!have.has(it.id)){cur.push(cp(it));have.add(it.id)}cur.sort(byId);X[k]=cur};
+ for(const a of [...by.keys()].sort((x,y)=>y-x)){const g=by.get(a),p=g.plan;if(!p)break;
+  const cIds=new Set((Array.isArray(p.carry)?p.carry:[]).map(e=>e.id));
+  if(Array.isArray(X.led))X.led=X.led.filter(e=>!cIds.has(e.id));
+  add('led',g.led.concat(Array.isArray(p.folded)?p.folded:[]));add('bt',g.bt);add('pos',g.pos);add('conv',g.conv);
+  const ba=p.botArc&&typeof p.botArc==='object'?p.botArc:{};
+  for(const b of (Array.isArray(X.bots)?X.bots:[])){const d=ba[b.id];if(!d||!b.arc)continue;for(const k of Object.keys(d))b.arc[k]=(b.arc[k]||0)-d[k];if(Object.values(b.arc).every(v=>v===0))delete b.arc}}
+ return O}
+/* 이 페이지에서 받은 이력 줄(메모리만, 저장하지 않음). seq 는 서버 스위치 차례 — 바뀌면 처음부터 다시 받는다 */
+const HC={seq:null,max:0,rows:[]};
+async function histFor(s,F){if(dead.lux_hist_get||!s||!s.ex)return s;let j;
+ try{j=await rpc('lux_hist_get',{p_seq:HC.seq,p_after:HC.seq==null?0:HC.max},F,true)}catch(e){if(e.code==='404')return s;throw e}
+ const sq=Number(j.seq)||0,rs=Array.isArray(j.rows)?j.rows:[];
+ if(j.full===true||HC.seq!==sq)HC.rows=rs;else HC.rows=HC.rows.concat(rs);
+ HC.seq=sq;HC.max=HC.rows.reduce((m,r)=>Math.max(m,Number(r.arc)||0),0);
+ return arcUndoAll(s,HC.rows)}
+/* 서버 장부 읽기. 바뀐 때(same 아님)만 이력 줄을 더 받아 되붙인다. 이력을 못 받으면 오류로 던져 다음에 다시 읽는다(지난 기록이 빠진 장부를 화면에 두지 않음) */
+async function sGet(sig,F){const j=await rpc('lux_s_get',{p_sig:sig||null},F,true);
+ if(j&&j.same!==true&&j.s&&typeof j.s==='object')j.s=await histFor(j.s,F);return j}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const TRANS=['net','timeout','http','404'];
 const msgOf=(res,def)=>{if(res&&typeof res==='object'){if(typeof res.msg==='string'&&res.msg)return res.msg;if(typeof res.err==='string'&&res.err)return ERR[res.err]||res.err}return def};
@@ -173,6 +203,6 @@ function html2(j,o){o=o||{};const{E,U}=o,P=o.P||U,now=o.now||Date.now(),a=ages(j
     (now-(c.at||now)>180000?'<span class="dn">아직 처리되지 않았습니다</span>':'서버로 보냄 · 다음 판에 처리(최대 약 1분)');
    return `<div class="ord-note" data-req="${E(c.req)}"><b>${nm}</b> · ${tx}</div>`}).join('')+'</div>'}
  return head+er+pd}
-return{KEY,PEND,POLL_MS:PULSE_MS,PULSE_MS,VIEW_MS,STALE_MS,RESYNC_MS,OLD_MS,OFF_WAIT_MS,GRACE_MS,mode,on,spotOn,full,sGet,act,stale,pulse,sync:pulse,legacy:()=>dead.lux_pulse===true,reset:()=>{for(const k of Object.keys(dead))delete dead[k]},LEGACY_MS,pulseLoop,judgeOk,view,rows,shadowS,cmd,pendGet,pendSet,ages,html2,err,admMode,admPush,admGet,mergeGet,mergeDone,cmpData};
+return{KEY,PEND,POLL_MS:PULSE_MS,PULSE_MS,VIEW_MS,STALE_MS,RESYNC_MS,OLD_MS,OFF_WAIT_MS,GRACE_MS,mode,on,spotOn,full,sGet,arcUndoAll,act,stale,pulse,sync:pulse,legacy:()=>dead.lux_pulse===true,reset:()=>{for(const k of Object.keys(dead))delete dead[k];HC.seq=null;HC.max=0;HC.rows=[]},LEGACY_MS,pulseLoop,judgeOk,view,rows,shadowS,cmd,pendGet,pendSet,ages,html2,err,admMode,admPush,admGet,mergeGet,mergeDone,cmpData};
 })();
 if(typeof module!=='undefined')module.exports=LuxSrv;

@@ -99,10 +99,14 @@ export interface Db {
   arcWrite?(w: { id: number; fromVer: number; s: any; eng: string; arc: number; rows: { part: string; item_id: number; item: any }[] }): Promise<{ ver: number } | null>;
 }
 
-/* 2단계 서버 이력 스위치. LUX_ARC: 'off'(기본) 또는 장부 번호 목록 '2'. id=1 은 합치기 때문에 받지 않는다(설계 §3) */
+/* 2단계 서버 이력 스위치. LUX_ARC: 'off'(기본) 또는 장부 번호 목록 '1'·'2'·'1,2'.
+   v26: id=1(진짜 장부)도 받는다. id=1 은 스위치가 켜져 러너가 id=1 을 고른 판에서만 옮긴다.
+   화면은 lux_hist_get 으로 이력 표 줄을 받아 되붙이고(lux_srv.js arcUndoAll), [끄기] 합치기는 lux_merge_get 의 hist 로 되붙인 뒤 합친다(lux_30) */
+export const arcIds = (v: string) => new Set<number>(String(v ?? 'off').trim() === 'off' ? [] :
+  String(v ?? '').split(',').map(x => Number(x.trim())).filter(x => x === 1 || x === 2));
 const ARC_ENV = String((globalThis as any).Deno?.env?.get('LUX_ARC') ?? 'off');
 export const ARC = {
-  ids: new Set<number>(ARC_ENV === 'off' ? [] : ARC_ENV.split(',').map(x => Number(x.trim())).filter(x => x === 2)),
+  ids: arcIds(ARC_ENV),
   everyMs: 3600_000, keepMs: 48 * 3600_000, minLed: 200,
   last: new Map<number, number>(), done: 0, skip: 0, conflict: 0, err: 0, dead: false,
 };
@@ -597,7 +601,7 @@ export async function runOnce(d: Deps): Promise<RunOut> {
 
     /* --- 2단계 서버 이력: 한 시간에 한 번, LUX_ARC 에 있는 장부만. 들고 있던 것을 다 쓴 뒤에만(설계 20261223_서버이력_2단계_설계.md) --- */
     if (loaded && !dirty && !pend.dec.length && !pend.ex.length && !pend.st.length
-      && ARC.ids.has(ledgerId) && ledgerId !== REAL_ID && !ARC.dead && db.arcNext && db.arcWrite) {
+      && ARC.ids.has(ledgerId) && !ARC.dead && db.arcNext && db.arcWrite) {
       const nowMs = d.now();
       if (nowMs - (ARC.last.get(ledgerId) || 0) >= ARC.everyMs && S && S.ex && Array.isArray(S.ex.led) && S.ex.led.length >= ARC.minLed) {
         ARC.last.set(ledgerId, nowMs);

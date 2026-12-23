@@ -202,7 +202,7 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="g" id="rn" type="button">취소</button><button class="r" id="ry" type="button" disabled>초기화 실행</button></div></dialog>
 <div id="toast" hidden></div>
 <script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=7c703420"></script><script src="lux_bridge.js?v=0a3d10fb"></script>
-<script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_cmp.js?v=03158599"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_merge.js?v=84a8de28"></script><script src="lux_srv.js?v=9fbe0a8e"></script><script src="lux_tuner.js?v=8fdfb63a"></script><script>LuxTuner.boot()</script><script src="lux_board.js?v=de6cba01"></script>
+<script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_cmp.js?v=03158599"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_merge.js?v=84a8de28"></script><script src="lux_srv.js?v=f76d74d6"></script><script src="lux_tuner.js?v=8fdfb63a"></script><script>LuxTuner.boot()</script><script src="lux_board.js?v=de6cba01"></script>
 <script type="module" src="tools/replay.js?v=5ca726c5"></script><script type="module" src="tools/ab_trail.js?v=8bf8d4b8"></script><script type="module" src="tools/tuner.js?v=3abc4388"></script>
 <script>
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>Number(n).toLocaleString('ko-KR');
@@ -700,9 +700,11 @@ $('mg-b').onclick=async()=>{if(mgBusy||!GOK)return;if(SRV())return toast(BLK);co
  mgBusy=true;mgErr='';mgHide();drawSw();
  try{const g=await LuxSrv.mergeGet();if(!g||g.ok===false)throw g||{code:'http'};
   if(g.none)throw{code:'none'};
-  const loc=structuredClone(S),r=LuxMerge.merge(g.base,loc,g.server,{Lux});
+  /* 러너가 이력 표로 옮긴 지난 기록(lux_30 hist)을 먼저 되붙여 빼기 전 서버 장부로 합친다 */
+  const srv=Array.isArray(g.hist)&&g.hist.length?LuxSrv.arcUndoAll(g.server,g.hist):g.server;
+  const loc=structuredClone(S),r=LuxMerge.merge(g.base,loc,srv,{Lux});
   if(!r||!r.ok)throw{code:(r&&r.code)||'shape',why:r&&r.why};
-  const ds=LuxMerge.diff(g.base,g.server),dl=LuxMerge.diff(g.base,loc),dm=LuxMerge.diff(g.base,r.S),rep=r.rep||{};
+  const ds=LuxMerge.diff(g.base,srv),dl=LuxMerge.diff(g.base,loc),dm=LuxMerge.diff(g.base,r.S),rep=r.rep||{};
   mgPend={seq:g.seq,ver:g.srv_ver,S:r.S,snap:JSON.stringify(S)};
   $('mg-pt').innerHTML=`<b>서버 장부 차례 ${E(g.seq)} 합치기 미리보기</b><br>서버에서 새로 생긴 것: ${E(dfTxt(ds))}<br>이 브라우저에서 새로 생긴 것: ${E(dfTxt(dl))}<br>합친 뒤 기준 대비: ${E(dfTxt(dm))}<br>서버 포지션 ${E(rep.srvPos??0)}개 · 서버 장부 줄 ${E(rep.srvLed??0)}개를 더하고 줄 번호를 새로 매긴 것 ${E((rep.renum||[]).length)}개 · 감사 기록 ${E(rep.audit??0)}줄 추가<br><span class="mut">[합치기]를 누르면 먼저 이 브라우저 장부 원본을 브라우저(lux_merge_bak)와 파일로 두고, 그 뒤에 합칩니다. 회원 자료는 지우지 않습니다.</span>`;
   $('mg-pv').hidden=false}

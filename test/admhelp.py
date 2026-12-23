@@ -2,7 +2,15 @@
 # 비밀번호가 0000이면 바꾸게 하므로 7777로 바꿔 들어간 뒤, 다른 시험이 쓰도록 L001을 0000으로 되돌린다.
 def enter(P,U,who=1):
     P.goto(U+'login.html')
-    P.evaluate("id=>sessionStorage.setItem('lux_login',JSON.stringify({id,at:Date.now()}))",who)
+    # 가짜 구글 세션이면 로그인 화면이 곧바로 다른 주소로 넘어가 evaluate 가 끊길 수 있다(시간 경쟁). 넘어간 뒤 같은 주소(origin)에서 한 번 더
+    for k in range(3):
+        try:
+            P.evaluate("id=>sessionStorage.setItem('lux_login',JSON.stringify({id,at:Date.now()}))",who)
+            break
+        except Exception as e:
+            if 'context was destroyed' not in str(e) or k==2:
+                raise
+            P.wait_for_load_state('domcontentloaded')
     P.goto(U+'admin.html')
     P.wait_for_function("document.querySelector('#ml tr')||!document.getElementById('pg').hidden")
     if not P.is_visible('#pg'):

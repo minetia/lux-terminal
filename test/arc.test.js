@@ -77,6 +77,40 @@ const ALL = '9999-12-31 00:00', NONE = '0000-01-01 00:00';
     T(J(u.S.ex.led.map(e => e.id).sort((a, b) => a - b)) === J(S0.ex.led.map(e => e.id).sort((a, b) => a - b)), '되돌리면 led 번호가 원래와 같음');
     T(J(u.S.ex.led) === J(S0.ex.led) && J(u.S.ex.bt) === J(S0.ex.bt) && J(u.S.ex.pos) === J(S0.ex.pos) && J(u.S.ex.conv) === J(S0.ex.conv), '되돌리면 led·bt·pos·conv가 원래와 글자까지 같음');
     T(J(u.S.ex.bots) === J(S0.ex.bots), '되돌리면 봇 항목(arc 누계 포함)이 원래와 같음');
+
+    /* 8. 화면 되붙이기(lux_srv.js arcUndoAll · lux_30 · 러너 v26): 이력 표 줄로 빼기 전 장부를 다시 만든다.
+          거래 이력 화면이 지난 기록을 잃지 않는지, [끄기] 합치기가 옮긴 기록까지 받는지 둘 다 이것 하나로 본다 */
+    const LuxSrv = require('../lux_srv.js');
+    T(typeof LuxSrv.arcUndoAll === 'function', '8 LuxSrv.arcUndoAll 이 있다');
+    const rb = arcPlan(Lux, S3, { cut: ALL, arc: 2 });
+    if (typeof LuxSrv.arcUndoAll === 'function' && rb.ok) {
+      const rowsOf = x => [...['led', 'bt', 'pos', 'conv'].flatMap(k => x.out[k].map(i => ({ arc: x.plan.arc, part: k, item: i }))), { arc: x.plan.arc, part: 'plan', item: x.plan }];
+      const rows = JSON.parse(J([...rowsOf(r), ...rowsOf(rb)])), cur = JSON.parse(J(rb.S2)), cj = J(cur);
+      const V = LuxSrv.arcUndoAll(cur, rows);
+      /* 기대값: 두 번째 묶음 전 장부(S3, 첫 묶음 이월 줄이 있음)에서 첫 묶음도 서버 arcUndo 로 되돌린 것 = 처음 장부 + 그 뒤 이체 두 줄 */
+      const EX = arcUndo(Lux, S3, r.out, r.plan).S;
+      T(J(cur) === cj, '8 입력 장부를 바꾸지 않음');
+      for (const k of ['led', 'bt', 'pos', 'conv', 'bots']) T(J(V.ex[k]) === J(EX.ex[k]), `8 두 묶음을 되붙이면 ${k} 가 처음 장부(+뒤 거래)와 글자까지 같음`);
+      T(Lux.check(V) && balPrint(Lux, V) === balPrint(Lux, S3) && balPrint(Lux, V) === balPrint(Lux, cur), '8 되붙인 장부 검사 통과·잔고 같음');
+      T(J(EX.ex.led.slice(0, S0.ex.led.length)) === J(S0.ex.led) && EX.ex.led.length > S0.ex.led.length && !EX.ex.led.some(e => e.arc !== undefined), '8 (기대값 확인) 이월 줄 없이 처음 줄 그대로 + 뒤 이체 줄');
+      T(J(LuxSrv.arcUndoAll(cur, rows.slice().reverse())) === J(V), '8 줄 순서가 섞여 와도 같음');
+      T(J(LuxSrv.arcUndoAll(cur, rows.concat(rowsOf(rb)))) === J(V), '8 같은 묶음이 두 번 와도 줄이 겹치지 않음');
+      const noPlan2 = rows.filter(x => !(x.part === 'plan' && x.arc === 2));
+      T(J(LuxSrv.arcUndoAll(cur, noPlan2)) === cj, '8 최근 묶음의 plan 이 없으면 아무것도 붙이지 않음(잔고 두 번 세기 방지)');
+      T(J(LuxSrv.arcUndoAll(cur, [])) === cj && LuxSrv.arcUndoAll(null, rows) === null, '8 이력 없음·장부 없음은 그대로');
+      /* 회원 화면: lux_s_get 과 같은 거르기(회원 줄·회원 봇 체결만) + lux_hist_get 과 같은 거르기(plan 의 carry·folded·botArc 도 회원 것만) */
+      const mv = (S, w) => { const X = JSON.parse(J(S)).ex, bots = X.bots.filter(b => b.who === w), bid = new Set(bots.map(b => b.id));
+        return { ex: Object.assign(X, { bots, bt: X.bt.filter(t => bid.has(t.bot)), led: X.led.filter(t => t.who === w), pos: X.pos.filter(t => t.who === w), conv: X.conv.filter(t => t.who === w) }) } };
+      const mrows = (R, w, bid) => R.filter(x => x.part === 'plan' || (x.part === 'bt' ? bid.has(x.item.bot) : x.item.who === w)).map(x => x.part !== 'plan' ? x : { arc: x.arc, part: 'plan', item: {
+        arc: x.item.arc, cut: x.item.cut, carry: x.item.carry.filter(e => e.who === w), folded: x.item.folded.filter(e => e.who === w),
+        botArc: Object.fromEntries(Object.entries(x.item.botArc).filter(([k]) => bid.has(Number(k)))) } });
+      for (const w of [1, 2, 3]) {
+        const bid = new Set(cur.ex.bots.filter(b => b.who === w).map(b => b.id)), mr = mrows(rows, w, bid), Vm = LuxSrv.arcUndoAll(mv(cur, w), mr), Em = mv(EX, w);
+        T(['led', 'bt', 'pos', 'conv', 'bots'].every(k => J(Vm.ex[k]) === J(Em.ex[k])), `8 회원 ${w} 화면: 되붙이면 빼기 전 회원 화면과 같음 (줄 ${Em.ex.led.length})`);
+      }
+      if (process.env.ARC_DUMP) require('fs').writeFileSync(process.env.ARC_DUMP, J({ rows, bots: cur.ex.bots.map(b => ({ id: b.id, who: b.who })),
+        m: Object.fromEntries([1, 2, 3].map(w => [w, mrows(rows, w, new Set(cur.ex.bots.filter(b => b.who === w).map(b => b.id)))])) }));
+    } else T(false, '8 두 번째 빼내기 준비 ' + (rb.why || ''));
   }
   /* 4. 빈 장부·뺄 것 없음 */
   { const E = Lux.seed(), e0 = J(E); const x = arcPlan(Lux, E, { cut: ALL, arc: 1 }); T(!x.ok && J(E) === e0, '빈 장부: 하지 않음 ' + x.why) }

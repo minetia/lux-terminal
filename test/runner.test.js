@@ -886,6 +886,30 @@ async function runWith(RN, MK, db, o) {
     { const db = withArc(mkDb(arcWorld())); await runWith(RN, MK, db, { fetch: mkFetch({}) });
       T(!db.calls.includes('arcNext'), 'A-7 led 가 기준(200줄)보다 적으면 하지 않는다') }
 
+    /* A-8 (v26) LUX_ARC 값 읽기: 1·2 만 받는다 */
+    T(typeof RN.arcIds === 'function' && JSON.stringify([...RN.arcIds('1')]) === '[1]' && JSON.stringify([...RN.arcIds(' 2 , 1 ')].sort()) === '[1,2]'
+      && RN.arcIds('off').size === 0 && RN.arcIds('3').size === 0 && RN.arcIds('').size === 0, 'A-8 LUX_ARC 값 읽기: 1·2 만 받는다');
+    /* A-9 (v26) 스위치가 켜져 id=1 을 돌릴 때 LUX_ARC=1 이면 진짜 장부에서도 옮긴다. 잔고·check 같음, 되붙이면 빼기 전과 같음 */
+    RN.ARC.ids.clear(); RN.ARC.ids.add(1); reset();
+    { const S0 = arcWorld(), db = withArc(mkDb(quietWorld(), { real: S0, mode: ON6 }));
+      db.arcWrite = async (w) => { db.calls.push('arcWrite'); db.arcCalls++; db.arcW = w;
+        if (w.id !== 1 || w.fromVer !== db.led1.ver) return null;
+        db.led1 = { s: clone(w.s), ver: db.led1.ver + 1 };
+        db.hist.push(...w.rows.map(r => ({ arc: w.arc, part: r.part, item_id: r.item_id, item: clone(r.item) }))); return { ver: db.led1.ver } };
+      const { out } = await runWith(RN, MK, db, { fetch: mkFetch({}) });
+      const S1 = db.led1.s;
+      T(out.led === 1 && db.arcCalls === 1 && db.arcW && db.arcW.id === 1, 'A-9 id=1 에서 이력 쓰기 한 번 — ' + db.calls.filter(c => c.startsWith('arc')).join(','));
+      T(Lux.check(S1) && AR.balPrint(Lux, S0) === AR.balPrint(Lux, S1), 'A-9 진짜 장부 check 통과·잔고 앞뒤 같음');
+      T(JSON.stringify(S1).length < JSON.stringify(S0).length, `A-9 진짜 장부 크기 ${JSON.stringify(S0).length} → ${JSON.stringify(S1).length}`);
+      const LS = require('../lux_srv.js');
+      const V = typeof LS.arcUndoAll === 'function' ? LS.arcUndoAll(S1, db.hist) : null;
+      T(V && ['led', 'pos', 'bt', 'conv'].every(k => JSON.stringify(V.ex[k]) === JSON.stringify(S0.ex[k])), 'A-9 이력 표 줄로 되붙이면 led·pos·bt·conv 가 빼기 전과 같음');
+      T(!db.ids.includes(2) || db.writes === 0, 'A-9 id=2 는 쓰지 않음') }
+    /* A-10 LUX_ARC=1 이어도 스위치가 꺼져 섀도 id=2 를 돌리면 옮기지 않는다 */
+    reset();
+    { const db = withArc(mkDb(arcWorld())); await runWith(RN, MK, db, { fetch: mkFetch({}) });
+      T(!db.calls.includes('arcWrite'), 'A-10 LUX_ARC=1 은 id=2 를 옮기지 않는다') }
+
     RN.ARC.ids.clear(); for (const x of keep.ids) RN.ARC.ids.add(x); RN.ARC.minLed = keep.minLed; RN.ARC.last.clear(); RN.ARC.err = 0; RN.ARC.dead = false;
   }
 

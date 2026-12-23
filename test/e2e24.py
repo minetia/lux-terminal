@@ -38,13 +38,14 @@ return{KEY:'lux_srv_mode',POLL_MS:120000,OFF_WAIT_MS:90000,
  async admGet(full){F().calls.push(['admGet',!!full]);if(full&&F().pushedS)return{ok:true,ver:3,s:F().pushedS};return JSON.parse(JSON.stringify(F().getRes))},
  async admPush(S,force,ver){F().calls.push(['admPush',!!force,ver==null?null:ver,S&&S.members?S.members.length:-1]);F().pushedS=JSON.parse(JSON.stringify(S));return JSON.parse(JSON.stringify(F().pushRes))},
  async mergeGet(){F().calls.push(['mergeGet']);return JSON.parse(JSON.stringify(F().mergeGetRes))},
+ arcUndoAll(s,h){F().calls.push(['arcUndoAll',h.length]);return Object.assign(JSON.parse(JSON.stringify(s)),{undone:h.length})},
  async mergeDone(seq,ver){F().calls.push(['mergeDone',seq,ver]);const r=F().doneRes;if(r.ok){M().mq=M().q}return JSON.parse(JSON.stringify(r))},
  async view(prev){F().calls.push(['view']);return JSON.parse(JSON.stringify(F().viewRes))},
  async rows(kind,since){F().calls.push(['rows',kind]);return{rows:[],next:0}},
  err(c){return '서버 장부를 불러오지 못했습니다.('+c+')'}}})();"""
 
 FAKE_MERGE="""const LuxMerge=(()=>{const F=()=>window.__F;
-return{merge(b,l,s,o){F().calls.push(['merge',typeof(o&&o.Lux)]);const r=F().mergeRes;if(!r.ok)return JSON.parse(JSON.stringify(r));const S=JSON.parse(JSON.stringify(l));S.members[0].name=S.members[0].name+'*합침';return{ok:true,S,rep:{srvPos:2,srvLed:3,renum:[[1,5]],audit:1}}},
+return{merge(b,l,s,o){F().calls.push(['merge',typeof(o&&o.Lux)]);F().calls.push(['mergeSrv',JSON.stringify(s)]);const r=F().mergeRes;if(!r.ok)return JSON.parse(JSON.stringify(r));const S=JSON.parse(JSON.stringify(l));S.members[0].name=S.members[0].name+'*합침';return{ok:true,S,rep:{srvPos:2,srvLed:3,renum:[[1,5]],audit:1}}},
  diff(b,x){return{posNew:1,posClosed:2,ledNew:3,ledFut:2,ledSpot:1}}}})();"""
 
 def base_state():
@@ -260,6 +261,14 @@ def run():
         P.click('#mg-no')
         ck(P.is_hidden('#mg-pv') and P.evaluate("JSON.stringify(app.S)")==snap0,'취소하면 그대로')
         ck(P.evaluate("localStorage.getItem('lux_merge_bak')") is None,'취소하면 백업도 없음')
+        ck(not any(c[0]=='arcUndoAll' for c in calls(P)) and ['mergeSrv','{"s":1}'] in calls(P),'이력 줄(hist)이 없으면 서버 장부를 그대로 합침')
+        # lux_30: 러너가 이력 표로 옮긴 줄(hist)이 있으면 되붙인 서버 장부로 합친다
+        P.evaluate("window.__F.calls=[];window.__F.mergeGetRes={ok:true,seq:2,base:{b:1},server:{s:1},srv_ver:9,hist:[{arc:1,part:'plan',item:{}},{arc:1,part:'led',item:{id:3}}]}")
+        P.click('#mg-b');P.wait_for_selector('#mg-pv:not([hidden])')
+        cs=calls(P)
+        ck(['arcUndoAll',2] in cs and ['mergeSrv','{"s":1,"undone":2}'] in cs,'이력 줄이 있으면 arcUndoAll(server,hist) 로 되붙인 장부를 합침 '+json.dumps([c for c in cs if c[0] in('arcUndoAll','mergeSrv')]))
+        P.click('#mg-no')
+        P.evaluate("window.__F.mergeGetRes={ok:true,seq:2,base:{b:1},server:{s:1},srv_ver:9}")
         # 미리보기 → 확인(백업 + 파일 + 적용 + mergeDone)
         P.click('#mg-b');P.wait_for_selector('#mg-pv:not([hidden])')
         P.evaluate("window.__F.calls=[]")
