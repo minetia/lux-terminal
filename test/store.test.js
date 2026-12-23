@@ -25,6 +25,19 @@ let bad=0;const T=(c,m)=>{if(!c){bad++;console.log('실패:',m)}};
   T(Lux.isAdm(D.S,1)&&!Lux.isAdm(D.S,2),'옛 자료는 L001만 관리자');
   T(!msgs.some(m=>m.includes('읽지 못해')),'옛 자료에 읽지 못했다는 알림 없음');
   T(await D.run(s=>Lux.setAdm(s,2,true))&&Lux.isAdm(D.S,2),'불러온 옛 자료에서 관리자 올리기가 저장됨')}
+ /* e2e13: 봇 창이 읽은 뒤·쓰기 전에 다른 창(관리자)이 저장하면, 봇 창은 옛 복사본으로 덮어쓰지 않는다 */
+ {const E=Store.app(()=>{},m=>msgs.push(m)),F=Store.app(()=>{},m=>msgs.push(m));await E.boot();await F.boot();
+  const b4=Lux.bal(E.S,4);let once=true,tries=0;
+  const r=await E.run(s=>{tries++;if(once){once=false;/* 이 사이에 F(관리자 창)가 선물 스위치를 켜고 저장한 것과 같음 */
+   const o=JSON.parse(localStorage.getItem(Store.KEY));Lux.futSwitch(o,true);o.saved=Math.max(Date.now(),(o.saved||0)+1);/* 실제 창의 store() 와 같은 규칙 */localStorage.setItem(Store.KEY,JSON.stringify(o))}
+   Lux.corpSend(s,Lux.addr(4),3,'bot')});
+  const disk=JSON.parse(localStorage.getItem(Store.KEY));
+  T(r===true&&tries===2,'다른 창이 사이에 저장했으면 그 내용을 불러와 한 번 더 적용해 저장(시도 '+tries+')');
+  T(disk.ex.cfg.futOn===true,'관리자 창이 켠 선물 스위치가 저장소에 남음(덮어써지지 않음)');
+  T(Lux.bal(disk,4)===b4+3&&E.S.ex.cfg.futOn===true,'봇 창 동작도 한 번만 반영되고 두 창 내용이 모두 남음');
+  /* 계속 끼어들면 3번 다시 한 뒤 물러남(무한 반복 없음) */
+  const r2=await E.run(s=>{const o=JSON.parse(localStorage.getItem(Store.KEY));o.saved=Math.max(Date.now(),(o.saved||0)+1);localStorage.setItem(Store.KEY,JSON.stringify(o));Lux.corpSend(s,Lux.addr(4),3,'bot')});
+  T(r2===false&&Lux.bal(JSON.parse(localStorage.getItem(Store.KEY)),4)===b4+3,'계속 끼어들면 덮어쓰지 않고 물러남')}
  const keys=[...localStorage.m.keys()];console.log('localStorage 키:',keys.join(', '));
  T(keys.filter(k=>!k.startsWith('lux_')&&k!=='coingo-plan-v1').length===0,'새로 생긴 키는 모두 lux_');
  T(localStorage.getItem('coingo-plan-v1')==='다른 사이트 자료','다른 사이트 자료는 그대로');
