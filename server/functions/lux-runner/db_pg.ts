@@ -17,6 +17,7 @@
 import postgres from 'https://deno.land/x/postgresjs@v3.4.5/mod.js';
 import type { Db, LedgerRow, Head, TxIn, CmdRow, CmdDone } from './runner.ts';
 import { applyDiff, diffSize, DIFF_SQL } from './ldiff.ts';
+import { zPack, zRead, HAS_Z_SQL, Z_READ_SQL } from './zcol.ts';
 
 export const DB_URL_ENV = 'LUX_DB_URL';          /* 값이 아니라 **이름**이다 */
 export const GATE_NAME = 'lux_runner_gate';
@@ -41,6 +42,8 @@ const jnorm = (v: any): any => { if (Array.isArray(v)) return v.map(jnorm); if (
 export const jsonbText = (s: any) => JSON.stringify(jnorm(JSON.parse(JSON.stringify(s))));
 /** 바뀐 칸만 읽기 상태(일꾼 안에서만). LUX_LDIFF=off 환경값이면 처음부터 끈다(되돌리기 1단계 — 재배포 없이 환경값만) */
 export const DIFF = { on: (globalThis as any).Deno?.env?.get('LUX_LDIFF') !== 'off', hit: 0, miss: 0, err: 0, bytes: 0 };
+/** 압축 글 칸 상태(일꾼 안에서만). LUX_ZCOL=off 면 z 를 읽지도 쓰지도 않는다. has: 칸이 있는지(일꾼마다 한 번 물음) */
+export const ZC = { on: (globalThis as any).Deno?.env?.get('LUX_ZCOL') !== 'off', has: null as null | boolean, hit: 0, bad: 0, noz: 0, err: 0, wrote: 0, packErr: 0 };
 
 const DEC_COLS = ['member_id', 'ledger_id', 'at', 'bar_t', 'tf', 'preset', 'act', 'side', 'src',
   'why', 'age', 'el', 'mg', 'blk', 'pos_id', 'note', 'eng'];
@@ -56,6 +59,11 @@ const modeOf = (r: any) => {
 
 export function makeDb(sql: any): Db {
   const one = async (q: Promise<any[]>) => { const r = await q; return r && r[0] };
+  /* lux.ledger 에 z·z_ver 칸이 있는가(SQL lux_19 뒤). 일꾼마다 한 번만 묻는다. 못 물으면 없다고 본다(지금과 같게) */
+  const hasZ = async (): Promise<boolean> => {
+    if (ZC.has == null) { try { const r = await one(sql.unsafe(HAS_Z_SQL, [])); ZC.has = !!(r && Number(r.n) === 2) } catch (_e) { ZC.has = false } }
+    return ZC.has === true;
+  };
 
   /* 트랜잭션 안에서 쓰는 조각들 (tx = sql.begin 이 넘겨주는 것) */
   const putSigState = async (tx: any, rows: any[]) => {
@@ -119,6 +127,21 @@ export function makeDb(sql: any): Db {
           DIFF.miss++;
         } catch (_e) { DIFF.err++; if (DIFF.err >= 3) DIFF.on = false }   /* 세 번 실패하면 이 일꾼에서는 끈다 */
       }
+      /* 압축 글 칸(zcol.ts): z 가 이 판 것이면 z 만 받아 푼다. z 가 못 쓰는 것이면 같은 질의가 s 를 준다. 2026-12-23 */
+      if (ZC.on && await hasZ()) {
+        try {
+          const q = await one(sql.unsafe(Z_READ_SQL, [id]));
+          if (!q) { LC.delete(id); return null }
+          let s: any = null;
+          if (q.z != null) { s = await zRead(q.z, q); if (s) ZC.hit++; else ZC.bad++ }
+          else if (q.s != null) { s = q.s; ZC.noz++ }
+          if (s) {
+            const txt = jsonbText(s);
+            LC.set(id, { ver: Number(q.ver), ua: String(q.ua), txt, eng: q.eng });
+            return { s: jnorm(JSON.parse(txt)), ver: Number(q.ver), eng: q.eng };
+          }
+        } catch (_e) { ZC.err++; if (ZC.err >= 3) ZC.on = false }
+      }
       const r = await one(sql`select s, ver, eng, updated_at::text as ua from lux.ledger where id = ${id}`);
       if (!r) { LC.delete(id); return null }
       LC.set(id, { ver: Number(r.ver), ua: String(r.ua), txt: JSON.stringify(r.s), eng: r.eng });
@@ -170,9 +193,17 @@ export function makeDb(sql: any): Db {
     /* 한 트랜잭션(§0). update 가 0줄이면(ver 어긋남) 아무것도 쓰지 않고 null */
     async writeLedgerTx(w: TxIn) {
       let out: { ver: number; ua: string; sv: number } | null;
+      const txt = jsonbText(w.s);
+      /* 압축 글 칸: 같은 글(txt)에서 만든다. 못 만들면 z 없이 쓴다(트리거가 옛 z 를 비운다) */
+      let z: string | null = null;
+      if (ZC.on && await hasZ()) { try { z = await zPack(txt) } catch (_e) { ZC.packErr++ } }
       try {
         out = await sql.begin(async (tx: any) => {
-          const r = (await tx`
+          const r = (z != null
+            ? await tx`
+            update lux.ledger set s = ${sql.json(w.s)}, z = ${z}, z_ver = ver + 1, ver = ver + 1, eng = ${w.eng}, updated_at = now()
+             where id = ${w.id} and ver = ${w.fromVer} returning ver, updated_at::text as ua`
+            : await tx`
             update lux.ledger set s = ${sql.json(w.s)}, ver = ver + 1, eng = ${w.eng}, updated_at = now()
              where id = ${w.id} and ver = ${w.fromVer} returning ver, updated_at::text as ua`)[0];
           if (!r) return null;
@@ -196,7 +227,8 @@ export function makeDb(sql: any): Db {
         });
       } catch (e) { LC.delete(w.id); throw e }
       if (!out) { LC.delete(w.id); return null }
-      LC.set(w.id, { ver: out.ver, ua: out.ua, txt: jsonbText(w.s), eng: w.eng });
+      LC.set(w.id, { ver: out.ver, ua: out.ua, txt, eng: w.eng });
+      if (z != null) ZC.wrote++;
       return { ver: out.ver, sv: out.sv };
     },
 

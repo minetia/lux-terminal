@@ -89,7 +89,7 @@ function refDiff(cur, old, ver, ua) {
   T(/from 'https:\/\/deno\.land\/x\/postgresjs@v3\.4\.5\/mod\.js'/.test(src), 'db_pg.ts 의 postgres import 줄을 찾았다');
   src = src.replace(/import postgres from '[^']+';/, 'const postgres: any = null;');
   fs.writeFileSync(path.join(tmp, 'db_pg.ts'), src);
-  fs.copyFileSync(path.join(FN, 'ldiff.ts'), path.join(tmp, 'ldiff.ts'));
+  for (const f of ['ldiff.ts', 'zcol.ts']) fs.copyFileSync(path.join(FN, f), path.join(tmp, f));
   fs.writeFileSync(path.join(tmp, 'runner.ts'), 'export type Db = any; export type LedgerRow = any; export type Head = any; export type TxIn = any; export type CmdRow = any; export type CmdDone = any;\n');
   const P = await import(pathToFileURL(path.join(tmp, 'db_pg.ts')).href);
 
@@ -103,6 +103,7 @@ function refDiff(cur, old, ver, ua) {
     return Promise.reject(new Error('가짜 sql 이 모르는 질의: ' + q.slice(0, 80)));
   };
   sql.unsafe = (text, params) => {
+    if (/information_schema\.columns/.test(text)) return Promise.resolve([{ n: 0 }]);   /* 압축 글 칸 없음(SQL 전) */
     cnt.diff++;
     if (text !== L.DIFF_SQL) return Promise.reject(new Error('다른 질의'));
     if (diffMode === 'throw') return Promise.reject(new Error('가짜 실패'));
