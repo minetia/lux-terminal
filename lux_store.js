@@ -9,8 +9,48 @@ const soon=p=>Promise.race([p,new Promise(ok=>setTimeout(ok,1500))]).catch(()=>{
 /* 불러온 자료는 한 번 메꾼다: 옛 자료에 없는 members의 adm 칸을 채운다(L001만 관리자) */
 const parse=raw=>{try{const j=JSON.parse(raw);return j&&Lux.check(j)?(Lux.admFix?Lux.admFix(j):j):null}catch{return null}},age=j=>j?.saved||0;
 async function newest(){let raw=null;try{raw=localStorage.getItem(KEY)}catch{}const alt=await soon(db(o=>o.get(KEY))),a=parse(raw),b=parse(alt);return{best:age(b)>age(a)?b:a||b,raw:raw||alt}}
-/* 만들어 쓰기: draw(다시 그리기), toast(알림) 를 넘긴다. */
-function app(draw,toast){let S=null,last=0,busy=false;
+/* ---- 서버 장부 모드 (계획서 20261223_서버진짜장부_분석.md §7) ----
+   스위치 켜짐 + 서버가 장부 전체를 맡음(LuxSrv.full()) + 구글 세션이 있으면 서버 모드다. 판정은 lux_srv_mode 사본으로 동기(바로)한다.
+   서버 모드에서는 이 브라우저 장부(lux_terminal_v1·IndexedDB)를 읽지도 쓰지도 지우지도 않는다(되돌리기용으로 그대로 둔다). */
+const srvWanted=()=>{try{return typeof LuxSrv!=='undefined'&&typeof LuxSrv.full==='function'&&LuxSrv.full()===true&&typeof LuxAuth!=='undefined'&&!!LuxAuth.session()}catch{return false}};
+const deep=o=>{if(o&&typeof o==='object'&&!Object.isFrozen(o)){Object.freeze(o);for(const k of Object.keys(o))deep(o[k])}return o};
+/* 서버가 장부를 맡았는데 구글 세션 없이(PIN 만) 들어온 경우: 브라우저 장부에 쓰면 서버 장부와 갈라지므로 막는다 */
+const pinLock=()=>{try{return typeof LuxSrv!=='undefined'&&typeof LuxSrv.full==='function'&&LuxSrv.full()===true&&!(typeof LuxAuth!=='undefined'&&LuxAuth.session())}catch{return false}};
+const SRV_PIN='서버가 장부를 맡고 있습니다. 구글로 로그인해야 바꿀 수 있습니다.';
+const SRV_RUN='서버 장부 모드에서는 화면이 장부를 직접 바꾸지 않습니다.';
+function srvApp(draw,toast){let S=null,sig=null,me=0,adm=false,err=null,gotAt=0,lastTry=0,busy=false,lastS=null,pending=null,loaded=false;const cbs=[];
+ const q=(typeof location!=='undefined'&&location.search)?new URLSearchParams(location.search):null,mv=q?+q.get('srvmin'):0,MIN=mv>=200?mv:15000; /* 읽기 간격(시험 확인용 ?srvmin=300) */
+ const note=()=>{try{draw()}catch(e){}for(const f of cbs.slice()){try{f(api)}catch(e){}}};
+ async function refresh(force){if(busy)return false;if(!force){if(typeof document!=='undefined'&&document.hidden)return false;if(Date.now()-lastTry<MIN)return false}
+  busy=true;lastTry=Date.now();let changed=false;
+  try{const j=await LuxSrv.sGet(sig);err=null;gotAt=Date.now();
+   if(j&&j.same!==true&&j.s&&typeof j.s==='object'){S=deep(j.s);sig=j.sig||null;changed=true;loaded=true}
+   if(j&&j.member!=null){const m=typeof j.member==='object'?j.member.id:j.member;if(Number(m)>0)me=Number(m)}
+   if(j&&typeof j.adm==='boolean')adm=j.adm;if(j&&j.same===true&&S)loaded=true}
+  catch(e){err={code:e&&e.code||'net',msg:e&&e.message||'서버에 닿지 못했습니다.'}}
+  finally{busy=false}note();return changed}
+ function pulseChanged(p){if(!p)return;
+  if(!p.ok){err=err||{code:p.code||'net',msg:LuxSrv.err(p.code||'net')};note();return}
+  if(!(p.on===true&&p.sp===true)){gone=true;note();return}
+  const k=p.c+'|'+p.s;if(k!==lastS){lastS=k;refresh(false)}else if(err)refresh(false);else note()}
+ let gone=false;
+ const api={get srv(){return true},get S(){return S},get sig(){return sig},get me(){return me},get adm(){return adm},get loaded(){return loaded},
+  get stale(){return !!err||(gotAt>0&&Date.now()-gotAt>180000)},get err(){return err},get gotAt(){return gotAt},get gone(){return gone},get pending(){return pending},
+  onSrv(f){if(typeof f==='function')cbs.push(f)},
+  async boot(){await refresh(true);try{LuxSrv.pulseLoop(pulseChanged).kick()}catch{}return S},
+  async sync(){if(err)await refresh(false)},refresh,
+  async run(){throw new Error(SRV_RUN)},async reset(){throw new Error(SRV_RUN)},
+  /* 서버 명령 한 건: 결과 뒤 장부를 다시 읽고, 처리했으면 res 를, 아니면 엔진 글의 Error 를 던진다 */
+  async act(fn,...a){if(pending)throw new Error('앞선 명령을 처리하는 중입니다. 잠시 기다려 주세요.');pending={fn,at:Date.now()};note();let r;
+   try{r=await LuxSrv.act(fn,a)}finally{pending=null}
+   await refresh(true);
+   if(r.st==='ok')return r.res;
+   const e=new Error(r.err||'처리하지 못했습니다.');e.st=r.st;e.res=r.res;throw e}};
+ if(typeof addEventListener!=='undefined'){addEventListener('focus',()=>refresh(false));if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(false)});addEventListener('online',()=>refresh(false))}
+ return api}
+/* 만들어 쓰기: draw(다시 그리기), toast(알림) 를 넘긴다. 서버 모드면 서버 장부 앱을 돌려준다(app.srv===true). */
+function app(draw,toast){if(srvWanted())return srvApp(draw,toast);
+ let S=null,last=0,busy=false;
  async function store(){S.saved=Math.max(Date.now(),last+1);last=S.saved;const t=JSON.stringify(S);let ok=false;
   try{const o=localStorage.getItem(KEY);if(o)localStorage.setItem(KEY+'_before_v'+(S.v||1),o)}catch{}
   try{localStorage.setItem(KEY,t);ok=true}catch{}try{await db(o=>o.put(t,KEY));ok=true}catch{}return ok}
@@ -23,18 +63,18 @@ function app(draw,toast){let S=null,last=0,busy=false;
  /* 쓰기 바로 앞에 저장소를 한 번 더 본다(동기): 읽은 뒤에 다른 창(관리자 창 등)이 저장했으면 옛 복사본으로 덮어쓰지 않고 물러난다 */
  const disk=()=>{try{const r=localStorage.getItem(KEY);return r?(JSON.parse(r).saved||0):0}catch{return 0}};
  async function idle(){for(let i=0;i<80&&busy;i++)await new Promise(r=>setTimeout(r,50));return !busy}
- async function run(f,ok='저장했습니다.'){if(busy&&!(await idle())){toast('저장 중이라 반영하지 못했습니다. 다시 눌러 주세요.');return false}busy=true;try{if(await stale())return false;let c;for(let i=0;;i++){c=structuredClone(S);try{f(c)}catch(e){toast(e.message);return false}if(!Lux.check(c)){toast('자료 검사에 걸려 반영하지 않았습니다.');return false}
+ async function run(f,ok='저장했습니다.'){if(pinLock()){toast(SRV_PIN);return false}if(busy&&!(await idle())){toast('저장 중이라 반영하지 못했습니다. 다시 눌러 주세요.');return false}busy=true;try{if(await stale())return false;let c;for(let i=0;;i++){c=structuredClone(S);try{f(c)}catch(e){toast(e.message);return false}if(!Lux.check(c)){toast('자료 검사에 걸려 반영하지 않았습니다.');return false}
   /* 그사이 다른 창이 저장했으면: 그 내용을 불러와 같은 동작을 다시 적용한다(최대 3번). 옛 복사본으로 덮어쓰지 않는다 */
   if(disk()<=last)break;if(i>=3){await stale();return false}const{best}=await newest();if(age(best)>last){S=best;last=age(best);draw()}}S=c;const done=await store();draw();toast(done?ok:'반영했지만 브라우저에 저장하지 못했습니다. 백업 파일을 받아 두세요.');return true}finally{busy=false}}
  /* 시험 장부 초기화: lux_ 키를 지우고 처음 자료를 새로 저장한다(다른 창은 더 새로운 저장으로 보고 불러온다) */
- async function reset(){if(busy&&!(await idle())){toast('저장 중이라 반영하지 못했습니다. 다시 눌러 주세요.');return false}busy=true;try{await wipe();S=Lux.seed();last=0;const ok=await store();draw();return ok}finally{busy=false}}
+ async function reset(){if(pinLock()){toast(SRV_PIN);return false}if(busy&&!(await idle())){toast('저장 중이라 반영하지 못했습니다. 다시 눌러 주세요.');return false}busy=true;try{await wipe();S=Lux.seed();last=0;const ok=await store();draw();return ok}finally{busy=false}}
  const sync=async()=>{if(busy||!S)return;const{best}=await newest();if(age(best)>last){S=best;last=age(best);draw()}};
  if(typeof addEventListener!=='undefined'){addEventListener('storage',sync);addEventListener('focus',sync);if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})}
- return{boot,run,sync,reset,get S(){return S}}}
+ return{boot,run,sync,reset,get srv(){return false},get S(){return S}}}
 /* 로그인 상태: 창을 닫으면 풀린다 */
 const login={get(){try{return JSON.parse(sessionStorage.getItem(LOGIN))}catch{return null}},set(id){try{sessionStorage.setItem(LOGIN,JSON.stringify({id,at:Date.now()}))}catch{}},clear(){try{sessionStorage.removeItem(LOGIN)}catch{}}};
 /* 초기화는 lux_ 키만 지운다 (이름으로 정한 키 3개, sessionStorage lux_login, IndexedDB lux_terminal) */
 function wipe(){try{for(const k of [KEY,KEY+'_before_v1',KEY+'_unreadable'])localStorage.removeItem(k)}catch{}try{sessionStorage.removeItem(LOGIN)}catch{}
  return new Promise(ok=>{try{const q=indexedDB.deleteDatabase(DB);q.onsuccess=q.onerror=q.onblocked=()=>ok();setTimeout(ok,1500)}catch{ok()}})}
-return{KEY,DB,OS,LOGIN,newest,app,login,wipe}})();
+return{KEY,DB,OS,LOGIN,newest,app,login,wipe,srvWanted}})();
 if(typeof module!=='undefined')module.exports=LuxStore;

@@ -87,7 +87,7 @@ EXT=dict(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
 def enter(cx,errs):
     M=cx.new_page();M.on('pageerror',lambda e:errs.append(str(e)))
     M.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
-    M.goto(U+'login.html');M.evaluate("id=>sessionStorage.setItem('lux_login',JSON.stringify({id,at:Date.now()}))",1)
+    M.goto(U+'lux_engine.js');M.evaluate("id=>sessionStorage.setItem('lux_login',JSON.stringify({id,at:Date.now()}))",1)
     M.goto(U+'bot.html'+Q);M.wait_for_selector('#tabs');M.wait_for_function("LuxUI.price&&LuxUI.price()>0",timeout=15000)
     M.evaluate("app.run(s=>{Lux.futSwitch(s,true)},'')");M.wait_for_function("app.S.ex.cfg.futOn===true",timeout=15000)
     M.wait_for_selector('#seg');return M
@@ -170,7 +170,7 @@ with sync_playwright() as p:
     M.evaluate("localStorage.removeItem('lux_fake_nogoogle')")
     # ---- 9. 이체 잠김 ----
     T=cx.new_page();T.on('pageerror',lambda e:errs.append(str(e)))
-    T.goto(U+'login.html');T.evaluate("id=>sessionStorage.setItem('lux_login',JSON.stringify({id,at:Date.now()}))",1);T.goto(U+'transfer.html');T.wait_for_selector('#xf')
+    T.goto(U+'lux_engine.js');T.evaluate("id=>sessionStorage.setItem('lux_login',JSON.stringify({id,at:Date.now()}))",1);T.goto(U+'transfer.html');T.wait_for_selector('#xf')
     T.wait_for_selector('#xlock',timeout=10000)
     ok('서버 장부가 선물을 맡는 동안 이체는 멈춥니다' in T.inner_text('#xlock'),'켜짐: 이체 폼 잠김 안내 글')
     ok(T.evaluate("[...document.querySelectorAll('#xf input,#xf select,#xf button')].every(e=>e.disabled)")==True,'이체 입력·단추가 모두 잠김')

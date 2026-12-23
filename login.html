@@ -30,7 +30,7 @@
 </div>
 </details>
 </div></main><div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=f4005cd5"></script><script src="lux_auth.js?v=1451905e"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=7c703420"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_srv.js?v=9fbe0a8e"></script>
 <script>
 const $=i=>document.getElementById(i);
 const app=LuxStore.app(()=>{},m=>{$('err').textContent=m});
@@ -51,7 +51,10 @@ async function gEnter(){const s=LuxAuth.session();if(!s)return;
  if(!m.ok){gerr(m.code||'http');if(m.code==='auth')$('gout').hidden=true;return}
  if(!m.member){gmsg('아직 회원과 연결되지 않았습니다. 관리자에게 알려 주세요.','dn');return}
  if(m.needAal2){$('mfa').hidden=false;gmsg(m.member.code+' · 관리자 계정은 인증 앱 6자리를 한 번 더 확인합니다.');$('otp').focus();return}
- LuxStore.login.set(m.member.id);gmsg(m.member.code+' 로 들어갑니다…','up');location.replace(NEXT)}
+ LuxStore.login.set(m.member.id);gmsg(m.member.code+' 로 들어갑니다…','up');
+ /* 서버가 장부를 맡고 있는지 먼저 물어 사본(lux_srv_mode)을 받아 둔다 → 첫 화면이 처음부터 서버 장부를 읽는다(휴대폰 첫 방문). 최대 3초 */
+ try{if(typeof LuxSrv!=='undefined'&&LuxSrv.pulse)await Promise.race([LuxSrv.pulse(),new Promise(r=>setTimeout(r,3000))])}catch(e){}
+ location.replace(NEXT)}
 $('mfa').onsubmit=async e=>{e.preventDefault();const c=$('otp').value.trim();
  if(!/^\d{6}$/.test(c)){gmsg('숫자 6자리를 넣어 주세요.','dn');return}
  $('otpgo').disabled=true;

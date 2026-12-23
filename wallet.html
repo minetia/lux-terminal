@@ -18,7 +18,7 @@
 </div></main>
 <dialog id="dlg"><p id="dm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="dn" type="button">취소</button><button id="dy" type="button">보내기</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=f4005cd5"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_ui.js?v=0981c71c"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=7c703420"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_srv.js?v=9fbe0a8e"></script><script src="lux_ui.js?v=6aebc70b"></script>
 <script>
 const{$,E,N,toast,party}=LuxUI;
 function draw(S,id){const b=Lux.bal(S,id);$('bal').textContent=N(b)+' LUX';$('krw').textContent='약 '+N(b*S.ex.cfg.luxKrw)+'원 (1 LUX = '+S.ex.cfg.luxKrw+'원)';$('addr').textContent=Lux.addr(id);
@@ -30,8 +30,9 @@ let pend=null;
 $('sf').onsubmit=e=>{e.preventDefault();const to=$('to').value.trim(),amt=Number($('amt').value),memo=$('memo').value,S=app.S;
  try{if(!Lux.isAddr(to))throw new Error('받는 주소는 0x로 시작하는 42자리입니다.');Lux.whole(amt,'보낼 LUX',1,Lux.MAXLUX)}catch(x){return toast(x.message)}
  const o=Lux.owner(S,to);pend={to,amt,memo,ins:o!==null};
- $('dm').innerHTML=`${o===null?'<b>외부 주소</b>(관리자 승인 필요)':o===Lux.CORP?'<b>회사 지갑</b>':`<b>${party(S,o)}</b>`}으로<br><b>${N(amt)} LUX</b>를 보냅니다.<br><span class="mut">${E(to)}</span>`;$('dlg').showModal()};
+ $('dm').innerHTML=app.srv?`<b>${N(amt)} LUX</b>를 보냅니다.<br><span class="mut">${E(to)}</span><br><span class="mut">받는 곳이 시험 회원인지 외부 주소인지는 서버가 확인합니다. 외부 주소면 관리자 승인을 기다립니다.</span>`:`${o===null?'<b>외부 주소</b>(관리자 승인 필요)':o===Lux.CORP?'<b>회사 지갑</b>':`<b>${party(S,o)}</b>`}으로<br><b>${N(amt)} LUX</b>를 보냅니다.<br><span class="mut">${E(to)}</span>`;$('dlg').showModal()};
 $('dn').onclick=()=>$('dlg').close();
 $('dy').onclick=async()=>{const p=pend;$('dlg').close();if(!p)return;const id=LuxUI.login().id;
+ if(app.srv){if(await LuxUI.srvAct(app,[document.querySelector('#sf button.full')],'send',[p.to,p.amt,p.memo],'처리했습니다. 서버 장부에 반영됐습니다.')){$('to').value='';$('amt').value='';$('memo').value=''}return}
  const ok=await app.run(s=>Lux.send(s,id,p.to,p.amt,p.memo),p.ins?'보냈습니다. 바로 옮겨졌습니다.':'외부 출금을 요청했습니다. 관리자 승인을 기다립니다.');if(ok){$('to').value='';$('amt').value='';$('memo').value=''}};
 </script></body></html>

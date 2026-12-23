@@ -161,6 +161,94 @@ const engErr = (S, fn) => { try { fn(clone(S)); return null } catch (e) { return
     T(faOn.done[0].st === 'fail' && faOn.changed === false, 'C-2 자동매매가 켜진 회원의 semi 는 거절');
     T(JSON.stringify(S) === S0, 'C-2 applyCmds 는 들어온 S 를 바꾸지 않는다');
   }
+  {
+    /* ---- C-3. v24 act — 서버 장부가 유일한 쓰기 주체 (계약 §7) ---- */
+    const W = world(0);
+    Lux.botSwitch(W, true); Lux.setCfg(W, { botMinMin: 1 });
+    Lux.credit(W, 1, 500000, '시험 C-3');
+    const W0 = JSON.stringify(W);
+    const act = (id, who, fn, a, adm) => Object.assign(row(id, 'act', { fn, a }, who), adm === undefined ? {} : { adm });
+    const wTk = { now: T_NOW, px: 90000 * U, at: T_NOW };
+    const run = (cmds, S0) => C.applyCmds(E, S0 || W, cmds, wTk, {}, noFa);
+
+    /* send: 회원 1 → 회원 2, 회원은 cmd.member_id */
+    const b1 = Lux.bal(W, 1), b2 = Lux.bal(W, 2);
+    const r1 = run([act(1, 1, 'send', [Lux.addr(2), 1000, '메모'])]);
+    T(r1.done[0].st === 'ok' && r1.changed === true, 'C-3 send ok: ' + JSON.stringify(r1.done[0]));
+    T(Lux.bal(r1.S2, 1) === b1 - 1000 && Lux.bal(r1.S2, 2) === b2 + 1000, 'C-3 send 로 잔액이 움직인다');
+    T(JSON.stringify(W) === W0, 'C-3 들어온 S 는 그대로');
+    /* 회원 2 가 보낸 명령은 회원 2 의 돈만 움직인다(인자로 회원을 바꿀 수 없다) */
+    const r2 = run([act(2, 2, 'send', [Lux.addr(1), 700, ''])]);
+    T(r2.done[0].st === 'ok' && Lux.bal(r2.S2, 2) === b2 - 700 && Lux.bal(r2.S2, 1) === b1 + 700, 'C-3 member_id=2 명령은 2 의 돈을 보낸다');
+    const r2b = run([act(3, 2, 'send', [Lux.addr(2), 5, ''])]);
+    T(r2b.done[0].st === 'fail' && r2b.changed === false, 'C-3 자기 주소로 send 는 엔진이 거절: ' + JSON.stringify(r2b.done[0].res));
+    const r2c = run([act(4, 2, 'xfer', ['f2s', 100 * U])]);
+    T(r2c.done[0].st === 'ok' && Lux.exBal(r2c.S2, 1, 'fut', 'tUSDT') === Lux.exBal(W, 1, 'fut', 'tUSDT') && Lux.exBal(r2c.S2, 2, 'fut', 'tUSDT') === Lux.exBal(W, 2, 'fut', 'tUSDT') - 100 * U, 'C-3 xfer 도 member_id 의 계정만');
+    /* 인자에 회원 번호를 더 얹어도(배열 끝·객체 필드) 무시 — 남의 봇은 못 켠다 */
+    const mkBot = run([act(5, 1, 'botCreate', [{ type: 'dca', name: '분할', budget: 100 * U, intervalMin: 60, perUsdt: 10 * U, tpBp: 0, firstNow: false, trig: 'time' }])]);
+    T(mkBot.done[0].st === 'ok' && Number.isInteger(mkBot.done[0].res.ret), 'C-3 botCreate ok, 새 봇 번호가 res.ret: ' + JSON.stringify(mkBot.done[0]));
+    const bid = mkBot.done[0].res.ret;
+    const steal = run([act(6, 2, 'botOn', [bid])], mkBot.S2);
+    T(steal.done[0].st === 'fail' && steal.changed === false, 'C-3 회원 2 가 회원 1 의 봇을 켤 수 없다: ' + JSON.stringify(steal.done[0].res));
+    const on = run([act(7, 1, 'botOn', [bid])], mkBot.S2);
+    T(on.done[0].st === 'ok' && on.S2.ex.bots.find(b => b.id === bid).st === 'on', 'C-3 botCreate 뒤 botOn → 켜짐');
+    const both = run([act(8, 1, 'botCreate', [{ type: 'dca', name: '분할2', budget: 100 * U, intervalMin: 60, perUsdt: 10 * U, tpBp: 0, firstNow: false, trig: 'time' }]), act(9, 1, 'botOn', [1])]);
+    T(both.done.map(x => x.st).join(',') === 'ok,ok', 'C-3 한 묶음 안에서 botCreate → botOn: ' + JSON.stringify(both.done));
+    const off = run([act(10, 1, 'botOff', [bid])], on.S2);
+    T(off.done[0].st === 'ok' && off.S2.ex.bots.find(b => b.id === bid).st === 'off', 'C-3 botOff');
+    const cl = run([act(11, 1, 'botClose', [bid])], off.S2);
+    T(cl.done[0].st === 'ok' && cl.S2.ex.bots.find(b => b.id === bid).st === 'closed', 'C-3 botClose(tk 를 넘긴다): ' + JSON.stringify(cl.done[0]));
+    const hid = run([act(12, 1, 'botHide', [bid])], cl.S2);
+    T(hid.done[0].st === 'ok' && hid.S2.ex.bots.find(b => b.id === bid).hidden === true, 'C-3 botHide');
+
+    /* convert: 견적 → 확정을 서버 시각·서버 시세로 */
+    const u0 = Lux.exBal(W, 1, 'spot', 'tUSDT'), l0 = Lux.bal(W, 1);
+    const cv = run([act(13, 1, 'convert', ['LUX', 'tUSDT', 100000])]);
+    T(cv.done[0].st === 'ok' && cv.S2.ex.conv.length === W.ex.conv.length + 1, 'C-3 convert ok: ' + JSON.stringify(cv.done[0]));
+    T(Lux.bal(cv.S2, 1) === l0 - 100000 && Lux.exBal(cv.S2, 1, 'spot', 'tUSDT') > u0, 'C-3 convert 로 LUX 가 줄고 시험 USDT 가 는다');
+    const cvBad = run([act(14, 1, 'convert', ['LUX', 'tUSDT', 1e12])]);
+    const wantC = engErr(W, s => { const q = Lux.quote(s, 1, 'LUX', 'tUSDT', 1e12, { btc: 90000 * U, now: T_NOW }); Lux.convert(s, 1, q, T_NOW) });
+    T(cvBad.done[0].st === 'fail' && cvBad.done[0].res.msg === wantC && cvBad.done[0].res.err === 'engine', 'C-3 convert 실패는 엔진 글 그대로: ' + cvBad.done[0].res.msg + ' / ' + wantC);
+
+    /* 관리자 함수: adm 참일 때만 */
+    for (const [fn, a, chk] of [
+      ['setOff', [2, true], S2 => S2.members.find(m => m.id === 2).off === true],
+      ['addMember', ['새회원'], S2 => S2.members.length === W.members.length + 1],
+      ['botSwitch', [false], S2 => S2.ex.cfg.botOn === false],
+      ['futSwitch', [false], S2 => S2.ex.cfg.futOn === false],
+      ['setCfg', [{ maxLev: 10 }], S2 => S2.ex.cfg.maxLev === 10],
+      ['fund', ['tUSDT', 1000 * U], S2 => Lux.exBal(S2, Lux.CORP, 'spot', 'tUSDT') === Lux.exBal(W, Lux.CORP, 'spot', 'tUSDT') + 1000 * U],
+    ]) {
+      const no = run([act(20, 1, fn, a, false), act(21, 1, fn, a)]);
+      T(no.done.every(x => x.st === 'fail' && x.res.err === 'adm' && /관리자/.test(x.res.msg)) && no.changed === false && JSON.stringify(no.S2) === W0, 'C-3 ' + fn + ' adm 거짓·없음 → 거절');
+      const yes = run([act(22, 1, fn, a, true)]);
+      T(yes.done[0].st === 'ok' && chk(yes.S2), 'C-3 ' + fn + ' adm 참 → 반영: ' + JSON.stringify(yes.done[0]));
+    }
+    const fo = run([act(30, 1, 'botForceOff', [bid], true)], on.S2);
+    T(fo.done[0].st === 'ok' && fo.S2.ex.bots.find(b => b.id === bid).st === 'off', 'C-3 botForceOff(adm)');
+    const adm1 = run([act(31, 1, 'setOff', [99, true], true)]);
+    T(adm1.done[0].st === 'fail' && adm1.done[0].res.msg === engErr(W, s => Lux.setOff(s, 99, true)), 'C-3 관리자 함수 실패도 엔진 글 그대로');
+    const cs = run([act(32, 1, 'corpSend', ['0x' + '1'.repeat(40), 5, 'x'], true)]);
+    T(cs.done[0].st === 'ok' && cs.changed === true, 'C-3 corpSend(adm): ' + JSON.stringify(cs.done[0].res));
+    const dc = run([act(33, 1, 'decide', [12345, true], true)]);
+    T(dc.done[0].st === 'fail' && dc.done[0].res.msg === '이미 처리했거나 없는 출금 요청입니다.', 'C-3 decide 는 엔진 글 그대로');
+
+    /* 모르는 fn · 모양 틀림 · 프로토타입 이름 */
+    for (const [name, arg] of [['모르는', { fn: 'boom', a: [] }], ['futOpen 은 act 로 안 됨', { fn: 'futOpen', a: [] }], ['constructor', { fn: 'constructor', a: [] }], ['toString', { fn: 'toString', a: [] }], ['fn 없음', {}]]) {
+      const bad = run([Object.assign(row(40, 'act', arg, 1), { adm: true })]);
+      T(bad.done[0].st === 'fail' && bad.done[0].res.err === 'fn' && bad.changed === false && /모르는 기능/.test(bad.done[0].res.msg), 'C-3 ' + name + ' → 실패: ' + JSON.stringify(bad.done[0].res));
+    }
+    const many = run([act(41, 1, 'send', [Lux.addr(2), 1, '', 4, 5])]);
+    T(many.done[0].st === 'fail' && many.done[0].res.err === 'arg', 'C-3 인자가 4개 넘으면 거절');
+    const notArr = run([Object.assign(row(42, 'act', { fn: 'send', a: 'x' }, 1))]);
+    T(notArr.done[0].st === 'fail' && notArr.done[0].res.err === 'arg', 'C-3 a 가 배열이 아니면 거절');
+    /* 엔진 글 그대로 + 장부 불변 */
+    const sh = run([act(43, 1, 'send', [Lux.addr(2), 1e12, ''])]);
+    T(sh.done[0].st === 'fail' && sh.done[0].res.msg === engErr(W, s => Lux.send(s, 1, Lux.addr(2), 1e12, '')) && sh.done[0].res.err === 'engine' && JSON.stringify(sh.S2) === W0, 'C-3 send 실패 → 엔진 글, 장부 그대로: ' + sh.done[0].res.msg);
+    /* 명령 줄 member_id 가 글자여도 */
+    const strM = run([Object.assign(act(44, '1', 'send', [Lux.addr(2), 10, '']))]);
+    T(strM.done[0].st === 'ok' && Lux.bal(strM.S2, 1) === b1 - 10, 'C-3 member_id 가 글자 "1" 이어도 된다');
+  }
   done();
 })().catch(e => { console.log('실패: 시험이 터졌습니다 —', e && e.stack || e); bad++; done() });
 

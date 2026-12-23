@@ -24,7 +24,7 @@
 <section class="card g-recent" aria-label="최근 내역"><h2>최근 내역</h2><div id="recent"></div><div class="mut" id="rnone" hidden>아직 내역이 없습니다.</div><a class="more" href="history.html" id="all">전체 보기 →</a></section>
 </div></main>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=f4005cd5"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_srv.js?v=acf663f1"></script><script src="lux_ui.js?v=0981c71c"></script><script src="lux_bot_run.js?v=3f1ecab1"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=7c703420"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_srv.js?v=9fbe0a8e"></script><script src="lux_ui.js?v=6aebc70b"></script><script src="lux_bot_run.js?v=444030a8"></script>
 <script>
 const{$,E,N,fa}=LuxUI;
 const usd2=u=>(Math.floor(u/10000)/100).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -61,9 +61,11 @@ function render(){if(!cur)return;const[S,id]=cur,cf=S.ex.cfg,btc=LuxUI.price(),v
 /* 서버 장부(srvM)이고 구글 세션이 있으면 선물 계정 칸은 서버 fut_bal 을 보인다. 부르는 것은 계약된 LuxSrv.view 뿐(읽기만) */
 let SV=null,svAt=0,svBusy=false;
 const srvM=()=>{try{return typeof LuxSrv!=='undefined'&&typeof LuxSrv.on==='function'&&LuxSrv.on()===true&&typeof LuxAuth!=='undefined'&&!!LuxAuth.session()}catch(e){return false}};
-const svMine=id=>{if(!SV||!srvM())return null;const m=SV.member;if(m&&m.id!=null&&Number(m.id)!==id)return null;return Number.isFinite(Number(SV.fut_bal))?SV:null};
+const svMine=id=>{if((app&&app.srv)||!SV||!srvM())return null;const m=SV.member;if(m&&m.id!=null&&Number(m.id)!==id)return null;return Number.isFinite(Number(SV.fut_bal))?SV:null};
 async function svPull(){if(svBusy||document.hidden)return;if(!srvM()){if(SV){SV=null;render()}return}svBusy=true;
  try{const v=await LuxSrv.view(SV);if(v&&typeof v==='object'&&v.fut_bal!=null&&Number.isFinite(Number(v.fut_bal))){SV=v;svAt=Date.now()}}catch(e){}finally{svBusy=false}render()}
 const app=LuxUI.boot({title:null,draw:(S,id)=>{cur=[S,id];render()}});
-if(app){svPull();setInterval(svPull,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)svPull()});BotRun.start(app);const poll=async()=>{await Promise.all([LuxUI.fetchBybit(),LuxUI.fetchCoins()]);await BotRun.step();render()};poll();setInterval(poll,BotRun.TICK);setInterval(render,1000)}
+if(app&&app.srv){/* 서버 장부 모드: 장부는 서버 것. 봇 실행기·옛 서버 보기(view)는 돌리지 않고 시세만 받는다 */
+ const poll=async()=>{await Promise.all([LuxUI.fetchBybit(),LuxUI.fetchCoins()]);render()};poll();setInterval(poll,BotRun.TICK);setInterval(render,1000)}
+else if(app){svPull();setInterval(svPull,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)svPull()});BotRun.start(app);const poll=async()=>{await Promise.all([LuxUI.fetchBybit(),LuxUI.fetchCoins()]);await BotRun.step();render()};poll();setInterval(poll,BotRun.TICK);setInterval(render,1000)}
 </script></body></html>

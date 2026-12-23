@@ -65,7 +65,9 @@ function status(S){const bots=(S&&S.ex.bots)||[],on=bots.filter(b=>b.st==='on').
 /* 한 걸음: 잠금을 확인하고, 내 차례이면 켜진 봇에 현재 가격을 한 번 넣는다 */
 /* 서버가 현물 봇을 맡는다고 알려 왔으면(LuxSrv.spotOn) 이 탭은 현물 틱을 돌리지 않는다 — 두 곳 동시 매매 방지. 서버가 sp 를 보내기 전에는 늘 거짓이라 지금과 같다 */
 const srvSpot=()=>{try{return typeof LuxSrv!=='undefined'&&typeof LuxSrv.spotOn==='function'&&LuxSrv.spotOn()===true}catch(e){return false}};
-async function step(){await ready;if(!app||!app.S)return;if(srvSpot())return;const S=app.S;if(!(await lock()))return;
+/* 서버가 장부 전체를 맡으면(LuxSrv.full()) 이 탭은 아무것도 돌리지 않는다 */
+const srvFull=()=>{try{return typeof LuxSrv!=='undefined'&&typeof LuxSrv.full==='function'&&LuxSrv.full()===true}catch(e){return false}};
+async function step(){if(srvFull())return;await ready;if(!app||!app.S)return;if(srvSpot())return;const S=app.S;if(!(await lock()))return;
  if(!S.ex.cfg.botOn||!(S.ex.bots||[]).some(b=>b.st==='on'))return;
  const now=Date.now(),p=LuxUI.priceInfo();let tk=null;
  if(p.px&&p.at&&now-p.at<=60000)tk={now,px:p.px,at:p.at};else if(now-(p.at||T0)>60000)tk={now,px:null,at:null};

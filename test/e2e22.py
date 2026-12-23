@@ -87,7 +87,7 @@ EXT=dict(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
 def enter(cx,errs):
     M=cx.new_page();M.on('pageerror',lambda e:errs.append(str(e)))
     M.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
-    M.goto(U+'login.html');M.evaluate("id=>sessionStorage.setItem('lux_login',JSON.stringify({id,at:Date.now()}))",1)
+    M.goto(U+'lux_engine.js');M.evaluate("id=>sessionStorage.setItem('lux_login',JSON.stringify({id,at:Date.now()}))",1)
     M.goto(U+'bot.html'+Q);M.wait_for_selector('#tabs');M.wait_for_function("LuxUI.price&&LuxUI.price()>0",timeout=15000)
     M.evaluate("app.run(s=>{Lux.futSwitch(s,true)},'')");M.wait_for_function("app.S.ex.cfg.futOn===true",timeout=15000)
     M.wait_for_selector('#seg');return M
@@ -191,7 +191,7 @@ with sync_playwright() as p:
     cx3.route('https://api.bybit.com/v5/market/kline*',kline);cx3.route('https://api.bybit.com/v5/market/tickers*',tick)
     cx3.route('https://bkhnpuymukgsdkbhtnlm.supabase.co/rest/v1/rpc/*',old404);cx3.route('**/lux_auth.js*',lambda r:r.fulfill(status=200,content_type='application/javascript',body=AUTH_JS))
     e3=[];M3=cx3.new_page();M3.on('console',lambda m:m.type=='error' and e3.append(m.text))
-    M3.goto(U+'login.html');M3.evaluate("id=>sessionStorage.setItem('lux_login',JSON.stringify({id,at:Date.now()}))",1);M3.goto(U+'bot.html'+Q);M3.wait_for_selector('#tabs')
+    M3.goto(U+'lux_engine.js');M3.evaluate("id=>sessionStorage.setItem('lux_login',JSON.stringify({id,at:Date.now()}))",1);M3.goto(U+'bot.html'+Q);M3.wait_for_selector('#tabs')
     M3.wait_for_function("LuxUI.price&&LuxUI.price()>0",timeout=15000);M3.evaluate("app.run(s=>{Lux.futSwitch(s,true)},'')");M3.wait_for_selector('#seg')
     M3.wait_for_function("document.querySelectorAll('#tabs [data-tab]').length===4",timeout=20000);M3.wait_for_timeout(25000)
     ok(cnt.get('lux_pulse',0)==1,'404: lux_pulse 는 이 페이지에서 한 번만 부름 (%s)'%cnt)

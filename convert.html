@@ -19,7 +19,7 @@
 </div></main>
 <dialog id="cd"><p id="cm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="cn" type="button">취소</button><button id="cy" type="button">변환하기</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=f4005cd5"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_ui.js?v=0981c71c"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=7c703420"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_srv.js?v=9fbe0a8e"></script><script src="lux_ui.js?v=6aebc70b"></script>
 <script>
 const{$,E,N,toast,fa,plain,NM}=LuxUI;
 const optsOf=(sel,list,keep)=>{$(sel).innerHTML=list.map(a=>`<option value="${a}">${NM[a]}</option>`).join('');if(keep&&list.includes(keep))$(sel).value=keep};
@@ -35,15 +35,19 @@ function draw(S,id){const su=Lux.exBal(S,id,'spot','tUSDT'),fu=Lux.exBal(S,id,'f
 const app=LuxUI.boot({title:'변환',draw});
 $('cf').onchange=()=>{fillTo();clearQ()};$('ct').onchange=clearQ;$('ca').oninput=clearQ;
 $('cmax').onclick=()=>{const S=app.S,id=LuxUI.login().id,f=$('cf').value;$('ca').value=f==='LUX'?Lux.bal(S,id):plain(f,Lux.exBal(S,id,'spot',f));clearQ()};
+/* 서버 모드의 내 장부 몫에는 회사 보유분이 없다. 미리보기만 회사 보유분이 충분하다고 보고 계산한다(실제 확인은 서버가 한다) */
+function previewS(){if(!app.srv)return app.S;const c=structuredClone(app.S);for(const a of ['tUSDT','tBTC'])c.ex.led.push({id:-1,at:'',day:'',acct:'spot',who:Lux.CORP,asset:a,amt:1e15,kind:'srv',ref:null});return c}
 async function getQuote(){clearQ();const id=LuxUI.login().id,f=$('cf').value,t=$('ct').value;let amt;try{amt=Lux.parse(f,$('ca').value)}catch(x){return toast(x.message)}
- $('qb').disabled=true;try{const p=(f==='tBTC'||t==='tBTC')?await LuxUI.btcForQuote(app.S):{btc:null,src:null},q=Lux.quote(app.S,id,f,t,amt,{btc:p.btc,now:Date.now()});Q={q,src:p.src};showQ()}catch(x){toast(x.message)}finally{$('qb').disabled=false}}
+ $('qb').disabled=true;try{const p=(f==='tBTC'||t==='tBTC')?await LuxUI.btcForQuote(app.S):{btc:null,src:null},q=Lux.quote(previewS(),id,f,t,amt,{btc:p.btc,now:Date.now()});Q={q,src:p.src,amt};showQ()}catch(x){toast(x.message)}finally{$('qb').disabled=false}}
 $('qf').onsubmit=e=>{e.preventDefault();getQuote()};$('qre').onclick=getQuote;
 function showQ(){const q=Q.q,P=q.px,rows=[['보낼 양',fa(q.from,q.inAmt)],['받을 양',fa(q.to,q.outAmt)],['수수료 (받는 자산으로 뗌)',fa(q.to,q.fee)],['LUX 가격',`1 LUX = ${P.luxKrw}원 ≈ ${Lux.fmt('tUSDT',P.lux)} 시험 USDT (환율 ${N(P.krwPerUsdt)}원/USDT, 총액을 먼저 계산한 뒤 한 번만 내림)`]];
  if(P.btc)rows.push(['BTC 시세',`1 BTC = ${Lux.fmt('tUSDT',P.btc)} 시험 USDT (${Q.src})`]);rows.push(['원화 값',`${N(q.eqLux)} LUX 상당 = ${N(q.krw)}원`]);
- $('qout').textContent=fa(q.to,q.outAmt);$('qrows').innerHTML=rows.map(r=>`<tr><th>${r[0]}</th><td>${E(r[1])}</td></tr>`).join('');$('qbox').hidden=false;tickQ()}
-function tickQ(){if(!Q)return;const rem=Math.ceil((Q.q.expAt-Date.now())/1000),live=rem>0;$('qsec').textContent=live?`${rem}초 남음`:'만료되었습니다. 다시 견적을 받으세요';$('qgo').disabled=!live;$('qbox').style.borderColor=live?'#4c8dff':'#5d6673'}
+ $('qout').textContent=fa(q.to,q.outAmt);$('qrows').innerHTML=rows.map(r=>`<tr><th>${r[0]}</th><td>${E(r[1])}</td></tr>`).join('')+(app.srv?'<tr><td colspan="2" class="mut" id="qnote">이 견적은 미리보기입니다. 서버가 자기 시세로 다시 계산해 확정하므로 실제로 받는 양이 조금 다를 수 있습니다.</td></tr>':'');$('qbox').hidden=false;tickQ()}
+function tickQ(){if(!Q)return;const rem=Math.ceil((Q.q.expAt-Date.now())/1000),live=rem>0;$('qsec').textContent=live?`${rem}초 남음`:'만료되었습니다. 다시 견적을 받으세요';$('qgo').disabled=!live||!!app.pending;$('qbox').style.borderColor=live?'#4c8dff':'#5d6673'}
 setInterval(tickQ,250);
-$('qgo').onclick=()=>{if(!Q)return;const q=Q.q;$('cm').innerHTML=`<b>${E(fa(q.from,q.inAmt))}</b>를 <b>${E(fa(q.to,q.outAmt))}</b>로 바꿉니다.<br><span class="mut">수수료 ${E(fa(q.to,q.fee))} 포함 · 견적 그대로 확정합니다.</span>`;$('cd').showModal()};
+$('qgo').onclick=()=>{if(!Q)return;const q=Q.q;$('cm').innerHTML=`<b>${E(fa(q.from,q.inAmt))}</b>를 <b>${E(fa(q.to,q.outAmt))}</b>로 바꿉니다.<br><span class="mut">${app.srv?'미리보기입니다 · 서버가 자기 시세로 다시 계산해 확정합니다.':`수수료 ${E(fa(q.to,q.fee))} 포함 · 견적 그대로 확정합니다.`}</span>`;$('cd').showModal()};
 $('cn').onclick=()=>$('cd').close();
-$('cy').onclick=async()=>{$('cd').close();if(!Q)return;const id=LuxUI.login().id,q=Q.q;if(await app.run(s=>Lux.convert(s,id,q,Date.now()),'변환했습니다.')){clearQ();$('ca').value=''}};
+$('cy').onclick=async()=>{$('cd').close();if(!Q)return;const id=LuxUI.login().id,q=Q.q;
+ if(app.srv){const f=q.from,t=q.to,amt=Q.amt;if(await LuxUI.srvAct(app,[$('qgo'),$('qb'),$('qre')],'convert',[f,t,amt],'변환했습니다. 서버가 확정한 값이 장부에 반영됐습니다.')){clearQ();$('ca').value=''}return}
+ if(await app.run(s=>Lux.convert(s,id,q,Date.now()),'변환했습니다.')){clearQ();$('ca').value=''}};
 </script></body></html>

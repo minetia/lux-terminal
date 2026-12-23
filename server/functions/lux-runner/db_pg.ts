@@ -175,11 +175,20 @@ export function makeDb(sql: any): Db {
     },
 
     async takeCmds(limit): Promise<CmdRow[]> {
-      const rows = await sql`
-        select id, req::text as req, member_id, kind, arg, extract(epoch from at) * 1000 as ms
-          from lux.cmd where st = 'wait' order by id limit ${limit}`;
+      /* v24: adm 칸(lux_28)을 같이 읽는다. 칸이 아직 없으면(SQL 전) adm 없이 읽고 모두 false */
+      let rows: any[];
+      try {
+        rows = await sql`
+          select id, req::text as req, member_id, kind, arg, extract(epoch from at) * 1000 as ms, coalesce(adm, false) as adm
+            from lux.cmd where st = 'wait' order by id limit ${limit}`;
+      } catch (_e) {
+        rows = await sql`
+          select id, req::text as req, member_id, kind, arg, extract(epoch from at) * 1000 as ms
+            from lux.cmd where st = 'wait' order by id limit ${limit}`;
+      }
       return rows.map((r: any) => ({
         id: Number(r.id), req: String(r.req), member_id: Number(r.member_id), kind: String(r.kind), arg: r.arg, at: Number(r.ms),
+        adm: r.adm === true,
       }));
     },
 

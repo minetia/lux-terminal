@@ -110,9 +110,9 @@ function mkDb(S, opt) {
     L(id) { return id === 1 ? db.led1 : (opt.noLedger ? null : db.led) },
     ua(id) { const l = db.L(id); return l ? 'u' + sn + '-' + id + '-' + l.ver : null },
     /* lux_cmd_put 흉내: 같은 req 면 기존 줄 그대로(유일) */
-    put(req, member_id, kind, arg) {
+    put(req, member_id, kind, arg, adm) {
       if (db.cmd.some(c => c.req === req)) return false;
-      db.cmd.push({ id: db.cmd.length + 1, req, member_id, kind, arg: clone(arg || {}), st: 'wait', at: db.clock(), res: null, ver: null });
+      db.cmd.push({ id: db.cmd.length + 1, req, member_id, kind, arg: clone(arg || {}), st: 'wait', at: db.clock(), res: null, ver: null, adm: adm === true });
       return true;
     },
     cmdOf(req) { return db.cmd.find(c => c.req === req) },
@@ -128,7 +128,7 @@ function mkDb(S, opt) {
     async takeCmds(limit) {
       db.calls.push('takeCmds');
       return db.cmd.filter(c => c.st === 'wait').sort((a, b) => a.id - b.id).slice(0, limit)
-        .map(c => ({ id: c.id, req: c.req, member_id: c.member_id, kind: c.kind, arg: clone(c.arg), at: c.at }));
+        .map(c => ({ id: c.id, req: c.req, member_id: c.member_id, kind: c.kind, arg: clone(c.arg), at: c.at, adm: c.adm === true }));
     },
     async semiSeen(rows) { db.calls.push('semiSeen'); return rows.filter(r => db.semi.some(x => sameMem(x.member_id, r.member_id) && x.key === r.key)).map(r => r.member_id + '|' + r.key) },
     _fauto(rows) { for (const f of rows || []) { db.fauto = db.fauto.filter(x => !sameMem(x.member_id, f.member_id)).concat([clone(f)]) } },
@@ -227,6 +227,7 @@ function activeWorld(openSide, slPct) {
   if (!Lux.check(S)) throw new Error('시험 장부가 check 를 통과하지 못했습니다.');
   return S;
 }
+const botsOff = w => { Lux.botSwitch(w, false); return w };
 const FA = [{ member_id: '2', preset: 'srv', on: true, mg: '200', lev: '5', tp: '0.6', sl: '0.5' }];
 
 /* ===================== 러너 한 번 돌리기 (가짜 시계) ===================== */
@@ -535,7 +536,7 @@ async function runWith(RN, MK, db, o) {
     T(db.calls.includes('insertSigLog') && db.sig.length >= 1, '전환 대기 중에도 신호로그는 적는다 (' + db.sig.length + '줄)');
     T(/전환 대기 120초/.test(String(db.runlog[0] && db.runlog[0].err)), 'run_log.err 에 전환 대기 n초: ' + (db.runlog[0] && db.runlog[0].err));
   }
-  /* D. 켠 지 6분 → id=1 만, id=2 안 씀, 현물 봇(botTick) 안 돎 */
+  /* D. 켠 지 6분 → id=1 만, id=2 안 씀, 현물 봇(botTick) 돎(v24) */
   {
     const real = activeWorld();
     const db = mkDb(activeWorld(), { fauto: FA, real, mode: ON6 });
@@ -544,10 +545,10 @@ async function runWith(RN, MK, db, o) {
     T(!db.ids.includes(2) && db.writes === 0, 'id=1 을 돌릴 때 id=2 는 읽지도 쓰지도 않는다 — ids ' + [...new Set(db.ids)]);
     T(db.writes1 >= 1 && db.wIds.every(x => x === 1), 'id=1 장부를 썼다 (' + db.writes1 + '번)');
     T(real.ex.cfg.botOn === true && real.ex.bots.some(b => b.st === 'on'), '(시험 확인) id=1 장부에 현물 봇이 켜져 있다');
-    T(db.led1.s.ex.botRunAt === undefined && db.led1.s.ex.bt.length === real.ex.bt.length, 'id=1 에서는 현물 봇 botTick 을 돌리지 않는다');
-    T(JSON.stringify(db.led1.s.ex.bots) === JSON.stringify(real.ex.bots), 'id=1 현물 봇 상태가 그대로다');
+    T(Number.isInteger(db.led1.s.ex.botRunAt), 'v24: id=1 에서도 현물 봇 botTick 이 돈다 (botRunAt ' + db.led1.s.ex.botRunAt + ')');
+    T(db.led1.s.ex.bots.some(b => b.st === 'on' && b.lastTick > 0), 'v24: id=1 현물 봇이 판마다 lastTick 을 올린다');
     T(db.dec.length >= 1 && db.dec.every(x => x.ledger_id === 1), '판단 기록 ledger_id=1 (' + db.dec.length + '줄)');
-    T(db.runlog[0].bot_fills === 0, 'run_log.bot_fills 0');
+    T(Number.isInteger(db.runlog[0].bot_fills), 'run_log.bot_fills 숫자');
     /* 같은 장부를 섀도로 돌리면 봇이 돈다(위 확인이 헛것이 아님을 보인다) */
     const db2 = mkDb(activeWorld(), { fauto: FA, mode: OFF });
     await runWith(RN, MK, db2, { fetch: mkFetch({ px: pxMove }), ticks: 6 });
@@ -681,13 +682,47 @@ async function runWith(RN, MK, db, o) {
   /* ---- R-4. 판 중간에 스위치 꺼짐 → 그 판부터 판정 없음, 들고 있던 것 한 번만 씀 ---- */
   {
     const ON6b = { on: true, at: T_NOW - 6 * 60000, seq: 3 }, OFFb = { on: false, at: T_NOW, seq: 4 };
-    const db = mkDb(quietWorld(), { real: activeWorld(1), mode: k => (k <= 3 ? ON6b : OFFb) });
+    const db = mkDb(quietWorld(), { real: botsOff(activeWorld(1)), mode: k => (k <= 3 ? ON6b : OFFb) });   /* v24: id=1 도 현물 봇이 돌므로 이 시험은 봇 전체 스위치를 꺼 둔다 */
     const { out } = await runWith(RN, MK, db, { fetch: mkFetch({ px: pxMove }), ticks: 6 });
     const hi = db.calls.map((c, i) => [c, i]).filter(x => x[0] === 'tickHead').map(x => x[1]);
     const after = db.calls.slice(hi[hi.length - 1]);
     T(out.n === 3 && hi.length === 4, 'R-4 꺼짐을 본 판부터 판정하지 않는다 (판 ' + out.n + ', tickHead ' + hi.length + ')');
     T(after.filter(c => c === 'writeLedgerTx').length === 1 && db.writes1 === 1, 'R-4 들고 있던 것(tickAt)만 트랜잭션으로 한 번 쓴다 — ' + after.join(','));
     T(!after.includes('takeCmds') && !db.ids.includes(2), 'R-4 꺼진 뒤 명령·id=2 로 가지 않는다');
+  }
+
+  /* ---- R-4b. v24: act 명령 + id=1 현물 봇 + idleLedger ---- */
+  {
+    const ON6e = { on: true, at: T_NOW - 6 * 60000, seq: 1 };
+    const real = activeWorld();
+    const f0 = Lux.exBal(real, 1, 'fut', 'tUSDT');
+    const db = mkDb(quietWorld(), { real, mode: ON6e,
+      onHead: (k, d) => {
+        if (k === 2) {
+          d.put('a-xfer', 1, 'act', { fn: 'xfer', a: ['s2f', 100 * U] });
+          d.put('a-adm0', 2, 'act', { fn: 'setCfg', a: [{ maxLev: 10 }] }, false);
+          d.put('a-adm1', 1, 'act', { fn: 'botSwitch', a: [true] }, true);
+          d.put('a-bad', 1, 'act', { fn: 'nope', a: [] });
+        }
+      } });
+    await runWith(RN, MK, db, { fetch: mkFetch({ px: pxMove }), ticks: 5 });
+    const x = db.cmdOf('a-xfer'), a0 = db.cmdOf('a-adm0'), a1 = db.cmdOf('a-adm1'), ab = db.cmdOf('a-bad');
+    T(x && x.st === 'ok', 'v24 act xfer → ok: ' + JSON.stringify(x && x.res));
+    T(Lux.exBal(db.led1.s, 1, 'fut', 'tUSDT') === f0 + 100 * U, 'v24 act xfer 로 id=1 장부 선물 잔고가 늘었다');
+    T(a0 && a0.st === 'fail' && a0.res.err === 'adm' && db.led1.s.ex.cfg.maxLev === real.ex.cfg.maxLev, 'v24 adm 거짓 관리자 함수 → fail, 설정 그대로: ' + JSON.stringify(a0 && a0.res));
+    T(a1 && a1.st === 'ok', 'v24 adm 참 관리자 함수 → ok');
+    T(ab && ab.st === 'fail' && ab.res.err === 'fn', 'v24 모르는 fn → fail');
+    T(Lux.check(db.led1.s), 'v24 명령 뒤에도 장부 check 통과');
+    T(db.led1.s.ex.bots.some(b => b.st === 'on') && Number.isInteger(db.led1.s.ex.botRunAt), 'v24 id=1 현물 봇 판정 도는 중');
+  }
+  {
+    /* idleLedger: 켜진 봇이 있고 cfg.botOn 이면 한가하지 않다 (id=1 에서도) */
+    const S = quietWorld();
+    T(RN.idleLedger(S, true) === false, 'v24 idleLedger: 켜진 봇 + botOn → 한가하지 않다');
+    const S2 = clone(S); S2.ex.cfg.botOn = false;
+    T(RN.idleLedger(S2, true) === true, 'v24 idleLedger: botOn 꺼짐 → 한가하다');
+    const S3 = clone(S); S3.ex.bots.forEach(b => { b.st = 'off' });
+    T(RN.idleLedger(S3, true) === true, 'v24 idleLedger: 켜진 봇 없음 → 한가하다');
   }
 
   /* ---- R-5. 명령 open·close·fauto·semi ---- */
@@ -735,12 +770,18 @@ async function runWith(RN, MK, db, o) {
   /* ---- R-6. 할 일 없음(열린 pos 없음·fauto 꺼짐·명령 없음) → readLedger 0번 ---- */
   {
     const ON6d = { on: true, at: T_NOW - 6 * 60000, seq: 1 };
-    const db = mkDb(quietWorld(), { real: activeWorld(), mode: ON6d });
+    const db = mkDb(quietWorld(), { real: botsOff(activeWorld()), mode: ON6d });   /* v24: 켜진 봇이 있으면 한가하지 않다 → 봇 스위치를 꺼 둔다 */
     await runWith(RN, MK, db, { fetch: mkFetch({}), ticks: 3 });          /* 첫 호출: 한 번 읽고 "할 일 없음"을 기억 */
     db.calls.length = 0;
     const r2 = await runWith(RN, MK, db, { fetch: mkFetch({}), ticks: 3 });
     T(db.calls.filter(c => c === 'readLedger').length === 0, 'R-6 할 일 없으면 readLedger 0번 — ' + db.calls.join(','));
     T(!db.calls.includes('writeLedgerTx') && r2.out.ok === true && r2.out.led === 1, 'R-6 쓰지도 않고 ok 로 끝 (led ' + r2.out.led + ')');
+    /* v24: 켜진 현물 봇 + 봇 스위치 켜짐이면 id=1 도 한가하지 않아 매번 읽는다(봇 굶김 방지) */
+    const dbB = mkDb(quietWorld(), { real: activeWorld(), mode: ON6d });
+    await runWith(RN, MK, dbB, { fetch: mkFetch({}), ticks: 3 });
+    dbB.calls.length = 0;
+    await runWith(RN, MK, dbB, { fetch: mkFetch({}), ticks: 3 });
+    T(dbB.calls.filter(c => c === 'readLedger').length >= 1 || dbB.calls.includes('writeLedgerTx'), 'v24 R-6 켜진 봇이 있으면 id=1 도 한가하지 않다 — ' + dbB.calls.join(','));
     /* 명령이 오면 그때 읽는다 */
     db.calls.length = 0;
     db.put('r6-open', 2, 'open', { side: -1, margin: 100 * U, lev: 3, tpPct: 0, slPct: 0, feeBp: null });

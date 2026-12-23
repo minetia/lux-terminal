@@ -31,7 +31,7 @@
 </aside></div></main>
 <dialog id="dlg"><p id="dm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="dn" type="button">취소</button><button id="dy" type="button">확인</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=f4005cd5"></script><script src="lux_ui.js?v=0981c71c"></script><script src="lux_bot_run.js?v=3f1ecab1"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_srv.js?v=acf663f1"></script><script src="lux_merge.js?v=84a8de28"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=d0746e54"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=7c703420"></script><script src="lux_ui.js?v=6aebc70b"></script><script src="lux_bot_run.js?v=444030a8"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_srv.js?v=9fbe0a8e"></script><script src="lux_merge.js?v=84a8de28"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=d0746e54"></script>
 <script>
 const{$,E,N,toast}=LuxUI;
 /* 차트 위 선물 표시: lux_chart.js 는 현물 체결 ▲▼와 봇 선만 그린다. 선물 표시는 lux_chart.js 가 내주는 공개 길(LuxChart.futPane · LuxChart.futMarks)로
@@ -575,7 +575,8 @@ const svA=x=>M2(Math.round(Number(x)||0)),svP=x=>Lux.fmt('tUSDT',Math.round(Numb
 const svLogged=()=>{try{return typeof LuxAuth!=='undefined'&&!!LuxAuth.session()}catch(e){return false}};
 let svE0=null;
 const svEmpty=()=>{const id=cur?cur[1]:0;if(!svE0||svE0.id!==id){const c=cur?cur[0].ex.cfg:{};svE0={id,s:LuxSrv.shadowS({member:{id,code:'',name:''},fut_on:true,max_lev:c.maxLev??20,fee_bp:c.futFeeBp??55,pos:[],fut_bal:0,spot_bal:0},{})}}return svE0.s};
-const FS=()=>srvM?(sv.shadow||svEmpty()):cur[0];
+const FULL=()=>typeof app!=='undefined'&&!!app&&app.srv===true;
+const FS=()=>(srvM&&!FULL())?(sv.shadow||svEmpty()):cur[0];
 const faOn=()=>srvM?!!(sv.j&&sv.j.fauto&&sv.j.fauto.on):!!(fa&&fa.on);
 const nn=v=>v==null||v===''?null:(Number.isFinite(Number(v))?Number(v):null);
 const svDecN=d=>({at:Date.parse(d.at),bar:Number(d.bar),tf:d.tf||null,pre:d.pre||d.preset||'',act:d.act,side:d.side>0?1:d.side<0?-1:0,src:d.src||null,why:d.why||'',blk:d.blk||null,note:d.note||null,pos:nn(d.pos!=null?d.pos:d.pos_id),age:nn(d.age)});
@@ -633,19 +634,29 @@ function choose(id,toDetail){sel=id;if(toDetail){setTab('detail');try{history.re
 function route(){const m=/^#b(\d+)$/.exec(location.hash);if(m){sel=+m[1];if(mode&&seg!=='spot'){seg='spot';applyView()}setTab('detail')}else setTab(inFut()?rtab:tab)}
 addEventListener('hashchange',()=>{route();if(cur)render()});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;setTab(b.dataset.tab);try{history.replaceState(null,'',b.dataset.tab==='detail'&&sel!=null?'#b'+sel:location.pathname+location.search)}catch(x){}});
-function render(){if(!cur)return;syncMode();{const v=LuxSrv.on();if(v!==srvM){srvM=v;if(mode)applyView();if(v)svLoad(true)}}pickSel();renderBar();if(inFut()){renderOrder();renderFa();renderFd();renderSemi();renderBand()}else{renderHold();renderList();renderNew();renderDetail()}renderFills();LuxChart.show($('chslot'),cur[0],bnow(),pxNow());fchart()}
+function render(){if(!cur)return;syncMode();{const v=LuxSrv.on();if(v!==srvM){srvM=v;if(mode)applyView();if(v)svLoad(true)}}pickSel();renderBar();if(inFut()){renderOrder();renderFa();renderFd();renderSemi();renderBand()}else{renderHold();renderList();renderNew();renderDetail()}renderFills();LuxChart.show($('chslot'),cur[0],bnow(),pxNow());fchart();spLock()}
 /* 확인 창 */
 function ask(html,yes='확인'){return new Promise(res=>{$('dm').innerHTML=html;$('dy').textContent=yes;const d=$('dlg');const done=v=>{d.close();$('dy').onclick=$('dn').onclick=null;res(v)};$('dy').onclick=()=>done(true);$('dn').onclick=()=>done(false);d.oncancel=()=>res(false);d.showModal()})}
 const tkNow=()=>{const p=LuxUI.priceInfo();return p.px&&p.at?{now:Date.now(),px:p.px,at:p.at}:null};
+/* 서버 장부 모드(app.srv): 현물 봇 쓰기는 app.act 로 서버에 보낸다. 보내는 동안 그 단추를 잠그고 결과 글을 보인다 */
+const spPend=new Set();let spTm=0;
+function spNote(t,bad){let e=$('sp-pend');if(!e){e=document.createElement('div');e.id='sp-pend';e.className='ord-note';e.setAttribute('role','status');const tb=$('tabs');tb.parentNode.insertBefore(e,tb)}
+ e.hidden=!t;e.textContent=t||'';e.className='ord-note '+(bad?'dn':'mut');clearTimeout(spTm);if(t&&!spPend.size)spTm=setTimeout(()=>{e.hidden=true},8000)}
+function spLock(){document.querySelectorAll('[data-act]').forEach(b=>{if(spPend.has(b.dataset.id))b.disabled=true});const g=$('nb-go');if(g&&spPend.has('new'))g.disabled=true}
+async function spW(key,fn,a,loc,ok){if(app.srv!==true)return app.run(loc,ok);
+ if(spPend.has(key))return false;spPend.add(key);spNote('서버로 보냄 · 처리 기다리는 중');spLock();
+ try{await app.act(fn,...a);spPend.delete(key);spNote(ok);return true}
+ catch(e){spPend.delete(key);spNote((e&&e.message)||'서버가 거절했습니다.',true);return false}
+ finally{spPend.delete(key);if(cur)render()}}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t||!cur)return;const id=+t.dataset.id,act=t.dataset.act,S=cur[0],me=cur[1],b=myBots().find(x=>x.id===id);if(!b)return;
  if(act==='detail'){choose(id,true);return}
- if(act==='on'){await app.run(s=>Lux.botOn(s,me,id,Date.now()),'켰습니다. 이 탭이 열려 있는 동안 실행됩니다.');render();return}
- if(act==='off'){await app.run(s=>Lux.botOff(s,me,id,Date.now()),'껐습니다. 보유분은 그대로 둡니다.');render();return}
- if(act==='hide'){const ok=await ask(`<b>${E(b.name)}</b>을(를) 내 목록에서 지웁니다.<br>체결 내역과 정산 기록은 지우지 않고 그대로 보관되며, 관리자 화면에는 계속 보입니다.`,'목록에서 지우기');if(!ok)return;if(sel===id)sel=null;await app.run(s=>Lux.botHide(s,me,id),'목록에서 뺐습니다.');render();return}
+ if(act==='on'){await spW(String(id),'botOn',[id],s=>Lux.botOn(s,me,id,Date.now()),app.srv===true?'켰습니다. 서버에서 실행됩니다.':'켰습니다. 이 탭이 열려 있는 동안 실행됩니다.');render();return}
+ if(act==='off'){await spW(String(id),'botOff',[id],s=>Lux.botOff(s,me,id,Date.now()),'껐습니다. 보유분은 그대로 둡니다.');render();return}
+ if(act==='hide'){const ok=await ask(`<b>${E(b.name)}</b>을(를) 내 목록에서 지웁니다.<br>체결 내역과 정산 기록은 지우지 않고 그대로 보관되며, 관리자 화면에는 계속 보입니다.`,'목록에서 지우기');if(!ok)return;if(sel===id)sel=null;await spW(String(id),'botHide',[id],s=>Lux.botHide(s,me,id),'목록에서 뺐습니다.');render();return}
  if(act==='close'){const{v,px}=figs(S,b),held=v.held>0;
-  if(held&&!px){toast('BTC 시세를 받지 못해 지금은 정산할 수 없습니다. 시세가 들어온 뒤 다시 해 주세요.');return}
+  if(held&&!px&&app.srv!==true){toast('BTC 시세를 받지 못해 지금은 정산할 수 없습니다. 시세가 들어온 뒤 다시 해 주세요.');return}
   const ok=await ask(`<b>${E(b.name)}</b>을(를) 종료·정산합니다.<br>${held?`보유 시험 BTC <b>${B(v.held)}</b>를 현재가 <b>${Lux.fmt('tUSDT',px)}</b> USDT에 전량 매도하고, `:''}봇 계정의 시험 USDT를 현물 계정으로 돌려보냅니다.<br><span class="dn">되돌릴 수 없고, 종료한 봇은 다시 켤 수 없습니다.</span>`,'종료·정산');
-  if(!ok)return;await app.run(s=>Lux.botClose(s,me,id,held?tkNow():{now:Date.now()}),'정산했습니다. 시험 USDT가 현물 계정으로 돌아왔습니다.');render()}});
+  if(!ok)return;await spW(String(id),'botClose',[id],s=>Lux.botClose(s,me,id,held?tkNow():{now:Date.now()}),'정산했습니다. 시험 USDT가 현물 계정으로 돌아왔습니다.');render()}});
 document.addEventListener('click',e=>{if(e.target.closest('button,a,input,select'))return;const c=e.target.closest('.bot[data-bid]');if(c)choose(+c.dataset.bid,false)});
 /* 만들기 */
 const pU=(id,l)=>{const v=$(id).value.trim();if(!v)throw new Error(l+'을(를) 입력하세요.');return Lux.parse('tUSDT',v)};
@@ -672,7 +683,7 @@ $('nb-type').onchange=()=>{$('f-dca').hidden=$('nb-type').value!=='dca';$('f-gri
 $('nf').addEventListener('input',prev);
 $('nf').onsubmit=async e=>{e.preventDefault();let s;try{s=spec()}catch(x){return toast(x.message)}
  const ok=await ask(`<b>${E(s.name.trim()||(s.type==='dca'?'분할매수 봇':'그리드 봇'))}</b> 만들기<br>${E(describe(s))}<br><span class="mut">만들면 <b>꺼진 상태</b>로 생기고, 예산 ${U(s.budget)} 시험 USDT가 현물 계정에서 봇 계정으로 옮겨집니다. 켜는 건 따로 합니다.</span>`,'만들기');if(!ok)return;
- if(await app.run(c=>Lux.botCreate(c,cur[1],s,Date.now()),'봇을 만들었습니다. 꺼진 상태입니다. 켜 주세요.')){for(const i of['nb-name','nb-budget','nb-iv','nb-per','nb-tp','nb-cells','nb-cell','nb-low','nb-high','nb-stop'])$(i).value='';$('nb-prev').hidden=true;const mine=myBots();if(mine.length)sel=Math.max(...mine.map(x=>x.id));setTab('list');try{history.replaceState(null,'',location.pathname+location.search)}catch(x){}render()}};
+ if(await spW('new','botCreate',[s],c=>Lux.botCreate(c,cur[1],s,Date.now()),'봇을 만들었습니다. 꺼진 상태입니다. 켜 주세요.')){for(const i of['nb-name','nb-budget','nb-iv','nb-per','nb-tp','nb-cells','nb-cell','nb-low','nb-high','nb-stop'])$(i).value='';$('nb-prev').hidden=true;const mine=myBots();if(mine.length)sel=Math.max(...mine.map(x=>x.id));setTab('list');try{history.replaceState(null,'',location.pathname+location.search)}catch(x){}render()}};
 const app=LuxUI.boot({title:'모의 자동매매',draw:(S,id)=>{cur=[S,id];render()}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hidAt=Date.now();return}
  if(document.visibilityState!=='visible')return;

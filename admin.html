@@ -76,6 +76,7 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 </aside>
 <div class="main" id="main">
 <div class="top"><button type="button" id="sbtn" class="g" aria-controls="side" aria-expanded="true" title="메뉴 접기/펴기">☰ 메뉴</button><h1>관리자 (시험)</h1><a class="toplink" href="main.html" style="font:inherit;font-size:14px;padding:8px 12px;border:1px solid #2f4fd8;border-radius:8px;color:#2f4fd8;text-decoration:none;white-space:nowrap">LUX 터미널 →</a></div>
+<div id="srv-note" class="mut" hidden style="margin:6px 12px;font-size:13px" role="status"></div>
 <div class="msec" data-sec="member">
 <div class="card"><h2>회사 지갑</h2><div class="mut">LUX를 받는 지갑 (발행량 <span id="sup"></span> LUX)</div><div class="big" id="cb"></div>
 <div class="addr" id="ca" style="margin-top:8px"></div><div class="row" style="margin-top:8px"><button class="g" id="cca">주소 복사</button></div>
@@ -182,6 +183,7 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 <div id="sw-wait" class="mut" style="margin-top:6px;color:#f0b90b" aria-live="polite"></div>
 <div class="row" style="margin-top:10px"><button type="button" id="sw-b" disabled>—</button></div>
 <div class="row" style="margin-top:8px"><button type="button" id="r1-b" class="g">이 브라우저 장부를 서버 진짜 장부(id 1)로 올리기</button></div>
+<div id="r1-cnt" hidden style="margin-top:8px"></div>
 <div id="r1-line" class="mut" style="margin-top:6px;line-height:1.8">켜기 전에 꼭 올립니다(스위치 꺼짐일 때만). [켜기]는 마지막으로 끈 뒤 올리기를 한 다음에만 열립니다. 서버는 켠 뒤 5분이 지나서부터 id 1로 선물만 판정합니다(현물 봇은 이 브라우저 그대로).</div>
 <div class="row" style="margin-top:8px"><button type="button" id="mg-b" class="g" disabled>서버 장부 받아 합치기</button></div>
 <div id="mg-line" class="mut" style="margin-top:6px;line-height:1.8">끈 뒤 90초가 지나고 서버에 합칠 것이 있을 때 열립니다. 합치기 전에 이 브라우저 장부 원본을 한 벌 두고 파일로도 받습니다.</div>
@@ -199,8 +201,8 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 <input id="rt" placeholder="초기화" autocomplete="off" disabled style="margin-top:10px">
 <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="g" id="rn" type="button">취소</button><button class="r" id="ry" type="button" disabled>초기화 실행</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=f4005cd5"></script><script src="lux_bridge.js?v=0a3d10fb"></script>
-<script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_cmp.js?v=03158599"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_merge.js?v=84a8de28"></script><script src="lux_srv.js?v=acf663f1"></script><script src="lux_tuner.js?v=8fdfb63a"></script><script>LuxTuner.boot()</script><script src="lux_board.js?v=a6efb4d0"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=7c703420"></script><script src="lux_bridge.js?v=0a3d10fb"></script>
+<script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_cmp.js?v=03158599"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_merge.js?v=84a8de28"></script><script src="lux_srv.js?v=9fbe0a8e"></script><script src="lux_tuner.js?v=8fdfb63a"></script><script>LuxTuner.boot()</script><script src="lux_board.js?v=a6efb4d0"></script>
 <script type="module" src="tools/replay.js?v=5ca726c5"></script><script type="module" src="tools/ab_trail.js?v=8bf8d4b8"></script><script type="module" src="tools/tuner.js?v=3abc4388"></script>
 <script>
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>Number(n).toLocaleString('ko-KR');
@@ -239,9 +241,15 @@ async function gate(){const S=app.S,l=LuxStore.login.get();if(!S)return;
 const app=LuxStore.app(()=>{gate()},toast);
 const DF=new Set();for(const ev of ['input','change'])document.addEventListener(ev,e=>{const f=e.target.closest&&e.target.closest('form');if(f&&['kf','bf','lf','bcf','fcf'].includes(f.id))DF.add(f.id)});/* 고쳤지만 아직 저장 안 한 설정 칸은 그리기가 되돌리지 않는다 */
 const runK=async(f,ok,fid)=>{if(fid)DF.delete(fid);const s0=app.S;const r=await app.run(f,ok);if(!r&&app.S!==s0)return app.run(f,ok);return r};/* 다른 창이 먼저 저장해 거절되면(장부가 새로 불러와짐) 새 장부에 한 번 더 적용한다. 값을 정해 넣는 설정 칸에만 쓴다 */
+/* 서버 장부 모드(app.srv): 허용된 관리자 쓰기는 app.act 로, 나머지는 막는다 */
+const SRV=()=>app.srv===true,BLK='서버 장부 모드에서는 쓸 수 없습니다.';
+const wr=async(fn,a,loc,ok,fid)=>{if(!SRV())return fid?runK(loc,ok,fid):app.run(loc,ok);
+ if(fid)DF.delete(fid);if(typeof app.act!=='function'){toast('서버로 보낼 수 없습니다.');return false}
+ toast('서버로 보냄 · 처리 기다리는 중');try{await app.act(fn,...a);toast(ok);return true}catch(e){toast((e&&e.message)||'서버가 거절했습니다.');return false}};
+const blk=()=>{if(!SRV())return false;toast(BLK);return true};
 /* 뒤로 가기 캐시로 되살아나면: 먼저 숨기고, 저장 자료를 다시 읽고, 같은 gate()로 판정부터 다시 한다 */
 addEventListener('pageshow',async e=>{if(!e.persisted)return;document.body.classList.add('lock');OK=0;chk0=false;$('pg').hidden=true;try{await app.sync()}catch{}gate()});
-$('pgf').onsubmit=async e=>{e.preventDefault();const l=LuxStore.login.get(),p=$('pgp').value;if(!l)return go('login.html');
+$('pgf').onsubmit=async e=>{e.preventDefault();if(blk())return;const l=LuxStore.login.get(),p=$('pgp').value;if(!l)return go('login.html');
  if(!/^\d{4}$/.test(p)){$('pge').textContent='비밀번호는 숫자 4자리입니다.';return}
  if(p==='0000'){$('pge').textContent='0000은 쓸 수 없습니다. 다른 숫자 4자리로 바꾸세요.';return}
  $('pge').textContent='';const h=await Lux.hashPin(l.id,p);if(await app.run(s=>Lux.setPin(s,l.id,h),'비밀번호를 바꿨습니다.')){$('pgp').value='';chk0=false;gate()}};
@@ -262,23 +270,23 @@ function draw(){const S=app.S;if(!S)return;
 $('cca').onclick=()=>copy(Lux.corpAddr);
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.cp)copy(Lux.addr(+d.cp));
- else if(d.off){const m=Lux.get(app.S,+d.off);app.run(s=>Lux.setOff(s,+d.off,!m.off),m.off?'활동을 재개했습니다.':'정지했습니다.')}
- else if(d.adm){const on=d.on==='1';app.run(s=>Lux.setAdm(s,+d.adm,on),on?'관리자로 올렸습니다.':'관리자에서 내렸습니다.')}
- else if(d.ok)app.run(s=>Lux.decide(s,+d.ok,true),'승인했습니다.');
- else if(d.no)app.run(s=>Lux.decide(s,+d.no,false),'거절했습니다. 회원에게 돌아갑니다.')});
-$('cf').onsubmit=async e=>{e.preventDefault();const id=+$('cm').value,n=Number($('cn').value);if(await app.run(s=>Lux.corpSend(s,Lux.addr(id),n,'회사 지갑에서 보냄'),`${N(n)} LUX를 보냈습니다.`))$('cn').value=''};
-$('af').onsubmit=async e=>{e.preventDefault();if(await app.run(s=>Lux.addMember(s,$('an').value),'시험 회원을 추가했습니다.'))$('an').value=''};
-$('pf').onsubmit=async e=>{e.preventDefault();const id=+$('pm').value,p=$('pp').value;if(!/^\d{4}$/.test(p))return toast('비밀번호는 숫자 4자리입니다.');const h=await Lux.hashPin(id,p);
+ else if(d.off){const m=Lux.get(app.S,+d.off);wr('setOff',[+d.off,!m.off],s=>Lux.setOff(s,+d.off,!m.off),m.off?'활동을 재개했습니다.':'정지했습니다.')}
+ else if(d.adm){if(blk())return;const on=d.on==='1';app.run(s=>Lux.setAdm(s,+d.adm,on),on?'관리자로 올렸습니다.':'관리자에서 내렸습니다.')}
+ else if(d.ok)wr('decide',[+d.ok,true],s=>Lux.decide(s,+d.ok,true),'승인했습니다.');
+ else if(d.no)wr('decide',[+d.no,false],s=>Lux.decide(s,+d.no,false),'거절했습니다. 회원에게 돌아갑니다.')});
+$('cf').onsubmit=async e=>{e.preventDefault();const id=+$('cm').value,n=Number($('cn').value);if(await wr('corpSend',[Lux.addr(id),n,'회사 지갑에서 보냄'],s=>Lux.corpSend(s,Lux.addr(id),n,'회사 지갑에서 보냄'),`${N(n)} LUX를 보냈습니다.`))$('cn').value=''};
+$('af').onsubmit=async e=>{e.preventDefault();if(await wr('addMember',[$('an').value],s=>Lux.addMember(s,$('an').value),'시험 회원을 추가했습니다.'))$('an').value=''};
+$('pf').onsubmit=async e=>{e.preventDefault();if(blk())return;const id=+$('pm').value,p=$('pp').value;if(!/^\d{4}$/.test(p))return toast('비밀번호는 숫자 4자리입니다.');const h=await Lux.hashPin(id,p);
  if(await app.run(s=>Lux.setPin(s,id,h),'시험 비밀번호를 저장했습니다.')){$('pp').value='';
   }};   /* 관리자 복구 코드는 더 만들지 않음(12-23: 관리자 복구는 구글 계정) */
-$('prinitb').onclick=async()=>{const id=+$('pm').value,m=app.S&&app.S.members.find(x=>x.id===id);if(!m)return;if(!confirm(m.code+' ('+m.name+') 비밀번호를 0000으로 초기화합니다.\n장부·잔액은 그대로입니다.\n계속하시겠습니까?'))return;if(await app.run(s=>{delete s.pin[id]},'PIN을 초기화했습니다. 로그인하면 0000으로 들어갈 수 있습니다.')){}};
+$('prinitb').onclick=async()=>{if(blk())return;const id=+$('pm').value,m=app.S&&app.S.members.find(x=>x.id===id);if(!m)return;if(!confirm(m.code+' ('+m.name+') 비밀번호를 0000으로 초기화합니다.\n장부·잔액은 그대로입니다.\n계속하시겠습니까?'))return;if(await app.run(s=>{delete s.pin[id]},'PIN을 초기화했습니다. 로그인하면 0000으로 들어갈 수 있습니다.')){}};
 const backup=()=>{const S=app.S,a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='lux-terminal-backup-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 $('bk').onclick=backup;
 let bdone=false;const chk=()=>{$('ry').disabled=!(bdone&&$('rt').value.trim()==='초기화')};
 $('rs').onclick=()=>{bdone=false;$('rt').value='';$('rt').disabled=true;chk();$('rd').showModal()};
 $('rb').onclick=()=>{backup();bdone=true;$('rt').disabled=false;$('rt').focus();chk();toast('백업 파일을 받았습니다. 이제 확인 문구를 입력하세요.')};
 $('rt').oninput=chk;$('rn').onclick=()=>$('rd').close();
-$('ry').onclick=async()=>{if($('ry').disabled)return;$('rd').close();const ok=await app.reset();toast(ok?'시험 장부를 처음 상태로 되돌렸습니다.':'초기화했지만 브라우저에 저장하지 못했습니다.')};
+$('ry').onclick=async()=>{if($('ry').disabled)return;if(blk())return $('rd').close();$('rd').close();const ok=await app.reset();toast(ok?'시험 장부를 처음 상태로 되돌렸습니다.':'초기화했지만 브라우저에 저장하지 못했습니다.')};
 /* gofoint → lux-terminal 받기 (gofoint 자료는 읽기만) */
 function drawGf(){const S=app.S;if(!S)return;const G=LuxBridge.readGofoint(),L=LuxBridge.list(S,G),sn={ready:'넣을 수 있음',done:'넣음',corp:'회사 지갑 주소라 넣지 않음'},ready=L.filter(x=>x.st==='ready');
  $('gfl').innerHTML=L.slice(0,50).map(x=>`<tr><td>${E(x.at)}</td><td>${E(x.from)}</td><td>${x.to===Lux.CORP?'회사 지갑':party(S,x.to)}</td><td class="num">${N(x.amt)}</td><td>${x.st==='ready'?'<b class="pl">'+sn.ready+'</b>':x.st==='corp'?'<span class="mi">'+sn.corp+'</span>':sn.done}</td></tr>`).join('');
@@ -300,10 +308,10 @@ function drawEx(){const S=app.S;if(!S)return;const cf=S.ex.cfg,st=Lux.stats(S);
  exInit=true;const cs=S.ex.conv.slice().sort((a,b)=>b.id-a.id);$('e-none').hidden=cs.length>0;
  $('e-hist').innerHTML=cs.slice(0,50).map(c=>`<tr><td>${E(c.at)}</td><td>${party(S,c.who)}</td><td>${NM[c.from]} → ${NM[c.to]}</td><td class="num">${fa(c.from,c.inAmt)}</td><td class="num">${fa(c.to,c.outAmt)}</td><td class="num">${fa(c.feeAsset,c.fee)}</td></tr>`).join('')}
 {const d1=draw;draw=function(){d1();drawEx()}}
-$('kf').onsubmit=e=>{e.preventDefault();const v=Number($('kr').value);runK(s=>Lux.setCfg(s,{krwPerUsdt:v}),'환율을 저장했습니다.','kf')};
-$('bf').onsubmit=e=>{e.preventDefault();let m;try{m=$('bm').value.trim()?Lux.parse('tUSDT',$('bm').value):0}catch(x){return toast(x.message)}const bsv=$('bs').value;runK(s=>Lux.setCfg(s,{btcSrc:bsv,btcManual:m}),'BTC 시세 설정을 저장했습니다.','bf')};
-$('lf').onsubmit=e=>{e.preventDefault();const a=Number($('lmin').value),b=Number($('lmax').value);runK(s=>Lux.setCfg(s,{minLux:a,dayMaxLux:b}),b===0?'최소 금액을 저장했습니다. 하루 한도는 없음으로 바꿨습니다.':'변환 한도를 저장했습니다.','lf')};
-$('ff').onsubmit=async e=>{e.preventDefault();const a=$('fs').value;let q;try{q=Lux.parse(a,$('fq').value)}catch(x){return toast(x.message)}if(await app.run(s=>Lux.fund(s,a,q),'회사 지갑에 채웠습니다.'))$('fq').value=''};
+$('kf').onsubmit=e=>{e.preventDefault();const v=Number($('kr').value);wr('setCfg',[{krwPerUsdt:v}],s=>Lux.setCfg(s,{krwPerUsdt:v}),'환율을 저장했습니다.','kf')};
+$('bf').onsubmit=e=>{e.preventDefault();let m;try{m=$('bm').value.trim()?Lux.parse('tUSDT',$('bm').value):0}catch(x){return toast(x.message)}const bsv=$('bs').value;wr('setCfg',[{btcSrc:bsv,btcManual:m}],s=>Lux.setCfg(s,{btcSrc:bsv,btcManual:m}),'BTC 시세 설정을 저장했습니다.','bf')};
+$('lf').onsubmit=e=>{e.preventDefault();const a=Number($('lmin').value),b=Number($('lmax').value);wr('setCfg',[{minLux:a,dayMaxLux:b}],s=>Lux.setCfg(s,{minLux:a,dayMaxLux:b}),b===0?'최소 금액을 저장했습니다. 하루 한도는 없음으로 바꿨습니다.':'변환 한도를 저장했습니다.','lf')};
+$('ff').onsubmit=async e=>{e.preventDefault();const a=$('fs').value;let q;try{q=Lux.parse(a,$('fq').value)}catch(x){return toast(x.message)}if(await wr('fund',[a,q],s=>Lux.fund(s,a,q),'회사 지갑에 채웠습니다.'))$('fq').value=''};
 /* ---- 모의 자동매매 (3-3): 전체 스위치, 전체 봇 목록(읽기), 강제 끄기, 설정 ---- */
 const BST={off:'꺼짐',on:'켜짐',noprice:'가격 없음',fin:'끝남(정산 대기)',closed:'정산 완료'},BTY={dca:'분할매수',grid:'그리드'};
 const sgn=v=>(v>0?'+':v<0?'−':'')+Lux.fmt('tUSDT',Math.abs(v));
@@ -315,14 +323,14 @@ function drawBot(){const S=app.S;if(!S)return;if(!S.ex||!S.ex.cfg){$('b-sw').tex
  const hh=bs.slice(0,100).map(b=>{const v=Lux.botView(S,b.id,null);return `<tr data-bot="${b.id}" data-st="${b.st}"><td>B#${b.id}</td><td>${party(S,b.who)}</td><td>${E(b.name)} <span class="mut">· ${BTY[b.type]}</span></td><td>${BST[b.st]}</td><td class="num">${Lux.fmt('tUSDT',b.budget)}</td><td class="num">${Lux.fmt('tUSDT',v.cash)}</td><td class="num">${Lux.fmt('tBTC',v.held)}</td><td class="num ${v.realized>0?'pl':v.realized<0?'mi':''}">${sgn(v.realized)}</td><td class="num">${v.fills}</td><td class="mut">${E(b.note||b.why)}</td><td>${b.st==='on'?`<button class="r" data-boff="${b.id}" style="padding:3px 8px">강제 끄기</button>`:''}</td></tr>`}).join('');if(hh!==botHtml){botHtml=hh;$('bl').innerHTML=hh}}
 let botInit=false,botHtml='';
 {const d2=draw;draw=function(){d2();drawBot()}}
-$('b-onb').onclick=()=>{runK(s=>Lux.botSwitch(s,true),'자동매매 전체 스위치를 켰습니다.')};
+$('b-onb').onclick=()=>{wr('botSwitch',[true],s=>Lux.botSwitch(s,true),'자동매매 전체 스위치를 켰습니다.','-')};
 $('b-swb').onclick=()=>{if(app.S.ex.cfg.botOn)$('bsd').showModal()};
 $('bsn').onclick=()=>$('bsd').close();
-$('bsy').onclick=()=>{$('bsd').close();runK(s=>Lux.botSwitch(s,false),'자동매매 전체 스위치를 껐습니다. 모든 봇이 멈춥니다.')};
+$('bsy').onclick=()=>{$('bsd').close();wr('botSwitch',[false],s=>Lux.botSwitch(s,false),'자동매매 전체 스위치를 껐습니다. 모든 봇이 멈춥니다.','-')};
 $('bcf').onsubmit=e=>{e.preventDefault();const f=$('bfee').value.trim();if(!/^\d+(\.\d{1,2})?$/.test(f))return toast('수수료는 숫자로, 소수 둘째 자리까지 입력하세요. 예: 0.10');
  const dr=$('bdrop').value.trim();if(!/^\d+(\.\d{1,2})?$/.test(dr))return toast('최소 하락률은 숫자로, 소수 둘째 자리까지 입력하세요. 예: 0.50');
- const bp=Math.round(Number(f)*100),mx=Number($('bmax').value),mi=Number($('bmin').value),db=Math.round(Number(dr)*100);runK(s=>Lux.setCfg(s,{botFeeBp:bp,botMax:mx,botMinMin:mi,botMinDropBp:db}),'자동매매 설정을 저장했습니다. 그 뒤의 새 체결부터 적용됩니다.','bcf')};
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!b.dataset.boff)return;const id=+b.dataset.boff;app.run(s=>Lux.botForceOff(s,id,Date.now()),`봇 B#${id}를 껐습니다. 회원이 직접 다시 켤 수 있습니다.`)});
+ const bp=Math.round(Number(f)*100),mx=Number($('bmax').value),mi=Number($('bmin').value),db=Math.round(Number(dr)*100);wr('setCfg',[{botFeeBp:bp,botMax:mx,botMinMin:mi,botMinDropBp:db}],s=>Lux.setCfg(s,{botFeeBp:bp,botMax:mx,botMinMin:mi,botMinDropBp:db}),'자동매매 설정을 저장했습니다. 그 뒤의 새 체결부터 적용됩니다.','bcf')};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!b.dataset.boff)return;const id=+b.dataset.boff;wr('botForceOff',[id],s=>Lux.botForceOff(s,id,Date.now()),`봇 B#${id}를 껐습니다. 회원이 직접 다시 켤 수 있습니다.`)});
 /* ---- 모의 선물 (3단계): 전체 스위치·최대 배율·수수료. 봇 설정과 따로다 ---- */
 let futInit=false;
 function drawFut(){const S=app.S;if(!S)return;if(!S.ex||!S.ex.cfg){$('f-sw').textContent='설정 없음';$('f-sw').style.color='#999';$('f-onb').disabled=true;$('f-swb').disabled=true;$('f-line').textContent='선물 설정을 읽지 못했습니다. 새로 고침하거나 백업·초기화 탭을 확인하세요.';return}const cf=S.ex.cfg,on=!!cf.futOn,op=(S.ex.pos||[]).filter(p=>p.st==='open').length;
@@ -343,14 +351,19 @@ function drawFutBots(S,on){let fa=null;try{fa=JSON.parse(localStorage.getItem('l
   return `<tr data-fbot="${w}"><td>${party(S,w)}</td><td>${st}</td><td>${set}</td><td>${pos}</td><td class="num">${au.length}</td><td class="num ${ar>0?'pl':ar<0?'mi':''}">${sgn(ar)}</td><td class="num ${tr>0?'pl':tr<0?'mi':''}">${sgn(tr)}</td></tr>`}).join('');
  if(hh!==futBotHtml){futBotHtml=hh;$('fbl').innerHTML=hh}}
 {const d3=draw;draw=function(){d3();drawFut()}}
+/* 서버 장부 모드 표시: 막힌 쓰기 단추를 닫고 안내 줄을 보인다(gofoint 칸 안쪽 코드는 건드리지 않고 바깥에서 닫는다) */
+document.addEventListener('click',e=>{if(SRV()&&e.target.closest&&e.target.closest('#gfr')){e.stopImmediatePropagation();e.preventDefault();toast(BLK)}},true);
+{const g0=drawGf;drawGf=function(){g0();if(SRV()){const b=$('gfr');b.disabled=true;b.title=BLK}}}
+{const d4=draw;draw=function(){d4();const on=SRV(),n=$('srv-note');if(n){n.hidden=!on;n.textContent=on?'서버 장부 모드: 허용된 관리자 쓰기(보내기·승인·회원 추가·정지·채우기·설정·스위치·봇 끄기)만 서버로 보냅니다. 비밀번호·관리자 지정·초기화·gofoint 받기·합치기는 '+BLK:''}
+ if(on){for(const e of document.querySelectorAll('#pf button,#prinitb,[data-adm],#ry,#gfr,#mg-b,#r1-b')){e.disabled=true;e.title=BLK}}}}
 $('fcf').onsubmit=e=>{e.preventDefault();const f=$('ffee').value.trim();
  if(!/^\d+(\.\d{1,3})?$/.test(f))return toast('선물 수수료는 숫자로, 소수 셋째 자리까지 입력하세요. 예: 0.055');
  const fb=Math.round(Number(f)*1000);if(fb>1000)return toast('선물 수수료는 0~1% 사이로 입력하세요. 예: 0.055');
  const mv=$('fmax').value.trim();if(!/^\d+$/.test(mv))return toast('선물 최대 배율은 1~100 사이의 정수로 입력하세요. 예: 20');
  const mx=Number(mv);
- runK(s=>Lux.setCfg(s,{maxLev:mx,futFeeBp:fb}),'선물 설정을 저장했습니다.','fcf')};
-$('f-onb').onclick=()=>{runK(s=>Lux.futSwitch(s,true),'선물(모의)을 켰습니다.')};
-$('f-swb').onclick=()=>{runK(s=>Lux.futSwitch(s,false),'선물(모의)을 껐습니다.')};
+ wr('setCfg',[{maxLev:mx,futFeeBp:fb}],s=>Lux.setCfg(s,{maxLev:mx,futFeeBp:fb}),'선물 설정을 저장했습니다.','fcf')};
+$('f-onb').onclick=()=>{wr('futSwitch',[true],s=>Lux.futSwitch(s,true),'선물(모의)을 켰습니다.','-')};
+$('f-swb').onclick=()=>{wr('futSwitch',[false],s=>Lux.futSwitch(s,false),'선물(모의)을 껐습니다.','-')};
 {const g0=drawGf;drawGf=function(){if(OK===1)g0()}}
 /* ---- 학습기 (4단계): 추천은 기록만. 실제 설정에는 아무것도 적용하지 않는다. 관리자 판정(OK===1) 뒤에만 돈다 ---- */
 let TNLAST=null,tnBusy=false,tnStarted=false,tnSel=null;
@@ -619,16 +632,16 @@ function cmpShow(r,meta){const n=r.n,rt=r.rate;
 let cmpBusy=false;
 /* ---- 서버 장부 전환 스위치: 값은 서버 한 곳(lux.srv_mode). 읽기는 pulse, 바꾸기·올리기·합치기는 구글 관리자 세션(Bearer)으로만. 관리자 비밀값·prompt 없음 ---- */
 const PUSHK='lux_adm_push_at',BAKK='lux_merge_bak',ms=v=>typeof v==='number'?v:(Date.parse(v)||0);
-let swBusy=false,swLog=[],swErr='',offUntil=0,r1Busy=false;
+let swBusy=false,swLog=[],swErr='',offUntil=0,r1Busy=false,r1Cnt=null;
 const swNote=t=>{swLog.unshift(new Date().toLocaleString('ko-KR')+' · '+t);swLog=swLog.slice(0,8)};
 const pushedAt=()=>{try{return Number(localStorage.getItem(PUSHK))||0}catch{return 0}};
 function drawSw(){const m=LuxSrv.mode(),now=Date.now(),okAt=Math.max(ms(m.okAt),offUntil),wait=!m.on&&okAt>now?okAt-now:0,q=Number(m.q)||0,mq=Number(m.mq)||0,pend=!m.on&&mq<q,pushed=pushedAt()>ms(m.at);
  $('sw-st').textContent=!m.seen?'서버 값을 아직 읽지 못했습니다 — 꺼짐으로 봅니다':m.on?'켜짐 — 모든 브라우저: [선물]은 서버 장부만 보여 줍니다':'꺼짐 — 브라우저가 선물을 판정합니다';$('sw-st').style.color=m.on?'#f0b90b':'';
  $('sw-b').textContent=m.on?'끄기 (브라우저로 되돌리기)':'켜기 (서버 장부로 전환)';$('sw-b').className=m.on?'g':'r';
- $('sw-b').disabled=!GOK||swBusy||(!m.on&&!pushed);$('sw-b').title=!m.on&&!pushed?'올리기를 한 뒤에 열립니다':'';
- $('r1-b').disabled=!GOK||!!m.on||r1Busy;
+ const cbad=!m.on&&r1Cnt&&r1Cnt.bad;$('sw-b').disabled=!GOK||swBusy||(!m.on&&(!pushed||cbad));$('sw-b').title=cbad?'올린 뒤 건수가 서버와 다릅니다: '+r1Cnt.why:!m.on&&!pushed?'올리기를 한 뒤에 열립니다':'';
+ $('r1-b').disabled=!GOK||!!m.on||r1Busy||SRV();
  $('sw-wait').textContent=wait>0?`끈 뒤 서버 판정이 멈추기를 기다립니다 — ${Math.ceil(wait/1000)}초 남음. 그 뒤 [서버 장부 받아 합치기]가 열립니다.`:'';
- $('mg-b').disabled=!GOK||mgBusy||!!m.on||wait>0||!pend;
+ $('mg-b').disabled=!GOK||mgBusy||!!m.on||wait>0||!pend||SRV();
  $('mg-line').textContent=mgErr?mgErr:m.on?'스위치가 켜져 있어 합칠 수 없습니다. 끈 뒤 90초가 지나면 열립니다.':wait>0?'서버 판정이 멈추기를 기다리는 중입니다.':pend?'서버에 합칠 것이 있습니다. 누르면 미리보기를 먼저 보여 줍니다.':'합칠 것이 없습니다(서버 장부 합치기가 끝나 있음).';
  const ag=m.chk?Math.max(0,Math.round((Date.now()-m.chk)/60000))+'분 전':'—';
  $('sw-line').textContent=(m.at?`서버에서 마지막으로 바꾼 때 ${new Date(ms(m.at)).toLocaleString('ko-KR')}${m.by!=null?' · '+m.by:''}`:'바꾼 기록 없음')+` · 서버 값 확인 ${ag}`+(m.seen?` · 합치기 차례 ${mq}/${q}`:'')+(swErr?' · '+swErr:'');
@@ -645,25 +658,45 @@ $('swy').onclick=async()=>{if(swBusy)return;swBusy=true;$('swy').disabled=true;c
  else{const oa=j.mode&&(j.mode.ok_at!=null?ms(j.mode.ok_at):0);offUntil=on?0:(oa>Date.now()?oa:Date.now()+(LuxSrv.OFF_WAIT_MS||90000));swNote(j.same?'이미 같은 상태':on?'서버 장부로 켬':'끔 (90초 기다림)');toast(on?'서버 장부로 전환했습니다.':'브라우저로 되돌렸습니다. 서버 판정이 멈추도록 90초 기다립니다.');try{await (LuxSrv.pulse||LuxSrv.sync)()}catch(e){}}
  swBusy=false;drawSw()};
 /* 진짜 장부(id 1) 올리기 — 구글 관리자 세션. 올린 뒤에만 [켜기]가 열린다 */
-$('r1-b').onclick=async()=>{if(r1Busy||!GOK)return;if(LuxSrv.mode().on)return toast('스위치가 켜져 있으면 올릴 수 없습니다. 먼저 끄세요.');
+/* ---- 올리기 건수표: 회원별 LUX·현물·선물 잔액·봇 수와 장부 줄 수. 값만 비교하고 비밀은 다루지 않는다 ---- */
+const CNTC=[['lux','LUX'],['su','현물 USDT'],['sb','현물 BTC'],['fu','선물 USDT'],['bo','봇(운영)'],['ba','봇(전체)']],CNTT=[['mem','회원'],['led','ex.led'],['bt','ex.bt'],['pos','ex.pos'],['conv','ex.conv'],['tx','lux.tx']];
+function cntOf(S){const ex=S.ex||{},A=ex.bots||[],mem={};
+ for(const m of S.members||[]){const bs=A.filter(b=>b.who===m.id);mem[m.id]={code:m.code,lux:Lux.bal(S,m.id),su:Lux.exBal(S,m.id,'spot','tUSDT'),sb:Lux.exBal(S,m.id,'spot','tBTC'),fu:Lux.exBal(S,m.id,'fut','tUSDT'),bo:bs.filter(b=>b.st!=='closed').length,ba:bs.length}}
+ return{mem,T:{mem:(S.members||[]).length,led:(ex.led||[]).length,bt:(ex.bt||[]).length,pos:(ex.pos||[]).length,conv:(ex.conv||[]).length,tx:((S.lux||{}).tx||[]).length}}}
+const cntV=(k,v)=>v==null?'—':k==='su'||k==='fu'?Lux.fmt('tUSDT',v):k==='sb'?Lux.fmt('tBTC',v):N(v);
+function cntText(c){return '건수 확인(이 브라우저 장부)\n'+CNTT.map(([k,l])=>l+' '+c.T[k]).join(' · ')+'\n'+Object.values(c.mem).map(m=>m.code+' · '+CNTC.map(([k,l])=>l+' '+cntV(k,m[k])).join(' · ')).join('\n')}
+function cntCmp(a,b){let bad=0;const h=[];const cell=(x,y,k)=>{const d=y==null||x!==y;if(d)bad++;return `<td class="num${d?' cbad':''}" style="${d?'color:#f6465d;font-weight:700':''}">${cntV(k,x)}${b?' | '+cntV(k,y):''}</td>`};
+ const ids=[...new Set([...Object.keys(a.mem),...(b?Object.keys(b.mem):[])])];
+ const rows=ids.map(id=>{const x=a.mem[id],y=b&&b.mem[id];if(b&&(!x||!y))bad++;return `<tr><td>${E((x||y).code)}</td>`+CNTC.map(([k])=>cell(x?x[k]:null,y?y[k]:b?null:undefined,k)).join('')+'</tr>'}).join('');
+ const tot=`<tr><td>합계</td>`+CNTT.map(([k])=>cell(a.T[k],b?b.T[k]:undefined,k)).join('')+'</tr>';
+ const hd='<tr><th>회원</th>'+CNTC.map(c=>`<th class="num">${c[1]}</th>`).join('')+'</tr>',ht='<tr><th>합계</th>'+CNTT.map(c=>`<th class="num">${c[1]}</th>`).join('')+'</tr>';
+ return{bad,html:`<div class="mut">각 칸: ${b?'이 브라우저 | 서버':'이 브라우저'}</div><div class="tw"><table><thead>${ht}</thead><tbody>${tot}</tbody></table></div><div class="tw" style="margin-top:6px"><table><thead>${hd}</thead><tbody>${rows}</tbody></table></div>`}}
+function cntShow(a,b,why){const r=cntCmp(a,b),el=$('r1-cnt');let res,col;
+ if(!b){res='서버 사본을 읽지 못해 건수를 비교하지 못했습니다'+(why?'('+why+')':'')+'. [켜기]를 열지 않습니다.';col='#f6465d';r1Cnt={bad:true,why:'서버 사본을 읽지 못함'}}
+ else if(r.bad){res=`건수가 다릅니다(${r.bad}칸). 서버에 올라간 것이 이 브라우저와 다르므로 [켜기]를 열지 않습니다.`;col='#f6465d';r1Cnt={bad:true,why:r.bad+'칸 다름'}}
+ else{res='건수 모두 같음';col='#0ecb81';r1Cnt={bad:false,why:''}}
+ el.hidden=false;el.innerHTML=`<div id="r1-cnt-res" style="font-weight:700;color:${col}">${E(res)}</div>`+r.html;return r1Cnt}
+$('r1-b').onclick=async()=>{if(r1Busy||!GOK)return;if(SRV())return toast(BLK);if(LuxSrv.mode().on)return toast('스위치가 켜져 있으면 올릴 수 없습니다. 먼저 끄세요.');
  const S=app.S;if(!S)return toast('이 브라우저 장부를 아직 읽지 못했습니다.');
  r1Busy=true;drawSw();
  try{const cur=await LuxSrv.admGet(false);if(!cur||cur.ok===false)throw cur||{code:'http'};
-  const kb=Math.round(JSON.stringify(S).length/1024),np=((S.ex&&S.ex.pos)||[]).filter(p=>p.st==='open').length;let force=false,ver=null;
-  if(cur.none){if(!confirm(`서버 진짜 장부(id 1)가 없습니다. 이 브라우저 장부를 올립니다.\n회원 ${S.members.length}명 · 열린 선물 포지션 ${np}개 · 약 ${kb}KB\n이 브라우저 장부는 바뀌지 않습니다.`))return}
-  else{if(!confirm(`서버 진짜 장부가 이미 있습니다(판 ${cur.ver} · ${cur.at?new Date(cur.at).toLocaleString('ko-KR'):'—'}).\n덮어쓰면 서버의 옛 장부는 ledger_snap 에 한 벌 남습니다. 덮을까요?`))return;force=true;ver=cur.ver}
+  const kb=Math.round(JSON.stringify(S).length/1024),np=((S.ex&&S.ex.pos)||[]).filter(p=>p.st==='open').length;let force=false,ver=null;const c0=cntOf(S);r1Cnt=null;
+  if(cur.none){if(!confirm(`서버 진짜 장부(id 1)가 없습니다. 이 브라우저 장부를 올립니다.\n회원 ${S.members.length}명 · 열린 선물 포지션 ${np}개 · 약 ${kb}KB\n이 브라우저 장부는 바뀌지 않습니다.\n\n${cntText(c0)}`))return}
+  else{if(!confirm(`서버 진짜 장부가 이미 있습니다(판 ${cur.ver} · ${cur.at?new Date(cur.at).toLocaleString('ko-KR'):'—'}).\n덮어쓰면 서버의 옛 장부는 ledger_snap 에 한 벌 남습니다. 덮을까요?\n\n${cntText(c0)}`))return;force=true;ver=cur.ver}
   const j=await LuxSrv.admPush(S,force,ver);if(!j||j.ok===false)throw j||{code:'http'};
+  let sv=null,why='';try{const g=await LuxSrv.admGet(true);if(g&&g.ok!==false&&g.s&&g.s.members)sv=cntOf(g.s);else why=(g&&(g.code||g.err))||'없음'}catch(x){why=cd(x)}
+  const rc=cntShow(c0,sv,why);
   try{localStorage.setItem(PUSHK,String(Math.max(Date.now(),ms(j.push_at||j.at))))}catch{}
   swNote('서버 진짜 장부 올림(판 '+j.ver+')');
   $('r1-line').textContent=`서버 진짜 장부(id 1) 올림 · 판 ${j.ver} · ${Math.round((j.bytes||0)/1024)}KB · ${new Date().toLocaleString('ko-KR')}. 이제 스위치를 켤 수 있습니다. 자동매매 설정도 [자동매매 설정 서버로 보내기]로 맞춰 두세요.`;
-  toast('서버 진짜 장부로 올렸습니다.')}
+  toast(rc.bad?'올렸지만 건수가 다릅니다. [켜기]는 닫아 둡니다.':'서버 진짜 장부로 올렸습니다. 건수 모두 같음.')}
  catch(e){const c=cd(e);toast(aerr(c));swNote('올리기 거절: '+c)}
  finally{r1Busy=false;swRead()}};
 /* ---- 서버 장부 받아 합치기: mergeGet → LuxMerge.merge → 미리보기 → 확인 → 원본 백업(lux_merge_bak + 파일) → app.run → mergeDone ---- */
 let mgBusy=false,mgPend=null,mgErr='';
 const dfTxt=d=>`열린 포지션 새로 ${d.posNew}개 · 청산 ${d.posClosed}개 · 장부 줄 ${d.ledNew}개(선물 ${d.ledFut} · 현물 ${d.ledSpot})`;
 function mgHide(){mgPend=null;$('mg-pv').hidden=true;$('mg-pt').innerHTML=''}
-$('mg-b').onclick=async()=>{if(mgBusy||!GOK)return;const S=app.S;if(!S)return toast('이 브라우저 장부를 아직 읽지 못했습니다.');
+$('mg-b').onclick=async()=>{if(mgBusy||!GOK)return;if(SRV())return toast(BLK);const S=app.S;if(!S)return toast('이 브라우저 장부를 아직 읽지 못했습니다.');
  mgBusy=true;mgErr='';mgHide();drawSw();
  try{const g=await LuxSrv.mergeGet();if(!g||g.ok===false)throw g||{code:'http'};
   if(g.none)throw{code:'none'};

@@ -3,7 +3,9 @@
 const LuxUI=(()=>{
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>Number(n).toLocaleString('ko-KR');
 let tt,quiet=0;const toast=m=>{const t=$('toast');if(!t||quiet||!m)return;t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,4500)};
-const login=()=>LuxStore.login.get();
+/* 서버 장부 모드(app.srv)에서는 로그인한 회원 = 구글 회원(서버가 알려 준 번호). PIN 세션은 쓰지 않는다 */
+let SRVAPP=null;
+const login=()=>SRVAPP?(SRVAPP.me>0?{id:SRVAPP.me,at:0}:null):LuxStore.login.get();
 const NM={LUX:'LUX',tUSDT:'시험 USDT',tBTC:'시험 BTC'},fa=(a,v)=>Lux.fmt(a,v)+' '+NM[a],plain=(a,v)=>Lux.fmt(a,v).replace(/,/g,'');
 const party=(S,x)=>x===null?'외부':x===Lux.CORP?'회사 지갑':`${Lux.code(x)} ${E(Lux.get(S,x)?.name||'')}`;
 /* ---- Bybit 공개 시세 (BTCUSDT 현재가). 30초 넘게 못 받으면 "가격 없음" ---- */
@@ -70,11 +72,38 @@ async function leave(){LuxStore.login.clear();const A=GA();if(A&&A.session()){tr
 const here=()=>{const n=String(location.pathname||'').split('/').pop();return /^[a-z0-9_]+\.html$/i.test(n)?n:'main.html'};
 /* 로그인 없음: 구글 세션이 있으면 login.html 이 회원을 확인하고 이 화면으로 돌려보낸다(?next=) */
 const toLogin=()=>location.replace(GA()&&GA().session()?'login.html?next='+here():'login.html');
-/* 페이지 시작: 로그인 확인(PIN 세션 또는 구글 회원) → 머리글 → 저장 불러오기 → 그리기. draw(S,id,member) */
-function boot(o){if(!login()){toLogin();return null}
+/* ---- 서버 장부 모드 화면 ---- */
+const srvOn=()=>{try{return LuxStore.srvWanted()}catch(e){return false}};
+/* 다시 읽은 때 새로 고침은 한 번만(30초 안에 또 하지 않음). 서버 상태가 사본과 달라졌을 때 쓴다 */
+function reloadOnce(){try{const k='lux_srv_rl',t=Number(sessionStorage.getItem(k))||0;if(Date.now()-t<30000)return;sessionStorage.setItem(k,String(Date.now()))}catch(e){return}location.reload()}
+/* 머리 아래 상태 띠: 불러오는 중·연결 끊김·처리 기다리는 중. 값 영역(main)은 끊기면 흐리게 */
+function srvBar(){let b=$('srvbar');if(b)return b;const h=$('hd');if(!h)return null;b=document.createElement('div');b.id='srvbar';b.setAttribute('role','status');b.style.cssText='padding:6px 14px;font-size:13px;position:sticky;top:0;z-index:8;background:#0b0e11';
+ b.innerHTML='<div id="srvst" class="mut"></div><div id="srvpend" class="note" style="margin:0"></div>';h.after(b);return b}
+function srvPaint(app){srvBar();const st=$('srvst'),m=document.querySelector('main');if(!st)return;
+ if(app.gone){st.className='dn';st.textContent='서버 장부 설정이 바뀌었습니다. 화면을 다시 불러옵니다.';reloadOnce();return}
+ if(!app.loaded){const e=app.err;st.className=e?'dn':'mut';st.innerHTML=e?E(e.msg)+(/^(auth|tok|member|aal2)$/.test(e.code)?' <a href="login.html">로그인 화면으로</a>':''):'서버 장부를 불러오는 중…';if(m)m.hidden=true;return}
+ if(m){m.hidden=false;m.style.opacity=app.stale?'.55':'';m.style.transition='opacity .2s'}
+ if(app.stale){const a=app.gotAt?Math.max(0,Math.round((Date.now()-app.gotAt)/1000)):null;st.className='dn';st.textContent='서버 연결 끊김'+(a==null?'':' · 마지막으로 받은 값은 '+a+'초 전')+' — 옛 값을 흐리게 보여 줍니다.'}
+ else{st.className='mut';st.textContent=''}}
+/* 서버 명령 한 건을 보내고 결과까지 보여 준다. btns 는 처리 동안 잠글 단추들. 처리했으면 true, 아니면 false(오류 글은 화면에 표시) */
+async function srvAct(app,btns,fn,args,okMsg){const pe=()=>$('srvpend'),say=(t,c)=>{srvBar();const e=pe();if(e){e.textContent=t;e.className=c||'note'}};
+ const was=btns.map(b=>b.disabled);btns.forEach(b=>b.disabled=true);say('서버로 보냄 · 처리 기다리는 중');
+ try{await app.act(fn,...args);say(okMsg||'처리했습니다.');toast(okMsg||'처리했습니다.');return true}
+ catch(e){say(e.message,'dn');toast(e.message);return false}
+ finally{btns.forEach((b,i)=>b.disabled=was[i])}}
+function bootSrv(o){mount(o.title);let app;
+ app=LuxStore.app(()=>{srvPaint(app);const S=app.S;if(!S||!app.me)return;const id=app.me,m=Lux.get(S,id)||{code:Lux.code(id),name:'',off:false};
+  admMenu(S,id);const w=$('who');if(w)w.innerHTML=`${E(m.code)}<small>${E(m.name)}${m.off?' · 정지':''}</small>`;document.body.hidden=false;o.draw(S,id,m)},toast);
+ SRVAPP=app;document.body.hidden=false;srvBar();srvPaint(app);app.boot();setInterval(()=>app.sync(),o.sync||5000);setInterval(()=>srvPaint(app),5000);return app}
+/* 페이지 시작: 로그인 확인(PIN 세션 또는 구글 회원) → 머리글 → 저장 불러오기 → 그리기. draw(S,id,member)
+   서버 장부 모드(LuxSrv.full() + 구글 세션)면 PIN 로그인 없이 서버 장부를 읽는다. */
+function boot(o){if(srvOn())return bootSrv(o);
+ if(!login()){toLogin();return null}
+ /* 서버가 장부를 맡게 됐는데 사본이 옛것이면: 구글 세션이 있을 때만 한 번 물어보고, 맡았으면 서버 모드로 다시 연다 */
+ try{if(GA()&&GA().session()&&typeof LuxSrv!=='undefined'&&LuxSrv.pulse)setTimeout(()=>{if(LuxSrv.legacy())return;const m=LuxSrv.mode();if(m.seen&&Date.now()-m.chk<LuxSrv.RESYNC_MS){if(m.on&&m.sp)reloadOnce();return}LuxSrv.pulse().then(p=>{if(p&&p.ok&&p.on===true&&p.sp===true)reloadOnce()}).catch(()=>{})},2500)}catch(e){}
  mount(o.title);addEventListener('pageshow',()=>{if(!login())toLogin()});
  let app;app=LuxStore.app(()=>{const S=app.S,l=login();if(!S||!l)return;const m=Lux.get(S,l.id);if(!m){leave();return}
   admMenu(S,l.id);const w=$('who');if(w)w.innerHTML=`${E(m.code)}<small>${E(m.name)}${m.off?' · 정지':''}</small>`;document.body.hidden=false;o.draw(S,l.id,m)},toast);
  app.boot();setInterval(()=>app.sync(),o.sync||5000);return app}
 const silent=async f=>{quiet++;try{return await f()}finally{quiet--}};
-return{silent,$,E,N,toast,login,NM,fa,plain,party,fetchBybit,price,priceAge,priceInfo,ticker,COINS,fetchCoins,coin,coinNone,fmtP,btcForQuote,value,history,rowOf,recHtml,mount,leave,boot,usd6}})();
+return{silent,$,E,N,toast,login,NM,fa,plain,party,fetchBybit,price,priceAge,priceInfo,ticker,COINS,fetchCoins,coin,coinNone,fmtP,btcForQuote,value,history,rowOf,recHtml,mount,leave,boot,usd6,srvAct,srvOn}})();

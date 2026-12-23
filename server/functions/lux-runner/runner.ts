@@ -17,7 +17,7 @@
 
    꼭 지키는 것
    - 장부 고르기(v19, 주군 결정 2026-12-23): `lux.srv_mode` 를 호출 처음과 판마다 읽는다.
-     못 읽음·꺼짐 → `id=2`(섀도)만. 켜짐 + 5분(GRACE_MS) 지남 → `id=1`(진짜)만, **선물만**(현물 봇 안 돎), id=2 는 돌리지 않음.
+     못 읽음·꺼짐 → `id=2`(섀도)만. 켜짐 + 5분(GRACE_MS) 지남 → `id=1`(진짜)만(v24: 현물 봇도 돈다), id=2 는 돌리지 않음.
      켜짐 + 5분 안 → 아무 장부도 판정하지 않고 신호로그만. 응답 `led` 에 고른 장부(1|2|0).
    - 시간대는 **Asia/Manila**여야 한다. 아니면 **아무것도 쓰지 않고** 끝낸다(1단계 확인 결과 1번).
    - 엔진·`step.ts`·`lux_load.ts`를 고치지 않는다. 불러 쓰기만 한다.
@@ -407,9 +407,9 @@ export async function runOnce(d: Deps): Promise<RunOut> {
     }
 
     let fauto = fixMem(await db.readFauto());
-    /* id=1 은 선물만(futTick·futBar·futSig). 현물 봇은 부하 분석 뒤 옮긴다(주군 결정 2026-12-23) */
-    const spot = ledgerId !== REAL_ID;
-    const stepOpts = spot ? undefined : { spot: false };
+    /* v24: id=1 도 현물 봇(botTick)까지 돈다 — 서버 장부가 모든 것의 단일 쓰기 주체(20261223_서버진짜장부_분석.md §7) */
+    const spot = true;
+    const stepOpts = undefined;
     /* 명령은 진짜 장부(id=1)에만 — lux_cmd_put 이 켜짐+유예 지남일 때만 받는다 */
     const cmdOn = ledgerId === REAL_ID;
 

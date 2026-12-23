@@ -11,7 +11,7 @@
 <section class="card"><h2>이체 내역</h2><div id="xhist"></div><div class="mut" id="xnone" hidden>아직 이체 내역이 없습니다.</div></section>
 </div></main>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=f4005cd5"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_ui.js?v=0981c71c"></script><script src="lux_srv.js?v=acf663f1"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=7c703420"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_ui.js?v=6aebc70b"></script><script src="lux_srv.js?v=9fbe0a8e"></script>
 <script>
 const{$,E,toast,plain}=LuxUI;
 function draw(S,id){const su=Lux.exBal(S,id,'spot','tUSDT'),fu=Lux.exBal(S,id,'fut','tUSDT');
@@ -21,10 +21,12 @@ function draw(S,id){const su=Lux.exBal(S,id,'spot','tUSDT'),fu=Lux.exBal(S,id,'f
 const app=LuxUI.boot({title:'현물↔선물 이동',draw});
 /* 서버 장부가 선물을 맡는 동안(스위치 켜짐)은 이체를 잠근다. 켜진 동안 이 브라우저에서 선물 줄이 생기면 나중에 합칠 때 부딪힌다 */
 let xl=false;const XMSG='서버 장부가 선물을 맡는 동안 이체는 멈춥니다';
-function lockXf(){const v=LuxSrv.on();if(v===xl)return;xl=v;document.querySelectorAll('#xf input,#xf select,#xf button').forEach(e=>e.disabled=v);
+function lockXf(){const v=LuxSrv.on()&&!(app&&app.srv);if(v===xl)return;xl=v;document.querySelectorAll('#xf input,#xf select,#xf button').forEach(e=>e.disabled=v);
  let n=$('xlock');if(v&&!n){n=document.createElement('div');n.id='xlock';n.className='dn';n.style.margin='8px 0';n.textContent=XMSG;$('xf').prepend(n)}else if(!v&&n)n.remove()}
 lockXf();LuxSrv.pulse().then(lockXf);setInterval(()=>{if(!document.hidden)LuxSrv.pulse().then(lockXf)},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)LuxSrv.pulse().then(lockXf)});
 $('xmax').onclick=()=>{const S=app.S,id=LuxUI.login().id;$('xa').value=plain('tUSDT',Lux.exBal(S,id,$('xd').value==='s2f'?'spot':'fut','tUSDT'))};
-$('xf').onsubmit=async e=>{e.preventDefault();if(LuxSrv.on())return toast(XMSG+'.');let a;try{a=Lux.parse('tUSDT',$('xa').value)}catch(x){return toast(x.message)}if(await app.run(s=>Lux.xfer(s,LuxUI.login().id,$('xd').value,a),'이체했습니다.'))$('xa').value=''};
+$('xf').onsubmit=async e=>{e.preventDefault();if(LuxSrv.on()&&!(app&&app.srv))return toast(XMSG+'.');let a;try{a=Lux.parse('tUSDT',$('xa').value)}catch(x){return toast(x.message)}
+ if(app.srv){if(await LuxUI.srvAct(app,[...document.querySelectorAll('#xf button,#xf input,#xf select')],'xfer',[$('xd').value,a],'이체했습니다. 서버 장부에 반영됐습니다.'))$('xa').value='';return}
+ if(await app.run(s=>Lux.xfer(s,LuxUI.login().id,$('xd').value,a),'이체했습니다.'))$('xa').value=''};
 </script></body></html>

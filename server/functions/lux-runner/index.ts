@@ -19,6 +19,10 @@
    배포할 때 같이 넣어야 하는 것: `lux_sig.js`·`lux_engine.js` 를 `server/functions/_shared/` 로 **복사**한다
    (`lux_load.ts` 가 './' 에서 먼저 찾는다). 저장소에는 복사본을 두지 않는다 — 원본 한 벌만 둔다.
 
+   v24 (계획서 E:\md\lux\20261223_서버진짜장부_분석.md §7)
+     - 명령 종류 `act`(엔진 함수 허용 목록, 관리자 함수는 lux.cmd.adm 참일 때만) — `_shared/cmd.ts`.
+     - id=1 에서도 현물 봇(botTick)이 돈다. takeCmds 가 lux.cmd.adm 칸(lux_28)을 읽는다(없으면 모두 false).
+
    v20 (계획서 E:\md\lux\20261223_서버장부_고침.md, 부록 D)
      - `_shared/cmd.ts` 를 같이 넣는다(명령 적용·visSig). runner.ts 가 './_shared/cmd.ts' 로 부른다.
      - 헤더 비밀값은 cron_tick(서버→러너)만 보낸다. 브라우저 CORS 에서 x-lux-gate 를 뺐다(runner.ts CORS).

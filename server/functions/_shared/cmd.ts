@@ -1,4 +1,4 @@
-/* cmd.ts — 러너 v20: 화면 명령(lux.cmd)을 장부에 적용하고, 보이는 부분 지문(visSig)을 만든다.
+/* cmd.ts — 러너 v24(act 추가) · v20: 화면 명령(lux.cmd)을 장부에 적용하고, 보이는 부분 지문(visSig)을 만든다.
    계획서 E:\md\lux\20261223_서버장부_고침.md §4 · §5 · §10 "러너 Db 추가".
 
    지키는 것
@@ -22,8 +22,8 @@
 
 import { faCfg, normBars } from './step.ts';
 
-export type CmdRow = { id: number; req: string; member_id: number; kind: string; arg: any; at: number };
-export type CmdDone = { id: number; st: 'ok' | 'fail'; res: { msg: string; pos?: number; err?: string } };
+export type CmdRow = { id: number; req: string; member_id: number; kind: string; arg: any; at: number; adm?: boolean };
+export type CmdDone = { id: number; st: 'ok' | 'fail'; res: { msg: string; pos?: number; err?: string; ret?: any } };
 export type CmdOut = {
   S2: any; done: CmdDone[]; semi: { member_id: number; key: string }[]; fauto: any[]; changed: boolean; exits: any[];
 };
@@ -33,6 +33,36 @@ const msgOf = (e: any) => String(e && e.message || e);
 /** semi 봉 나이 한도: key 의 봉이 마지막(진행 중) 봉에서 2봉 안이어야 한다(§4) */
 export const SEMI_MAX_AGE = 2;
 const SEMI_KEY = /^([^|]{1,40})\|([0-9a-z]{1,4})\|(\d{1,12})$/;
+
+/* ---- v24 act: 엔진 함수 허용 목록 (계약 E:\md\lux\20261223_서버진짜장부_분석.md §7) ----
+   회원 번호(me)는 명령 줄의 member_id 이지 인자가 아니다. 관리자 함수는 명령 줄 adm 이 참일 때만.
+   nowMs = 서버 시각(tk.now), tk = 서버 시세 {now, px, at}. 값은 화면 입력 그대로 엔진에 넘긴다. */
+const ACT_MEMBER: Record<string, (L: any, S: any, me: any, a: any[], tk: any) => any> = {
+  send: (L, S, me, a) => L.send(S, me, a[0], a[1], a[2]),
+  xfer: (L, S, me, a) => L.xfer(S, me, a[0], a[1]),
+  convert: (L, S, me, a, tk) => {
+    const nowMs = tk && tk.now;
+    const q = L.quote(S, me, a[0], a[1], a[2], { btc: tk && tk.px != null ? tk.px : null, now: nowMs });
+    return L.convert(S, me, q, nowMs);
+  },
+  botCreate: (L, S, me, a, tk) => L.botCreate(S, me, a[0], tk && tk.now),
+  botOn: (L, S, me, a, tk) => L.botOn(S, me, a[0], tk && tk.now),
+  botOff: (L, S, me, a, tk) => L.botOff(S, me, a[0], tk && tk.now),
+  botHide: (L, S, me, a) => L.botHide(S, me, a[0]),
+  botClose: (L, S, me, a, tk) => L.botClose(S, me, a[0], tk),
+};
+const ACT_ADMIN: Record<string, (L: any, S: any, a: any[], tk: any) => any> = {
+  corpSend: (L, S, a) => L.corpSend(S, a[0], a[1], a[2]),
+  decide: (L, S, a) => L.decide(S, a[0], a[1]),
+  addMember: (L, S, a) => L.addMember(S, a[0]),
+  setOff: (L, S, a) => L.setOff(S, a[0], a[1]),
+  fund: (L, S, a) => L.fund(S, a[0], a[1]),
+  setCfg: (L, S, a) => L.setCfg(S, a[0]),
+  botSwitch: (L, S, a) => L.botSwitch(S, a[0]),
+  botForceOff: (L, S, a, tk) => L.botForceOff(S, a[0], tk && tk.now),
+  futSwitch: (L, S, a) => L.futSwitch(S, a[0]),
+};
+const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 
 export function applyCmds(E: any, S: any, cmds: CmdRow[], tk: any, bars: any, cfgOf: (m: any) => any, used?: Set<string>): CmdOut {
   const L = E.Lux, Sig = E.LuxSig;
@@ -108,6 +138,19 @@ export function applyCmds(E: any, S: any, cmds: CmdRow[], tk: any, bars: any, cf
       for (let k = fauto.length - 1; k >= 0; k--) if (fauto[k].member_id === row.member_id) fauto.splice(k, 1);
       fauto.push(row);
       done.push({ id, st: 'ok', res: { msg: row.on ? '자동매매를 켰습니다. (시험용)' : '자동매매 설정을 저장했습니다. (시험용)' } });
+    } else if (c.kind === 'act') {
+      const fn = typeof a.fn === 'string' ? a.fn : '';
+      const args = Array.isArray(a.a) ? a.a : (a.a == null ? [] : null);
+      const isM = has(ACT_MEMBER, fn), isA = has(ACT_ADMIN, fn);
+      if (!isM && !isA) { fail(id, '모르는 기능입니다: ' + String(fn).slice(0, 20), 'fn'); continue }
+      if (isA && c.adm !== true) { fail(id, '관리자만 쓸 수 있는 기능입니다.', 'adm'); continue }
+      if (!args || args.length > 4) { fail(id, '인자가 올바르지 않습니다.', 'arg'); continue }
+      const u = unit(s => isM ? ACT_MEMBER[fn](L, s, who, args, tk) : ACT_ADMIN[fn](L, s, args, tk));
+      if (!u.ok) { fail(id, u.msg, u.err); continue }
+      changed = true;
+      const res: any = { msg: '처리했습니다. (시험용)' };
+      if (typeof u.out === 'number' || typeof u.out === 'string') res.ret = u.out;   /* 새 번호 같은 작은 값만 */
+      done.push({ id, st: 'ok', res });
     } else {
       fail(id, '모르는 명령입니다: ' + String(c.kind).slice(0, 20), 'kind');
     }
