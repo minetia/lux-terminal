@@ -31,7 +31,7 @@ nav.admenu button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
 .wnow{margin-top:10px;border:2px solid #2f4fd8;background:#eef2ff;border-radius:10px;padding:10px 12px}.wnow h3{font-size:15px;margin:0 0 6px;color:#2f4fd8;display:flex;align-items:center;gap:6px}.wnow h3::before{content:"";width:9px;height:9px;border-radius:50%;background:#2f4fd8;animation:wblink 1.6s infinite}.wnow.none{border-color:#c5ccd8;background:#f6f8fb}.wnow.none h3{color:#5b6475}.wnow.none h3::before{background:#c5ccd8;animation:none}.wnow b{font-size:16px;overflow-wrap:anywhere}.wnow .wel{font-weight:700;color:#2f4fd8}@keyframes wblink{50%{opacity:.25}}
 .wcol{background:#f6f8fb;border-radius:10px;padding:10px;min-width:0}.wcol h3{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:6px}
 .wcnt{font-size:13px;padding:1px 9px;border-radius:10px;border:1px solid #c5ccd8;background:#fff;color:#1b2230}button.wcnt{cursor:pointer;color:#2f4fd8;border-color:#2f4fd8}
-.witem{background:#fff;border-radius:8px;padding:8px 10px;margin-bottom:6px;box-shadow:0 1px 2px #0001;overflow-wrap:anywhere}.witem b{display:block;font-size:14px}.witem .mut{font-size:12px;white-space:pre-wrap}
+.witem{background:#fff;border-radius:8px;padding:8px 10px;margin-bottom:6px;box-shadow:0 1px 2px #0001;overflow-wrap:anywhere}.witem b{display:block;font-size:14px}.witem .mut{font-size:12px;white-space:pre-wrap}.witem.wstuck{border-left:4px solid #f6465d;background:#fff1f2}.witem .wstk{display:inline;color:#f6465d;font-size:12px}.witem .wupd{white-space:nowrap}
 .wmore{width:100%;font-size:13px;padding:6px;background:#fff;color:#2f4fd8;border:1px dashed #2f4fd8;border-radius:8px}
 </style></head>
 <body class="lock">
@@ -480,14 +480,23 @@ async function wsLoad(){if(WS.busy)return;WS.busy=true;const p=WS.p;$('wst').tex
   WS.rows[p]=j;WS.at=Date.now();$('wst').textContent=`갱신 ${new Date().toLocaleTimeString('ko-KR')} · ${j.length}건`;
  }catch(e){$('wst').textContent='불러오지 못했습니다: '+(e.name==='AbortError'?'시간 초과':e.message)}
  finally{WS.busy=false}wsDraw()}
+/* 마지막 갱신 n분 전 + 작업 중(now·doing)인데 30분 넘게 갱신이 없으면 "멈춤 의심" (휴대폰에서 AI 가 멈췄는지 보이게) */
+const WSTUCK=30;
+const wsMin=r=>Math.max(0,Math.floor((Date.now()-new Date(r.updated_at).getTime())/60000));
+const wsStuck=r=>(wsSt(r)==='now'||wsSt(r)==='doing')&&wsMin(r)>WSTUCK;
+function wsUpd(r){const m=wsMin(r),t=m<1?'방금':m<60?`${m}분 전`:m<1440?`${Math.floor(m/60)}시간 ${m%60}분 전`:`${Math.floor(m/1440)}일 전`;
+ return`<span class="wupd">마지막 갱신 ${t}</span>${wsStuck(r)?' <b class="wstk">멈춤 의심</b>':''}`}
+/* 지금 하는 중 칸은 note 의 마지막 두 줄만(가장 최근 소식) */
+const wsTail=s=>{const l=String(s).split('\n').filter(x=>x.trim());return l.slice(-2).join('\n')};
 function wsDraw(){const p=WS.p,rows=WS.rows[p]||[];
  document.querySelectorAll('#wsub [data-wp]').forEach(b=>b.classList.toggle('act',b.dataset.wp===p));
- const nows=rows.filter(r=>wsSt(r)==='now'),wn=$('wnow');wn.classList.toggle('none',!nows.length);
- wn.innerHTML=`<h3>지금 하는 중</h3>`+(nows.length?nows.map(r=>{const t=new Date(r.started_at||r.updated_at);
-  return`<div class="witem"><b>${E(r.title)}</b>${r.note?`<div class="mut">${E(r.note)}</div>`:''}<div class="mut">시작 ${E(t.toLocaleString('ko-KR'))} · <span class="wel">${wsAgo(t.getTime())}</span></div></div>`}).join(''):'<div class="mut">지금 손대고 있는 일이 없습니다.</div>');
+ /* 지금 하는 중: now 와 doing(작업 중) 모두. 시작 시각이 없어도 보인다. now 가 앞 */
+ const nows=[...rows.filter(r=>wsSt(r)==='now'),...rows.filter(r=>wsSt(r)==='doing')],wn=$('wnow');wn.classList.toggle('none',!nows.length);
+ wn.innerHTML=`<h3>지금 하는 중 ${nows.length}</h3>`+(nows.length?nows.map(r=>{const st=r.started_at?new Date(r.started_at):null;
+  return`<div class="witem${wsStuck(r)?' wstuck':''}"><b>${E(r.title)}</b>${r.note?`<div class="mut">${E(wsTail(r.note))}</div>`:''}<div class="mut">${st?`시작 ${E(st.toLocaleString('ko-KR'))} · <span class="wel">${wsAgo(st.getTime())}</span> · `:''}${wsUpd(r)}</div></div>`}).join(''):'<div class="mut">지금 손대고 있는 일이 없습니다.</div>');
  $('wcols').innerHTML=WCOL.map(([k,nm])=>{const xs=rows.filter(r=>wsSt(r)===k),key=p+':'+k,op=!!WS.open[key],more=xs.length-WMAX;
   const cnt=more>0?`<button type="button" class="wcnt" data-wk="${key}" title="눌러서 ${op?'접기':'펼치기'}">${xs.length}</button>`:`<span class="wcnt">${xs.length}</span>`;
-  const items=(op?xs:xs.slice(0,WMAX)).map(r=>`<div class="witem"><b>${E(r.title)}</b>${r.note?`<div class="mut">${E(r.note)}</div>`:''}<div class="mut">${E(new Date(r.updated_at).toLocaleString('ko-KR'))}</div></div>`).join('');
+  const items=(op?xs:xs.slice(0,WMAX)).map(r=>`<div class="witem${wsStuck(r)?' wstuck':''}"><b>${E(r.title)}</b>${r.note?`<div class="mut">${E(r.note)}</div>`:''}<div class="mut">${E(new Date(r.updated_at).toLocaleString('ko-KR'))} · ${wsUpd(r)}</div></div>`).join('');
   const tail=more>0?`<button type="button" class="wmore" data-wk="${key}">${op?'접기':'+'+more+'건'}</button>`:'';
   return`<div class="wcol" data-col="${k}"><h3>${nm} ${cnt}</h3>${items||'<div class="mut">없음</div>'}${tail}</div>`}).join('')}
 $('wsub').addEventListener('click',e=>{const b=e.target.closest('[data-wp]');if(!b||b.dataset.wp===WS.p)return;WS.p=b.dataset.wp;wsDraw();wsLoad()});

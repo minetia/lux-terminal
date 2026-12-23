@@ -4,6 +4,9 @@
 -- 되돌리기:
 --   select cron.unschedule('lux-archive-daily'); drop function if exists lux.archive_tick();
 
+-- 12-23 묶음에서 찾음: lux.take_lock 은 run_lock 에 있는 줄만 갱신한다. 'archive' 줄이 없으면 늘 skip:'locked' 로 아무것도 안 한다.
+insert into lux.run_lock (name) values ('archive') on conflict (name) do nothing;
+
 create or replace function lux.archive_tick() returns void language plpgsql set search_path = '' as $$
 begin
   perform net.http_post(url := 'https://bkhnpuymukgsdkbhtnlm.supabase.co/functions/v1/lux-archive',
