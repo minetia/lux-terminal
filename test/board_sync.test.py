@@ -91,5 +91,29 @@ T(B.once() and DB['rows'][67]['note'].endswith('틀린 gate 때'), 'gate 맞으�
 # 8. gate 가 로그·상태 파일에 없음
 txt = ''.join(open(os.path.join(D, f), encoding='utf-8').read() for f in os.listdir(D) if f.endswith(('.log', '.json')))
 T(GATE not in txt and 'wrong' not in txt, 'gate 값이 로그·파일에 남지 않음')
+# 9. btc AI 가 실제로 쓰는 모양: 맨 위 목록, 글자 id, note "소식 | 소식"
+write([{'id': 'btc-20261223-005', 'status': 'doing', 'title': '탐색지도 만들기',
+        'note': '2026-12-23T04:23 일 받음(wait) | 2026-12-23T04:23 시작(doing)', 'updated_at': '2026-12-23T04:23:00Z'}])
+T(B.once(), '목록 모양 board.json 읽음')
+m = [k for k, r in DB['rows'].items() if r['title'] == '탐색지도 만들기']
+T(len(m) == 1 and DB['rows'][m[0]]['note'] == '[btc] 2026-12-23T04:23 일 받음(wait)\n[btc] 2026-12-23T04:23 시작(doing)', '글자 id 일 → 새 줄, note 조각을 한 줄씩 ' + str(DB['rows'][m[0]]['note'] if m else ''))
+write([{'id': 'btc-20261223-005', 'status': 'done', 'title': '탐색지도 만들기(끝)',
+        'note': '2026-12-23T04:23 일 받음(wait) | 2026-12-23T04:23 시작(doing) | 04:50 완료(done): 지도.md'}])
+T(B.once(), '목록 모양 두 번째')
+m2 = [k for k, r in DB['rows'].items() if r['title'].startswith('탐색지도')]
+r = DB['rows'][m2[0]] if m2 else {}
+T(len(m2) == 1 and r['status'] == 'done' and r['title'] == '탐색지도 만들기(끝)' and r['note'].count('시작(doing)') == 1 and r['note'].endswith('[btc] 04:50 완료(done): 지도.md'),
+  '같은 글자 id → 같은 줄(제목 바뀌어도), 새 조각만 이어 붙임')
+write([{'id': '67', 'status': 'done', 'title': '아무 제목', 'note': '숫자 글자 id 끝'}])
+c67 = DB['rows'][67]['title']; B.once()
+T(DB['rows'][67]['status'] == 'done' and DB['rows'][67]['note'].endswith('[btc] 숫자 글자 id 끝'), '숫자 글자 id "67" 은 현황판 67번 줄')
+# 10. 글자 id 를 기존 줄에 짝지어 두면(board_ids.json) 새 줄을 만들지 않고 제목도 덮지 않는다
+DB['rows'][71] = {'project': 'btc', 'status': 'doing', 'title': '71 원래 제목', 'note': '71 원래 메모'}
+ids = json.load(open(os.path.join(D, 'board_ids.json'), encoding='utf-8')); ids['key:btc-x-001'] = '71'
+json.dump(ids, open(os.path.join(D, 'board_ids.json'), 'w', encoding='utf-8'))
+n0 = len(DB['rows'])
+write([{'id': 'btc-x-001', 'status': 'done', 'title': '짧은 제목', 'note': '시작 | 완료'}])
+B.once(); r = DB['rows'][71]
+T(len(DB['rows']) == n0 and r['status'] == 'done' and r['title'] == '71 원래 제목' and r['note'] == '71 원래 메모\n[btc] 시작\n[btc] 완료', '짝지은 줄: 상태만 맞추고 제목 그대로, 메모 이어 붙임')
 srv.shutdown()
 print(f'board_sync: {n - bad}/{n}', ('실패 %d' % bad) if bad else '전체 통과'); sys.exit(1 if bad else 0)

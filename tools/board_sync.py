@@ -60,8 +60,43 @@ def hhmm(at):
 
 
 def newkey(it):
-    """번호 없는 새 일의 열쇠: 제목(처음 적은 것)"""
+    """번호 없는 새 일의 열쇠: 글자 id 가 있으면 그것(제목이 바뀌어도 같은 줄), 없으면 제목(처음 적은 것)"""
+    rid = it.get('id')
+    if isinstance(rid, str) and rid.strip() and not rid.strip().isdigit():
+        return 'key:' + rid.strip()
     return 'new:' + str(it.get('title', '')).strip()
+
+
+def dbid(it):
+    """현황판 줄 번호(숫자 id 또는 숫자 글자)면 int, 아니면 None"""
+    rid = it.get('id')
+    if isinstance(rid, bool):
+        return None
+    if isinstance(rid, int):
+        return rid
+    if isinstance(rid, str) and rid.strip().isdigit():
+        return int(rid.strip())
+    return None
+
+
+def entries(it):
+    """소식 목록. log:[{at,msg}] 또는 note:"소식 | 소식 | …"(btc AI 가 쓰는 모양) 둘 다 읽는다"""
+    lg = it.get('log')
+    if isinstance(lg, list):
+        return [e for e in lg if isinstance(e, dict) and e.get('msg')]
+    nt = it.get('note')
+    if isinstance(nt, str):
+        return [{'at': '', 'msg': s.strip()} for s in nt.split('|') if s.strip()]
+    return []
+
+
+def normalize(board):
+    """맨 위가 목록이면 {items: 목록} 으로 본다. 모양이 틀리면 None"""
+    if isinstance(board, list):
+        return {'items': board}
+    if isinstance(board, dict) and isinstance(board.get('items'), list):
+        return board
+    return None
 
 
 def plan(board, ids, sent):
@@ -74,17 +109,18 @@ def plan(board, ids, sent):
         if st not in ST:
             log('건너뜀: status 가 올바르지 않음 %r (%s)' % (st, str(it.get('title', ''))[:40]))
             continue
-        rid = it.get('id')
-        key = str(rid) if isinstance(rid, int) else ids.get(newkey(it))
+        rid = dbid(it)
+        key = str(rid) if rid is not None else ids.get(newkey(it))
         prev = sent.get(str(key), {}) if key else {}
         done = set(prev.get('sent', []))
-        new = [e for e in (it.get('log') or []) if isinstance(e, dict) and e.get('msg') and fp(e) not in done]
-        add = '\n'.join('[btc %s] %s' % (hhmm(e.get('at')), str(e['msg']).strip()) for e in new)
+        new = [e for e in entries(it) if fp(e) not in done]
+        add = '\n'.join(('[btc %s] ' % hhmm(e['at']) if e.get('at') else '[btc] ') + str(e['msg']).strip() for e in new)
         title = str(it.get('title', '')).strip()
         if key and not new and prev.get('status') == st and prev.get('title') == title:
             continue
         # 이미 있던 줄(파일에 번호가 있고 처음 맞추는 때)은 제목을 덮지 않는다 — 상태만 맞추고 소식은 이어 붙인다
-        send_title = title if (not isinstance(rid, int) or prev.get('title') is not None) else ''
+        #   (숫자 id 이든, board_ids.json 으로 기존 줄에 짝지은 글자 id 이든 같다. 새 줄만 제목을 보낸다)
+        send_title = title if (key is None or (prev.get('title') is not None and prev.get('title') != title)) else ''
         x = {'status': st, 'title': send_title, 'add': add}
         if key:
             x['id'] = int(key)
@@ -112,7 +148,8 @@ def once(dry=False):
         return False
     if board is None:
         return True   # 파일이 아직 없음 — 할 일 없음
-    if not isinstance(board, dict) or not isinstance(board.get('items'), list):
+    board = normalize(board)
+    if board is None:
         log('board.json 모양이 올바르지 않아 아무것도 올리지 않음')
         return False
     ids, sent = jload(IDS, {}), jload(SENT, {})
