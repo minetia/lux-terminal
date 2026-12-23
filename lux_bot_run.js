@@ -61,14 +61,16 @@ async function claim(maxMs){await ready;const l=rd(),now=Date.now();
    확인과 busy 올리기 사이에 await 가 없다. */
 async function work(fn){if(!(await own()))return false;busy++;try{await fn()}finally{busy--;if(busy===0)yieldNow()}return true}
 function status(S){const bots=(S&&S.ex.bots)||[],on=bots.filter(b=>b.st==='on').length,sw=!!(S&&S.ex.cfg.botOn);
- return{sw,on,holder,runs,me:ME,state:!sw?'switch-off':holder?(on?'mine':'mine-idle'):'other'}}
+ return{sw,on,holder,runs,me:ME,state:!sw?'switch-off':srvSpot()?'server':holder?(on?'mine':'mine-idle'):'other'}}
 /* 한 걸음: 잠금을 확인하고, 내 차례이면 켜진 봇에 현재 가격을 한 번 넣는다 */
-async function step(){await ready;if(!app||!app.S)return;const S=app.S;if(!(await lock()))return;
+/* 서버가 현물 봇을 맡는다고 알려 왔으면(LuxSrv.spotOn) 이 탭은 현물 틱을 돌리지 않는다 — 두 곳 동시 매매 방지. 서버가 sp 를 보내기 전에는 늘 거짓이라 지금과 같다 */
+const srvSpot=()=>{try{return typeof LuxSrv!=='undefined'&&typeof LuxSrv.spotOn==='function'&&LuxSrv.spotOn()===true}catch(e){return false}};
+async function step(){await ready;if(!app||!app.S)return;if(srvSpot())return;const S=app.S;if(!(await lock()))return;
  if(!S.ex.cfg.botOn||!(S.ex.bots||[]).some(b=>b.st==='on'))return;
  const now=Date.now(),p=LuxUI.priceInfo();let tk=null;
  if(p.px&&p.at&&now-p.at<=60000)tk={now,px:p.px,at:p.at};else if(now-(p.at||T0)>60000)tk={now,px:null,at:null};
  if(!tk)return;
- if(!(await lock()))return; /* 보내기 직전에 한 번 더: 다른 탭이 가져갔으면 하지 않는다 */
+ if(!(await lock())||srvSpot())return; /* 보내기 직전에 한 번 더: 다른 탭이 가져갔거나 서버가 맡았으면 하지 않는다 */
  busy++;try{await LuxUI.silent(async()=>{try{await app.run(c=>{Lux.botTick(c,tk)},'');runs++}catch(e){lastErr=String(e&&e.message||e)}})}finally{busy--;if(busy===0)yieldNow()}}
 function start(a){app=a}
 /* ---- 잠금을 밖에서 물어보는 길 (선물 자동매매도 같이 쓴다) ----
@@ -80,5 +82,5 @@ function start(a){app=a}
 async function own(){await ready;return await lock()}
 function lockInfo(){const l=rd(),now=Date.now(),id=(l&&typeof l.id==='string')?l.id:null,at=(l&&typeof l.at==='number')?l.at:null;
  return{me:ME,id,at,age:at==null?null:now-at,stale:at==null||now-at>STALE,mine:id!=null&&id===ME,holder}}
-return{start,step,own,work,claim,lockInfo,status,release,TICK,get holder(){return holder},get runs(){return runs},get me(){return ME},get err(){return lastErr},STALE,HB}})();
+return{start,step,own,work,claim,lockInfo,status,release,srvSpot,TICK,get holder(){return holder},get runs(){return runs},get me(){return ME},get err(){return lastErr},STALE,HB}})();
 if(typeof module!=='undefined')module.exports=BotRun;

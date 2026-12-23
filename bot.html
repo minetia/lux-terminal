@@ -6,7 +6,7 @@
 <main class="wrap tm"><div class="sub" id="subhd"></div>
 <section class="tbar" id="runbar" aria-label="실행 상태"><div class="tb1"><span class="sym">BTC/USDT</span><span class="mut">Bybit</span><span class="pxbig" id="px">—</span><span id="chg"></span><span class="mut">24h 변동</span><span class="tsep"></span>
 <span><span class="live off" id="rdot"></span><b id="runst" data-state="">—</b></span><span class="mut" id="radm"></span><span class="mut" id="rpx">—</span><span class="mut" id="ncd" style="margin-left:auto"></span></div>
-<div class="mut tb2">시험 체결은 현재가 기준이며 실제와 다를 수 있습니다. 이 화면(또는 메인)이 열려 있는 탭에서만 돌고, 탭을 닫으면 멈춥니다. 닫혀 있던 동안은 채우지 않습니다.</div></section>
+<div class="mut tb2">시험 체결은 현재가 기준이며 실제와 다를 수 있습니다. <span id="runwhere">이 화면(또는 메인)이 열려 있는 탭에서만 돌고, 탭을 닫으면 멈춥니다. 닫혀 있던 동안은 채우지 않습니다.</span></div></section>
 <div class="tgrid"><div class="tleft"><div id="chslot"></div><section class="card fillbox" id="fillbox" hidden><div class="fhead"><div class="tabs ftabs" id="ftabs" role="tablist"><button type="button" role="tab" data-ft="fills">체결 내역</button><button type="button" role="tab" data-ft="hist">거래 이력</button><button type="button" role="tab" data-ft="flog" hidden>판단 기록</button><button type="button" role="tab" data-ft="siglog" hidden>신호로그</button></div><label class="tzbox" id="tzbox" hidden>시간대 <select id="tzsel" aria-label="시간대"><option value="Asia/Seoul">KST (한국)</option><option value="UTC">UTC</option><option value="local">현지 시간</option></select></label></div><div id="fp-fills"></div><div id="fp-hist" hidden></div><div id="fp-ffills" hidden></div><div id="fp-fhist" hidden></div><div id="fp-flog" hidden></div><div id="fp-siglog" hidden></div></section></div>
 <aside class="tright">
 <section class="card hold" id="hold" aria-label="보유 BTC·현금"></section>
@@ -31,7 +31,7 @@
 </aside></div></main>
 <dialog id="dlg"><p id="dm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="dn" type="button">취소</button><button id="dy" type="button">확인</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script><script src="lux_ui.js?v=daea3cd6"></script><script src="lux_bot_run.js?v=d0600ba7"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_srv.js?v=5c005d84"></script><script src="lux_merge.js?v=84a8de28"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=d0746e54"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script><script src="lux_ui.js?v=daea3cd6"></script><script src="lux_bot_run.js?v=3f1ecab1"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_srv.js?v=513ca12b"></script><script src="lux_merge.js?v=84a8de28"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=d0746e54"></script>
 <script>
 const{$,E,N,toast}=LuxUI;
 /* 차트 위 선물 표시: lux_chart.js 는 현물 체결 ▲▼와 봇 선만 그린다. 선물 표시는 lux_chart.js 가 내주는 공개 길(LuxChart.futPane · LuxChart.futMarks)로
@@ -73,8 +73,10 @@ function renderHold(){const[S,id]=cur,bs=myBots().filter(b=>b.st!=='closed'),px=
  const hv=held>0&&px?` <small class="mut">≈ ${U(Math.floor(held*px/1e8))} USDT</small>`:'';
  $('hold').innerHTML=`<div class="hh"><h2>보유 BTC · 현금 <span class="mut">(봇 계정 합계)</span></h2></div><div class="split h2c"><div><small>현금 (시험 USDT)</small><b id="h-cash">${U(cash)}</b></div><div><small>보유 BTC (시험)</small><b id="h-btc">${B(held)}${hv}</b></div></div>
  <div class="mut" style="margin-top:8px;font-size:12px">현물 계정: 시험 USDT ${U(sp)} · 시험 BTC ${B(sb)}${sb2?` · 선택한 봇: <b>${E(sb2.name)}</b>`:''}</div>`}
-function renderBar(){if(!cur)return;const[S]=cur,st=BotRun.status(S),px=pxNow(),age=LuxUI.priceAge(),tk=LuxUI.ticker();
- const T={'switch-off':'관리자가 자동매매를 멈췄습니다',mine:'이 탭에서 실행 중','mine-idle':'이 탭이 실행 담당 (켜진 봇 없음)',other:'다른 탭에서 실행 중'}[st.state];
+const RUN_TAB='이 화면(또는 메인)이 열려 있는 탭에서만 돌고, 탭을 닫으면 멈춥니다. 닫혀 있던 동안은 채우지 않습니다.',RUN_SRV='현물 봇은 서버에서 돕니다. 탭을 닫아도 계속 돕니다.';
+function renderRunWhere(){const e=$('runwhere');if(!e)return;const t=(typeof LuxSrv!=='undefined'&&LuxSrv.spotOn&&LuxSrv.spotOn())?RUN_SRV:RUN_TAB;if(e.textContent!==t)e.textContent=t}
+function renderBar(){renderRunWhere();if(!cur)return;const[S]=cur,st=BotRun.status(S),px=pxNow(),age=LuxUI.priceAge(),tk=LuxUI.ticker();
+ const T={'switch-off':'관리자가 자동매매를 멈췄습니다',mine:'이 탭에서 실행 중','mine-idle':'이 탭이 실행 담당 (켜진 봇 없음)',other:'다른 탭에서 실행 중',server:'서버에서 실행 중'}[st.state];
  $('runst').textContent=T;$('runst').dataset.state=st.state;$('rdot').className='live'+(st.state==='mine'?'':' off');
  $('px').textContent=px?Lux.fmt('tUSDT',px):'—';const ch=tk&&tk.chg!=null?tk.chg*100:null;$('chg').textContent=ch==null?'':(ch>=0?'+':'')+ch.toFixed(2)+'%';$('chg').className=ch==null?'':ch>=0?'up':'dn';
  $('rpx').innerHTML=px?`${age}초 전`:'<span class="dn">BTC 가격 없음</span> · 시세를 받지 못했습니다';

@@ -21,12 +21,15 @@ const authMod=()=>typeof LuxAuth!=='undefined'?LuxAuth:(typeof globalThis!=='und
 const NONE={on:false,at:null,by:null,chk:0,q:0,mq:0,okAt:0,c:0,s:0,seen:false};
 function mode(st){try{const o=JSON.parse(ls(st).getItem(KEY));
   if(o&&typeof o==='object'&&!Array.isArray(o)&&(o.v===2||o.v===3)&&typeof o.on==='boolean'){const v3=o.v===3;
-   return{on:o.on,at:o.at||null,by:o.by??null,chk:Number(o.chk)||0,q:v3?num(o.q):0,mq:v3?num(o.mq):0,okAt:v3?num(o.okAt):0,c:v3?num(o.c):0,s:v3?num(o.s):0,seen:true}}}catch(e){}
+   return{on:o.on,at:o.at||null,by:o.by??null,chk:Number(o.chk)||0,q:v3?num(o.q):0,mq:v3?num(o.mq):0,okAt:v3?num(o.okAt):0,c:v3?num(o.c):0,s:v3?num(o.s):0,sp:o.sp===true,seen:true}}}catch(e){}
  return Object.assign({},NONE)}
 const on=st=>mode(st).on===true;
+/* 서버가 현물 봇도 맡는가(스위치 켜짐 + 서버 답의 sp===true). 서버가 sp 를 보내기 전에는 늘 거짓 — 브라우저 현물 봇은 그대로 돈다.
+   낡은 사본이어도 마지막으로 본 값을 믿는다: 서버가 맡는다고 했으면 다시 확인될 때까지 브라우저는 돌리지 않는다(두 곳 동시 매매 방지) */
+const spotOn=st=>{const m=mode(st);return m.on===true&&m.sp===true};
 const stale=(st,now)=>{const m=mode(st);return !m.seen||(now||Date.now())-m.chk>OLD_MS};
 function remember(p,st,now){try{const at=Date.parse(p.at);
-  ls(st).setItem(KEY,JSON.stringify({v:3,on:p.on===true,at:p.at||null,q:num(p.q),mq:num(p.mq),c:num(p.c),s:num(p.s),okAt:(p.on===true||!Number.isFinite(at))?0:at+OFF_WAIT_MS,chk:now||Date.now()}))}catch(e){}}
+  ls(st).setItem(KEY,JSON.stringify({v:3,on:p.on===true,at:p.at||null,q:num(p.q),mq:num(p.mq),c:num(p.c),s:num(p.s),sp:p.sp===true,okAt:(p.on===true||!Number.isFinite(at))?0:at+OFF_WAIT_MS,chk:now||Date.now()}))}catch(e){}}
 /* ---- 오류 문구 ---- */
 const ERR={net:'서버에 닿지 못했습니다 — 인터넷을 확인해 주세요.',timeout:'시간 초과 — 인터넷을 확인해 주세요.',auth:'구글로 로그인해 주세요.',
  tok:'로그인이 끝났습니다. 구글로 다시 로그인해 주세요.',aal2:'관리자 2단계 인증(6자리)이 필요합니다.',off:'서버 스위치가 꺼져 있습니다. 이 브라우저가 판정합니다.',
@@ -146,6 +149,6 @@ function html2(j,o){o=o||{};const{E,U}=o,P=o.P||U,now=o.now||Date.now(),a=ages(j
     (now-(c.at||now)>180000?'<span class="dn">아직 처리되지 않았습니다</span>':'서버로 보냄 · 다음 판에 처리(최대 약 1분)');
    return `<div class="ord-note" data-req="${E(c.req)}"><b>${nm}</b> · ${tx}</div>`}).join('')+'</div>'}
  return head+er+pd}
-return{KEY,PEND,POLL_MS:PULSE_MS,PULSE_MS,VIEW_MS,STALE_MS,RESYNC_MS,OLD_MS,OFF_WAIT_MS,GRACE_MS,mode,on,stale,pulse,sync:pulse,legacy:()=>dead.lux_pulse===true,reset:()=>{for(const k of Object.keys(dead))delete dead[k]},LEGACY_MS,pulseLoop,judgeOk,view,rows,shadowS,cmd,pendGet,pendSet,ages,html2,err,admMode,admPush,admGet,mergeGet,mergeDone};
+return{KEY,PEND,POLL_MS:PULSE_MS,PULSE_MS,VIEW_MS,STALE_MS,RESYNC_MS,OLD_MS,OFF_WAIT_MS,GRACE_MS,mode,on,spotOn,stale,pulse,sync:pulse,legacy:()=>dead.lux_pulse===true,reset:()=>{for(const k of Object.keys(dead))delete dead[k]},LEGACY_MS,pulseLoop,judgeOk,view,rows,shadowS,cmd,pendGet,pendSet,ages,html2,err,admMode,admPush,admGet,mergeGet,mergeDone};
 })();
 if(typeof module!=='undefined')module.exports=LuxSrv;

@@ -93,7 +93,7 @@ with sync_playwright() as p:
     if not P2.is_hidden('#pg'):
         P2.fill('#pgp','8888');P2.click('#pgf button');P2.wait_for_selector('#ml tr',timeout=6000)
     # sha256('LUXTEST1') 계산 후 localStorage에 저장
-    test_hash=P2.evaluate("async()=>{const b=new TextEncoder().encode('LUXTEST1'),d=await crypto.subtle.digest('SHA-256',b);return Array.from(new Uint8Array(d)).map(x=>x.toString(16).padStart(2,'0')).join('')}()")
+    test_hash=P2.evaluate("async()=>{const b=new TextEncoder().encode('LUXTEST1'),d=await crypto.subtle.digest('SHA-256',b);return Array.from(new Uint8Array(d)).map(x=>x.toString(16).padStart(2,'0')).join('')}")
     P2.evaluate("h=>localStorage.setItem('lux_rc_1',h)",test_hash)
     P2.evaluate("LuxStore.login.clear()")
     P2.goto(U+'login.html')
