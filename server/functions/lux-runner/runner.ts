@@ -35,6 +35,7 @@
 import { ready, step, type StepOut } from './_shared/step.ts';
 import { applyCmds, visSig, type CmdRow, type CmdDone, type CmdOut } from './_shared/cmd.ts';
 import { Blocked, TFSEC, confirmed, type Market } from './bybit.ts';
+import { arcPlan } from './_shared/arc.ts';
 
 /** 섀도 장부 id. 스위치(lux.srv_mode)가 꺼져 있거나 못 읽으면 이것만 쓴다. */
 export const LEDGER_ID = 2;
@@ -91,7 +92,20 @@ export interface Db {
   bumpSv(): Promise<number>;
   /** (계약 추가) 이미 lux.semi_used 에 있는 것을 'member_id|key' 로. 없으면 트랜잭션의 유일 제약만 믿는다 */
   semiSeen?(rows: { member_id: number; key: string }[]): Promise<string[]>;
+  /* ---- 2단계 서버 이력(v23, lux_20) — 없으면 하지 않는다 ---- */
+  /** 다음 이력 묶음 번호. 표가 없으면 null */
+  arcNext?(id: number): Promise<number | null>;
+  /** 한 트랜잭션: ver 확인 → 장부 바꾸기 → lux.ledger_hist 넣기. null = ver 어긋남(아무것도 안 씀) */
+  arcWrite?(w: { id: number; fromVer: number; s: any; eng: string; arc: number; rows: { part: string; item_id: number; item: any }[] }): Promise<{ ver: number } | null>;
 }
+
+/* 2단계 서버 이력 스위치. LUX_ARC: 'off'(기본) 또는 장부 번호 목록 '2'. id=1 은 합치기 때문에 받지 않는다(설계 §3) */
+const ARC_ENV = String((globalThis as any).Deno?.env?.get('LUX_ARC') ?? 'off');
+export const ARC = {
+  ids: new Set<number>(ARC_ENV === 'off' ? [] : ARC_ENV.split(',').map(x => Number(x.trim())).filter(x => x === 2)),
+  everyMs: 3600_000, keepMs: 48 * 3600_000, minLed: 200,
+  last: new Map<number, number>(), done: 0, skip: 0, conflict: 0, err: 0, dead: false,
+};
 
 export type Deps = {
   db: Db;
@@ -580,6 +594,40 @@ export async function runOnce(d: Deps): Promise<RunOut> {
 
     /* --- 끝낼 때 한 번은 꼭 쓴다 (그리드 60초 기준이 끊기지 않게). 스위치가 바뀌었어도 들고 있던 것만 한 번 --- */
     if (loaded && (dirty || pend.dec.length || pend.ex.length || pend.st.length)) await save(S, null);
+
+    /* --- 2단계 서버 이력: 한 시간에 한 번, LUX_ARC 에 있는 장부만. 들고 있던 것을 다 쓴 뒤에만(설계 20261223_서버이력_2단계_설계.md) --- */
+    if (loaded && !dirty && !pend.dec.length && !pend.ex.length && !pend.st.length
+      && ARC.ids.has(ledgerId) && ledgerId !== REAL_ID && !ARC.dead && db.arcNext && db.arcWrite) {
+      const nowMs = d.now();
+      if (nowMs - (ARC.last.get(ledgerId) || 0) >= ARC.everyMs && S && S.ex && Array.isArray(S.ex.led) && S.ex.led.length >= ARC.minLed) {
+        ARC.last.set(ledgerId, nowMs);
+        try {
+          const n = await db.arcNext(ledgerId);
+          if (n != null) {
+            /* 엔진 now() 와 같은 모양(이 기계 시간대) */
+            const c = new Date(nowMs - ARC.keepMs), p2 = (v: number) => String(v).padStart(2, '0');
+            const cut = `${c.getFullYear()}-${p2(c.getMonth() + 1)}-${p2(c.getDate())} ${p2(c.getHours())}:${p2(c.getMinutes())}`;
+            const r = arcPlan(E.Lux, S, { cut, arc: n });
+            if (!r.ok) ARC.skip++;
+            else {
+              const rows = [
+                ...r.out.led.map((x: any) => ({ part: 'led', item_id: x.id, item: x })),
+                ...r.out.bt.map((x: any) => ({ part: 'bt', item_id: x.id, item: x })),
+                ...r.out.pos.map((x: any) => ({ part: 'pos', item_id: x.id, item: x })),
+                ...r.out.conv.map((x: any) => ({ part: 'conv', item_id: x.id, item: x })),
+                { part: 'plan', item_id: n, item: r.plan },
+              ];
+              const res = await db.arcWrite({ id: ledgerId, fromVer: ver, s: r.S2, eng: E.eng, arc: n, rows });
+              if (res == null) { ARC.conflict++; conflicts++; await reread(true) }
+              else { S = r.S2; ver = res.ver; wrote++; ARC.done++ }   /* 기록은 lux.ledger_hist 의 plan 줄에 남는다(run_log err 는 비워 둔다) */
+            }
+          }
+        } catch (e: any) {
+          ARC.err++; if (ARC.err >= 3) ARC.dead = true;
+          errs.push('이력 옮기기 오류(다시 읽음): ' + msgOf(e)); await reread(true);
+        }
+      }
+    }
 
     /* --- 할 일 없음 기억: 마지막에 본 머리와 ver 가 같을 때만(우리가 썼으면 ua 를 모른다) --- */
     if (loaded) {

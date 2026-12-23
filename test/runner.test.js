@@ -761,6 +761,93 @@ async function runWith(RN, MK, db, o) {
     }
   }
 
+  /* ---- A. 2단계 서버 이력(v23): LUX_ARC·한 시간에 한 번·경쟁 쓰기·실패 시 원상 ---- */
+  {
+    const AR = await import(pathToFileURL(path.join(ROOT, 'server', 'functions', '_shared', 'arc.ts')).href);
+    /* 오래된 기록이 있는 장부: 현물끼리 변환 2·이체 짝·닫힌 포지션 2. 모든 줄 시각을 오래전으로 */
+    const arcWorld = () => {
+      const S = quietWorld(); let t = T_NOW - 3600_000;
+      for (const a of [300, 200]) { const q = Lux.quote(S, 1, 'tUSDT', 'tBTC', a * U, { btc: 90000 * U, now: t }); Lux.convert(S, 1, q, t + 1) }
+      Lux.credit(S, 2, 2e6, '시험'); { const q = Lux.quote(S, 2, 'LUX', 'tUSDT', 2e6, { btc: null, now: 1 }); Lux.convert(S, 2, q, 2) }
+      Lux.xfer(S, 2, 's2f', 1000 * U); Lux.xfer(S, 2, 'f2s', 100 * U); Lux.xfer(S, 2, 's2f', 10 * U);
+      for (const [a, b] of [[90000, 91000], [91000, 90500]]) {
+        t += 60000; Lux.futOpen(S, 2, 1, { margin: 100 * U, lev: 5, tpPct: 0, slPct: 0 }, { now: t, px: a * U, at: t });
+        t += 60000; Lux.futClose(S, 2, '시험', b * U, { now: t, px: b * U, at: t });
+      }
+      Lux.xfer(S, 2, 'f2s', 1 * U);
+      for (const e of S.ex.led) e.at = '2026-01-01 00:00';
+      if (!Lux.check(S)) throw new Error('이력 시험 장부 check 실패');
+      return S;
+    };
+    const withArc = (db, o) => {
+      o = o || {};
+      db.hist = []; db.arcCalls = 0;
+      db.arcNext = async (id) => { db.calls.push('arcNext'); if (o.noTable) return null; return db.hist.reduce((m, h) => Math.max(m, h.arc), 0) + 1 };
+      db.arcWrite = async (w) => {
+        db.calls.push('arcWrite'); db.arcCalls++; db.arcW = w;
+        if (o.conflict) return null;
+        if (o.throwIt) throw new Error('이력 넣기 실패(가짜) — 통째로 되돌림');
+        if (w.fromVer !== db.led.ver) return null;
+        for (const r of w.rows) if (db.hist.some(h => h.part === r.part && h.item_id === r.item_id)) throw new Error('기본 키 겹침(가짜)');
+        db.led = { s: clone(w.s), ver: db.led.ver + 1 };
+        db.hist.push(...w.rows.map(r => ({ arc: w.arc, part: r.part, item_id: r.item_id, item: clone(r.item) })));
+        return { ver: db.led.ver };
+      };
+      return db;
+    };
+    const keep = { ids: new Set(RN.ARC.ids), minLed: RN.ARC.minLed };
+    const reset = () => { RN.ARC.last.clear(); RN.ARC.err = 0; RN.ARC.dead = false; RN.ARC.minLed = 1 };
+
+    /* A-1 꺼짐(기본): 부르지도 않는다 */
+    RN.ARC.ids.clear(); reset();
+    { const db = withArc(mkDb(arcWorld())); await runWith(RN, MK, db, { fetch: mkFetch({}) });
+      T(!db.calls.includes('arcNext') && !db.calls.includes('arcWrite'), 'A-1 LUX_ARC 꺼짐이면 이력 일을 하지 않는다') }
+
+    RN.ARC.ids.add(2);
+    /* A-2 켜짐: 한 번 쓰고, 잔고는 그대로, 장부는 작아지고, 이력에 plan 이 남는다 */
+    reset();
+    { const S0 = arcWorld(), db = withArc(mkDb(S0)); const r = await runWith(RN, MK, db, { fetch: mkFetch({}) });
+      const S1 = db.led.s;
+      T(db.arcCalls === 1, 'A-2 이력 쓰기 한 번 ' + db.calls.filter(c => c.startsWith('arc')).join(','));
+      T(Lux.check(S1) && AR.balPrint(Lux, S0) === AR.balPrint(Lux, S1), 'A-2 쓴 뒤 장부 검사 통과·잔고 같음(판 중 lastTick 외 체결 없음)');
+      T(JSON.stringify(S1).length < JSON.stringify(S0).length, `A-2 장부 크기 ${JSON.stringify(S0).length} → ${JSON.stringify(S1).length}`);
+      T(db.hist.some(h => h.part === 'plan' && h.arc === 1) && db.hist.some(h => h.part === 'pos') && db.hist.some(h => h.part === 'conv'), 'A-2 이력 표에 plan·pos·conv 가 들어감');
+      T(!r.out.err && !(db.runlog[0] && db.runlog[0].err), 'A-2 run_log err 없음 ' + (db.runlog[0] && db.runlog[0].err));
+      /* A-3 한 시간 안에 다시 돌면 하지 않는다 */
+      const n0 = db.arcCalls; await runWith(RN, MK, db, { fetch: mkFetch({}), start: T_NOW + 120_000 });
+      T(db.arcCalls === n0, 'A-3 한 시간 안에는 다시 하지 않는다') }
+
+    /* A-4 경쟁 쓰기(ver 어긋남): 장부·이력 그대로, 다시 읽음 */
+    reset();
+    { const S0 = arcWorld(), db = withArc(mkDb(S0), { conflict: true }); const v0 = () => db.led.ver;
+      const before = JSON.stringify(db.led.s); const vb = v0();
+      await runWith(RN, MK, db, { fetch: mkFetch({}) });
+      T(db.arcCalls === 1 && db.hist.length === 0, 'A-4 ver 어긋남이면 이력에 아무것도 안 들어감');
+      T(AR.balPrint(Lux, db.led.s) === AR.balPrint(Lux, JSON.parse(before)) && Lux.check(db.led.s), 'A-4 장부 잔고 그대로');
+      T(/ver 어긋남/.test(db.runlog[0] && db.runlog[0].err || ''), 'A-4 run_log 에 어긋남 표시 ' + (db.runlog[0] && db.runlog[0].err)); }
+
+    /* A-5 이력 넣기 실패(던짐): 원상, 다시 읽음, 3번이면 그 일꾼에서 끔 */
+    reset();
+    { const S0 = arcWorld(), db = withArc(mkDb(S0), { throwIt: true }); const before = JSON.stringify(db.led.s);
+      await runWith(RN, MK, db, { fetch: mkFetch({}) });
+      T(db.hist.length === 0 && AR.balPrint(Lux, db.led.s) === AR.balPrint(Lux, JSON.parse(before)), 'A-5 실패하면 장부·이력 원상');
+      T(/이력 옮기기 오류/.test(db.runlog[0] && db.runlog[0].err || '') && db.calls.lastIndexOf('readLedger') > db.calls.indexOf('arcWrite'), 'A-5 오류를 적고 DB 에서 다시 읽음');
+      for (let k = 0; k < 3; k++) { RN.ARC.last.clear(); await runWith(RN, MK, db, { fetch: mkFetch({}), start: T_NOW + (k + 1) * 3700_000 }) }
+      T(RN.ARC.dead === true, 'A-5 오류 3번이면 이 일꾼에서 끈다') }
+
+    /* A-6 표가 없으면(lux_20 전) 하지 않는다 */
+    reset();
+    { const db = withArc(mkDb(arcWorld()), { noTable: true }); await runWith(RN, MK, db, { fetch: mkFetch({}) });
+      T(db.calls.includes('arcNext') && !db.calls.includes('arcWrite') && !(db.runlog[0] && db.runlog[0].err), 'A-6 이력 표가 없으면 쓰지 않고 오류도 없음') }
+
+    /* A-7 줄 수가 기준보다 적으면 하지 않는다 */
+    reset(); RN.ARC.minLed = 100000;
+    { const db = withArc(mkDb(arcWorld())); await runWith(RN, MK, db, { fetch: mkFetch({}) });
+      T(!db.calls.includes('arcNext'), 'A-7 led 가 기준(200줄)보다 적으면 하지 않는다') }
+
+    RN.ARC.ids.clear(); for (const x of keep.ids) RN.ARC.ids.add(x); RN.ARC.minLed = keep.minLed; RN.ARC.last.clear(); RN.ARC.err = 0; RN.ARC.dead = false;
+  }
+
   done();
 })().catch(e => { console.log('실패: 시험이 터졌습니다 —', e && e.stack || e); bad++; done() });
 

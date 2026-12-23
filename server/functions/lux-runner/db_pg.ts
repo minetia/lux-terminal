@@ -43,6 +43,8 @@ export const jsonbText = (s: any) => JSON.stringify(jnorm(JSON.parse(JSON.string
 /** 바뀐 칸만 읽기 상태(일꾼 안에서만). LUX_LDIFF=off 환경값이면 처음부터 끈다(되돌리기 1단계 — 재배포 없이 환경값만) */
 export const DIFF = { on: (globalThis as any).Deno?.env?.get('LUX_LDIFF') !== 'off', hit: 0, miss: 0, err: 0, bytes: 0 };
 /** 압축 글 칸 상태(일꾼 안에서만). LUX_ZCOL=off 면 z 를 읽지도 쓰지도 않는다. has: 칸이 있는지(일꾼마다 한 번 물음) */
+/* 이력 표(lux.ledger_hist) 있는지 — 일꾼마다 한 번만 본다 */
+export const HH = { has: null as null | boolean };
 export const ZC = { on: (globalThis as any).Deno?.env?.get('LUX_ZCOL') !== 'off', has: null as null | boolean, hit: 0, bad: 0, noz: 0, err: 0, wrote: 0, packErr: 0 };
 
 const DEC_COLS = ['member_id', 'ledger_id', 'at', 'bar_t', 'tf', 'preset', 'act', 'side', 'src',
@@ -230,6 +232,46 @@ export function makeDb(sql: any): Db {
       LC.set(w.id, { ver: out.ver, ua: out.ua, txt, eng: w.eng });
       if (z != null) ZC.wrote++;
       return { ver: out.ver, sv: out.sv };
+    },
+
+    /* ---- 2단계 서버 이력(lux_20). 표가 없으면 null → 러너가 하지 않는다 ---- */
+    async arcNext(id: number) {
+      if (HH.has === null) {
+        try {
+          const r = await one(sql`select count(*)::int as n from information_schema.tables where table_schema = 'lux' and table_name = 'ledger_hist'`);
+          HH.has = !!(r && Number(r.n) > 0);
+        } catch (_e) { return null }
+      }
+      if (!HH.has) return null;
+      const r = await one(sql`select coalesce(max(arc), 0) + 1 as n from lux.ledger_hist where ledger_id = ${id}`);
+      return r ? Number(r.n) : null;
+    },
+
+    /* 한 트랜잭션: 장부(ver 확인, z 같이) → 이력 넣기. 이력 넣기가 하나라도 실패하면(기본 키 겹침 포함) 장부도 되돌아간다 */
+    async arcWrite(w) {
+      const txt = jsonbText(w.s);
+      let z: string | null = null;
+      if (ZC.on && await hasZ()) { try { z = await zPack(txt) } catch (_e) { ZC.packErr++ } }
+      let out: { ver: number; ua: string } | null;
+      try {
+        out = await sql.begin(async (tx: any) => {
+          const r = (z != null
+            ? await tx`
+            update lux.ledger set s = ${sql.json(w.s)}, z = ${z}, z_ver = ver + 1, ver = ver + 1, eng = ${w.eng}, updated_at = now()
+             where id = ${w.id} and ver = ${w.fromVer} returning ver, updated_at::text as ua`
+            : await tx`
+            update lux.ledger set s = ${sql.json(w.s)}, ver = ver + 1, eng = ${w.eng}, updated_at = now()
+             where id = ${w.id} and ver = ${w.fromVer} returning ver, updated_at::text as ua`)[0];
+          if (!r) return null;
+          const rows = w.rows.map(x => ({ ledger_id: w.id, arc: w.arc, part: x.part, item_id: x.item_id, item: sql.json(x.item) }));
+          const ins = await tx`insert into lux.ledger_hist ${tx(rows, 'ledger_id', 'arc', 'part', 'item_id', 'item')} returning item_id`;
+          if (ins.length !== rows.length) throw new Error('ledger_hist: 넣은 줄 수가 다릅니다 — 되돌립니다');
+          return { ver: Number(r.ver), ua: String(r.ua) };
+        });
+      } catch (e) { LC.delete(w.id); throw e }
+      if (!out) { LC.delete(w.id); return null }
+      LC.set(w.id, { ver: out.ver, ua: out.ua, txt, eng: w.eng });
+      return { ver: out.ver };
     },
 
     /* 장부가 안 바뀐 명령(실패·fauto)만. 장부 줄을 잠가 ver 가 같을 때만 */
