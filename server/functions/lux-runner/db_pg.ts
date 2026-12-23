@@ -16,6 +16,7 @@
 
 import postgres from 'https://deno.land/x/postgresjs@v3.4.5/mod.js';
 import type { Db, LedgerRow, Head, TxIn, CmdRow, CmdDone } from './runner.ts';
+import { applyDiff, diffSize, DIFF_SQL } from './ldiff.ts';
 
 export const DB_URL_ENV = 'LUX_DB_URL';          /* 값이 아니라 **이름**이다 */
 export const GATE_NAME = 'lux_runner_gate';
@@ -38,6 +39,8 @@ const bcmp = (x: string, y: string) => { const a = TE.encode(x), b = TE.encode(y
 const jnorm = (v: any): any => { if (Array.isArray(v)) return v.map(jnorm); if (!v || typeof v !== 'object') return v;
   const o: any = {}; for (const k of Object.keys(v).sort(bcmp)) { if (v[k] !== undefined) o[k] = jnorm(v[k]) } return o };
 export const jsonbText = (s: any) => JSON.stringify(jnorm(JSON.parse(JSON.stringify(s))));
+/** 바뀐 칸만 읽기 상태(일꾼 안에서만). LUX_LDIFF=off 환경값이면 처음부터 끈다(되돌리기 1단계 — 재배포 없이 환경값만) */
+export const DIFF = { on: (globalThis as any).Deno?.env?.get('LUX_LDIFF') !== 'off', hit: 0, miss: 0, err: 0, bytes: 0 };
 
 const DEC_COLS = ['member_id', 'ledger_id', 'at', 'bar_t', 'tf', 'preset', 'act', 'side', 'src',
   'why', 'age', 'el', 'mg', 'blk', 'pos_id', 'note', 'eng'];
@@ -102,6 +105,20 @@ export function makeDb(sql: any): Db {
       if (!h) { LC.delete(id); return null }
       const c = LC.get(id);
       if (c && c.ver === Number(h.ver) && c.ua === String(h.ua)) return { s: JSON.parse(c.txt), ver: c.ver, eng: c.eng };
+      /* 기억이 낡았으면 바뀐 칸만 받는다(ldiff.ts). 실패·맞춰 보기 틀림이면 아래 통째 읽기로. 2026-12-23 */
+      if (c && DIFF.on) {
+        try {
+          const d = await one(sql.unsafe(DIFF_SQL, [id, c.txt]));
+          const s2 = d ? applyDiff(JSON.parse(c.txt), d) : null;
+          if (s2) {
+            const txt = jsonbText(s2), out = jnorm(JSON.parse(txt));
+            LC.set(id, { ver: Number(d.ver), ua: String(d.ua), txt, eng: d.eng });
+            DIFF.hit++; DIFF.bytes += diffSize(d);
+            return { s: out, ver: Number(d.ver), eng: d.eng };
+          }
+          DIFF.miss++;
+        } catch (_e) { DIFF.err++; if (DIFF.err >= 3) DIFF.on = false }   /* 세 번 실패하면 이 일꾼에서는 끈다 */
+      }
       const r = await one(sql`select s, ver, eng, updated_at::text as ua from lux.ledger where id = ${id}`);
       if (!r) { LC.delete(id); return null }
       LC.set(id, { ver: Number(r.ver), ua: String(r.ua), txt: JSON.stringify(r.s), eng: r.eng });
