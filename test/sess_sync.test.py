@@ -32,6 +32,10 @@ with open(os.path.join(S, '66.json'), 'w') as f: f.write('{깨짐')
 # 하위 에이전트 흔적 → 마지막 움직임
 A = os.path.join(D, 'projects', 'E--', 'aaa', 'subagents'); os.makedirs(A)
 open(os.path.join(A, 'agent-x.meta.json'), 'w').close(); t = time.time() - 60; os.utime(os.path.join(A, 'agent-x.meta.json'), (t, t))
+# 프로젝트 메모리 파일을 고친 흔적(btc 창) → 마지막 움직임. 내용은 열지 않아야 함
+M = os.path.join(D, 'projects', 'E--md-btc-pon', 'memory'); os.makedirs(M)
+with open(os.path.join(M, 'MEMORY.md'), 'w') as f: f.write('MEMO-BODY')
+t2 = time.time() - 20; os.utime(os.path.join(M, 'MEMORY.md'), (t2, t2))
 
 os.environ.update({'LUX_CLAUDE_HOME': D, 'LUX_SESS_URL': 'http://127.0.0.1:%d' % srv.server_port, 'LUX_GATE': GATE,
                    'LUX_SESS_ALIVE': '11,22,55', 'LUX_SESS_LOG': os.path.join(D, 'sess.log')})
@@ -41,6 +45,8 @@ def spy(p, *a, **k):
     opened.append(str(p)); return _open(p, *a, **k)
 builtins.open = spy
 S2 = importlib.import_module('sess_sync')
+FAKE = {11: 10.0, 22: 5.0, 55: 1.0}                     # 가짜 CPU 초(진짜 pid 를 재지 않게)
+S2.cpu_sec = lambda pid: FAKE.get(int(pid))
 
 rows, nbad = S2.collect()
 byname = {r['name']: r for r in rows}
@@ -52,6 +58,12 @@ T(byname['btc-pon-a9']['st'] == 'idle' and byname['btc-pon-a9']['project'] == 'b
 T(byname['old']['st'] == 'gone' and byname['old']['project'] == 'lux', 'pid 없음 → 닫힘, E:\\lux → lux')
 T(byname['(가림)']['st'] == 'ask' and byname['(가림)']['project'] == 'coinbey', '모르는 상태 → 확인 필요, 비밀값 모양 이름은 가림')
 T(byname['claude-33']['act_at'] > byname['claude-33']['st_at'], '하위 에이전트 흔적이 더 최근이면 마지막 움직임으로')
+T(byname['btc-pon-a9']['act_at'] >= int(t2 * 1000) - 5 and not any(p.endswith('MEMORY.md') for p in opened), '메모리 파일 시각도 움직임으로(열지는 않음)')
+T(byname['claude-33']['act_at'] < now, '처음 잴 때는 CPU 로 움직임을 정하지 않음')
+FAKE.update({11: 10.5, 22: 5.1})                         # 1분 뒤: 33 은 0.5초(일함), btc 는 0.1초(쉬는 정도)
+r2 = {r['name']: r for r in S2.collect(now + 60000)[0]}
+T(r2['claude-33']['act_at'] == now + 60000, 'CPU 를 1분에 0.2초 넘게 쓰면 지금 움직인 것으로')
+T(r2['btc-pon-a9']['act_at'] < now, '쉬는 정도 CPU(0.1초)는 움직임 아님')
 txt = json.dumps(rows)
 T('E:\\\\' not in txt and 'aaa' not in txt and '"pid"' not in txt and all(len(r['k']) == 12 for r in rows), '경로·세션 번호 원문·pid 를 올리지 않음')
 T(S2.once() and len(GOT) == 1 and GOT[0]['p_bad'] == 1 and len(GOT[0]['p_rows']) == 4, '한 번에 한 요청으로 올림')

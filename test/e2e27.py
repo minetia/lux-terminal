@@ -37,6 +37,9 @@ def run():
                     if MODE['sess']=='404':return route.fulfill(status=404,content_type='application/json',body='{"message":"not found"}')
                     s=dict(SESS)
                     if MODE['sess']=='old':s['beat']=iso(8)
+                    if MODE['sess']=='tg_on':s['tg']={'on':True,'last':iso(3),'wait':0,'fail':0}
+                    if MODE['sess']=='tg_off':s['tg']={'on':False,'last':None,'wait':4,'fail':0}
+                    if MODE['sess']=='tg_fail':s['tg']={'on':True,'last':iso(70),'wait':1,'fail':2}
                     return route.fulfill(status=200,content_type='application/json',body=json.dumps(s))
                 if u.endswith('/rpc/work_status_list'):
                     p=json.loads(route.request.post_data or '{}').get('p_project','lux')
@@ -72,6 +75,15 @@ def run():
             P.screenshot(path=os.path.join(SHOTS,f'sess_{tag}.png'))
             P.click('#wsess .srow.s-stuck');P.wait_for_timeout(200)
             ck(not P.query_selector('#wsess .srow.s-stuck .sdo'),f'{tag}: 다시 누르면 접힘')
+            # 텔레그램 알림 줄(lux_24 뒤에만): 없으면 안 보임 / 켜짐 / 꺼짐 / 실패
+            ck(not P.query_selector('#stg'),f'{tag}: lux_24 전(tg 칸 없음)이면 알림 줄 없음')
+            def tgline(mode):
+                MODE['sess']=mode;P.evaluate('()=>{SS.j=null;ssLoad()}');P.wait_for_selector('#stg',timeout=8000);return P.inner_text('#stg')
+            t=tgline('tg_on');ck(t=='텔레그램 알림: 켜짐 · 마지막 보냄 3분 전',f'{tag}: 알림 켜짐 줄 "{t}"')
+            if tag=='phone':P.eval_on_selector('#wsess','e=>window.scrollTo(0,e.getBoundingClientRect().top+scrollY-170)');P.wait_for_timeout(200);P.screenshot(path=os.path.join(SHOTS,'sess_tg_phone.png'))
+            t=tgline('tg_off');ck('꺼짐(토큰을 넣으면 켜집니다)' in t and '보낼 것 4' in t and '마지막' not in t,f'{tag}: 알림 꺼짐 줄 "{t}"')
+            t=tgline('tg_fail');c=P.eval_on_selector('#stg .stgf','e=>getComputedStyle(e).color')
+            ck('보내기 실패 2' in t and '1시간 10분 전' in t and c=='rgb(246, 70, 93)',f'{tag}: 보내기 실패는 빨갛게 "{t}"')
             # PC 꺼짐 의심: 신호 8분 전
             MODE['sess']='old';P.evaluate('()=>{SS.j=null;ssLoad()}');P.wait_for_selector('#wsess .spcoff',timeout=8000)
             t=P.inner_text('#wsess .spcoff')

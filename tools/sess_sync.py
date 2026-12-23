@@ -1,5 +1,6 @@
 """sess_sync.py — PC 의 Claude Code 작업 창 상태를 lux 작업 현황판(작업 창 칸)에 올린다. 설계: E:\\md\\lux\\20261223_작업창_현황_전.md
-- 읽는 것: ~/.claude/sessions/*.json 만(.key 등 다른 파일은 열지 않음), projects/<폴더>/<세션>/subagents/*.meta.json 의 시각만.
+- 읽는 것: ~/.claude/sessions/*.json 만(.key 등 다른 파일은 열지 않음). 움직임은 projects/<폴더>/<세션>/ 과 memory/ 파일의 시각(열지 않음)
+  + 창 프로세스의 CPU 사용 시간으로 본다(세션 파일 시각은 일이 시작·끝날 때만 바뀌어, 긴 일이 "멈춤 의심"으로 잘못 보이지 않게).
 - 올리는 것: 프로젝트·창 이름·상태·시각뿐. 세션 번호는 sha256 앞 12자. 경로·pid·계정 번호·대화 글은 올리지 않는다.
 - 서버 길: public.lux_sess_put(gate, rows) — 60초마다(바뀐 것 없어도: PC 살아 있음 신호).
 - gate 값은 어디에도 찍지 않는다. 공개 키만 쓴다.
@@ -70,18 +71,72 @@ def alive(pid):
         k.CloseHandle(h)
 
 
+SCAN_MAX = 3000          # 한 창에서 시각을 볼 파일 수 상한(느려지지 않게)
+
+
 def last_act(sid, cwd):
-    """하위 에이전트 meta 파일 시각 가운데 가장 최근(ms). 없으면 0"""
+    """그 창이 마지막으로 파일을 바꾼 시각(ms). 파일은 열지 않고 시각만 본다. 없으면 0
+    - projects/<폴더>/<세션>/ 아래 전부(하위 에이전트·도구 결과 등)
+    - projects/<폴더>/<세션>.jsonl, projects/<폴더>/memory/ (같은 폴더의 다른 창과 겹칠 수 있음 → 멈춤을 늦게 잡는 쪽)"""
     if not sid:
         return 0
     slug = re.sub(r'[^A-Za-z0-9]', '-', str(cwd or ''))
-    best = 0
-    for p in glob.glob(os.path.join(HOME, 'projects', slug, str(sid), 'subagents', '*.meta.json')):
+    base = os.path.join(HOME, 'projects', slug)
+    best, n = 0, 0
+    paths = [os.path.join(base, str(sid) + '.jsonl')]
+    for d in (os.path.join(base, str(sid)), os.path.join(base, 'memory')):
+        for root, _dirs, files in os.walk(d):
+            for f in files:
+                paths.append(os.path.join(root, f))
+                n += 1
+                if n >= SCAN_MAX:
+                    break
+            if n >= SCAN_MAX:
+                break
+    for p in paths:
         try:
             best = max(best, int(os.path.getmtime(p) * 1000))
         except OSError:
             pass
     return best
+
+
+CPU_MIN = 0.2            # 1분에 CPU 0.2초 넘게 쓰면 "움직임"(12-23 실측: 쉬는 창 0.11~0.12초, 일하는 창 0.3~0.5초)
+_cpu = {}                # pid → (CPU 초, 잰 시각 ms)
+
+
+def cpu_sec(pid):
+    """pid 가 지금까지 쓴 CPU 초(Windows). 못 재면 None"""
+    if os.name != 'nt':
+        return None
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return None
+    k = ctypes.windll.kernel32
+    h = k.OpenProcess(0x1000, False, pid)
+    if not h:
+        return None
+    try:
+        a, b, c, d = (ctypes.c_ulonglong() for _ in range(4))
+        if not k.GetProcessTimes(h, ctypes.byref(a), ctypes.byref(b), ctypes.byref(c), ctypes.byref(d)):
+            return None
+        return (c.value + d.value) / 1e7
+    finally:
+        k.CloseHandle(h)
+
+
+def cpu_act(pid, now_ms):
+    """지난번에 잰 뒤로 CPU 를 꽤 썼으면 now_ms, 아니면 0. 처음 잴 때는 0"""
+    c = cpu_sec(pid)
+    if c is None:
+        return 0
+    prev = _cpu.get(pid)
+    _cpu[pid] = (c, now_ms)
+    if not prev or now_ms <= prev[1]:
+        return 0
+    need = CPU_MIN * max(1.0, (now_ms - prev[1]) / 60000.0)
+    return now_ms if c - prev[0] >= need else 0
 
 
 def collect(now_ms=None):
@@ -108,7 +163,7 @@ def collect(now_ms=None):
         if not live and now_ms - seen > GONE_MS:
             continue
         sid = j.get('sessionId')
-        act = max(st_at, last_act(sid, j.get('cwd')))
+        act = max(st_at, last_act(sid, j.get('cwd')), cpu_act(j.get('pid'), now_ms) if live else 0)
         rows.append({'k': hashlib.sha256(('lux-sess:' + str(sid or p)).encode()).hexdigest()[:12],
                      'project': project(j.get('cwd')), 'name': clean(j.get('name') or 'claude'),
                      'st': st, 'st_at': st_at, 'act_at': act})

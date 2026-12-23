@@ -39,7 +39,7 @@ nav.admenu button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
 .srow.s-work{border-left-color:#2f4fd8}.srow.s-stuck{border-left-color:#f6465d;background:#fff1f2}.srow.s-ask{border-left-color:#c77700}.srow.s-idle{border-left-color:#0f9d58}.srow.s-gone{opacity:.55}
 .shead{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.stag{font-size:11px;background:#eef1f8;border-radius:4px;padding:1px 6px;color:#3a4458}.sst{margin-left:auto;font-size:12px;font-weight:700}
 .s-work .sst{color:#2f4fd8}.s-stuck .sst{color:#f6465d}.s-ask .sst{color:#c77700}.s-idle .sst{color:#0f9d58}.s-gone .sst{color:#8a93a6}
-.srow .mut{font-size:12px;white-space:pre-wrap}.sdo{border-top:1px dashed #e3e7ef;margin-top:6px;padding-top:6px}.sdo b{font-size:13px}.sdo .wstk{display:inline;color:#f6465d;font-size:12px}.sold{opacity:.5}
+.srow .mut{font-size:12px;white-space:pre-wrap}.sdo{border-top:1px dashed #e3e7ef;margin-top:6px;padding-top:6px}.sdo b{font-size:13px}.sdo .wstk{display:inline;color:#f6465d;font-size:12px}.sold{opacity:.5}.stg{font-size:12px;margin-top:6px}.stgf{color:#f6465d;font-weight:700}
 .wmore{width:100%;font-size:13px;padding:6px;background:#fff;color:#2f4fd8;border:1px dashed #2f4fd8;border-radius:8px}
 </style></head>
 <body class="lock">
@@ -518,6 +518,8 @@ function ssDraw(){const el=$('wsess');if(!el)return;
     else{const ns=ws.filter(x=>wsSt(x)==='now'||wsSt(x)==='doing');more=ns.length?ns.map(x=>`<div class="sdo"><b>${E(x.title)}</b>${x.note?`<div class="mut">${E(wsTail(x.note))}</div>`:''}<div class="mut">${wsUpd(x)}</div></div>`).join(''):'<div class="mut">현황판에 "작업 중" 줄이 없습니다.</div>'}}
    return`<div class="srow s-${r.kind}" data-sk="${E(key)}"><div class="shead"><span class="stag">${E(SPN[r.project]||r.project)}</span><b>${E(r.name)}</b><span class="sst">${SSK[r.kind]}</span></div><div class="mut">${[dur,act].filter(Boolean).join(' · ')}</div>${more}</div>`}).join(''):'<div class="mut">열린 작업 창이 없습니다.</div>')+'</div>';
  if(j.bad)h+=`<div class="mut">세션 파일 읽기 실패 ${Number(j.bad)}개</div>`;
+ if(j.tg&&typeof j.tg==='object'){const g=j.tg,lm=g.last?ssMin(new Date(g.last).getTime(),now):null;   /* lux_24 뒤에만 옴 */
+  h+=`<div class="stg mut" id="stg">텔레그램 알림: ${g.on?'켜짐':'꺼짐(토큰을 넣으면 켜집니다)'}${g.on?' · 마지막 보냄 '+(lm===null?'아직 없음':ssAgo(lm)+' 전'):''}${Number(g.wait)>0?` · 보낼 것 ${Number(g.wait)}`:''}${Number(g.fail)>0?` · <span class="stgf">보내기 실패 ${Number(g.fail)}</span>`:''}</div>`}
  el.innerHTML=h}
 async function ssPeek(p){if(WS.rows[p]||SS['peek_'+p])return;SS['peek_'+p]=1;
  try{const j=await wsRpc('work_status_list',{p_project:p});if(Array.isArray(j))WS.rows[p]=j}catch(e){}finally{SS['peek_'+p]=0}ssDraw()}
