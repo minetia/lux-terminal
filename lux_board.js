@@ -263,7 +263,7 @@
   function stuckWhy(r) {
     var m = sessMin(r.project);
     if (m == null) return '';
-    if (m <= STUCK_MIN) return '작업 창은 ' + ago(m) + '에 움직였습니다 — 이 줄 기록만 늦습니다.';
+    if (m <= STUCK_MIN) return '작업 창은 ' + (m < 1 ? '방금' : ago(m) + '에') + ' 움직였습니다 — 이 줄 기록만 늦습니다.';
     return '작업 창도 ' + ago(m) + '부터 조용합니다.';
   }
   function detail(r, data) {

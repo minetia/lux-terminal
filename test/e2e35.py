@@ -54,9 +54,9 @@ ROWS = [
     {'id': 7, 'project': 'lux', 'status': 'wait', 'title': '묶음 SQL', 'owner': 'batch', 'updated_at': NOW - 20 * M},
     {'id': 8, 'project': 'lux', 'status': 'done', 'title': '끝난 줄', 'owner': 'ai', 'updated_at': NOW - 20 * M, 'done_at': NOW - 20 * M},
 ]
-# 작업 창: lux 는 2분 전 움직임, btc 는 3시간 전
+# 작업 창: lux 는 방금(20초 전) 움직임, btc 는 3시간 전
 SESS = {'ok': True, 'now': NOW, 'rows': [
-    {'project': 'lux', 'st': 'busy', 'act_at': NOW - 2 * M},
+    {'project': 'lux', 'st': 'busy', 'act_at': NOW - 20000},
     {'project': 'btc', 'st': 'idle', 'act_at': NOW - 180 * M}]}
 HTML = ('<!doctype html><html><head><meta charset="utf-8"></head><body><div id="wbox"><div id="wchips"></div><div id="wpsum"></div><div id="wpf"></div><div id="wst"></div>'
         '<div id="wtop"></div><div id="wsess"></div><div id="wlay"><div id="wgrid"></div><aside id="wdet" hidden></aside></div></div></body></html>')
@@ -96,7 +96,7 @@ try:
         P.evaluate("([rows,now])=>LuxBoard.render(document,{rows,now,filter:'stuck',pf:'all'})", [ROWS, NOW])
         t4 = P.inner_text('#wgrid .wcard[data-id="4"]')
         t5 = P.inner_text('#wgrid .wcard[data-id="5"]')
-        ck('작업 창은 2분 전에 움직였습니다' in t4, 'lux 멈춤 의심 카드: 작업 창은 움직임 → 기록만 늦음: ' + t4.replace('\n', ' / '))
+        ck('작업 창은 방금 움직였습니다' in t4 and '방금에' not in t4, 'lux 멈춤 의심 카드: 작업 창은 움직임 → 기록만 늦음: ' + t4.replace('\n', ' / '))
         ck('작업 창도 3시간 0분 전부터 조용합니다' in t5, 'btc 멈춤 의심 카드: 작업 창도 조용함: ' + t5.replace('\n', ' / '))
         br.close()
 finally:
