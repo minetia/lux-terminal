@@ -54,27 +54,16 @@ def run():
             MODE['sess']='ok'
             P.goto(U+'admin.html');P.wait_for_timeout(1500)
             if P.is_visible('#pg'):P.fill('#pgp','7777');P.click('#pgf button');P.wait_for_timeout(3500)
-            P.evaluate("()=>document.querySelector('#admenu button[data-sec=\"work\"]').click()");P.wait_for_timeout(300);P.wait_for_function("document.querySelectorAll('#wsess .srow').length>0",timeout=10000)
-            box=P.eval_on_selector_all('#wsess .sbox','e=>e.map(x=>x.innerText.replace(/\\s+/g," "))')
-            ck(box==['1 일하는 중','1 멈춤 의심','1 확인 필요','1 끝남'],f'{tag}: 숫자 칸 {box}')
-            st=P.eval_on_selector_all('#wsess .srow','e=>e.map(x=>[x.className,x.innerText.replace(/\\s+/g," ")])')
-            stuck=[t for c,t in st if 's-stuck' in c]
-            ck(len(stuck)==1 and 'btc-pon-a9' in stuck[0] and '멈춤 의심' in stuck[0] and '1시간 15분째' in stuck[0] and '마지막 움직임 45분 전' in stuck[0],f'{tag}: 45분 움직임 없는 일하는 중 → 빨간 멈춤 의심·지속 시간 {stuck}')
-            w=[t for c,t in st if 's-work' in c]
-            ck(len(w)==1 and 'claude-33' in w[0] and '20분째' in w[0] and '마지막 움직임 2분 전' in w[0],f'{tag}: 일하는 중 줄 {w}')
-            ck(any('s-gone' in c and '닫힘' in t for c,t in st),f'{tag}: 닫힌 창은 흐리게 "닫힘"')
-            col=P.eval_on_selector('#wsess .srow.s-stuck','e=>getComputedStyle(e).borderLeftColor')
-            ck(col=='rgb(246, 70, 93)',f'{tag}: 멈춤 의심 줄 왼쪽 빨간 띠 {col}')
-            ck(not P.query_selector('#wsess .spcoff'),f'{tag}: 신호 1분 전이면 PC 꺼짐 띠 없음')
-            # 펼치기: btc 줄을 누르면 btc 현황판의 "작업 중" 줄
-            P.click('#wsess .srow.s-stuck');P.wait_for_function("document.querySelector('#wsess .srow.s-stuck .sdo')!==null",timeout=8000)
-            ex=P.inner_text('#wsess .srow.s-stuck')
-            ck('탐색지도 만들기' in ex and '[btc] 시작' in ex and '끝난 일' not in ex,f'{tag}: 펼치면 그 프로젝트의 지금 하는 중 줄')
+            P.evaluate("()=>document.querySelector('#admenu button[data-sec=\"work\"]').click()");P.wait_for_timeout(300);P.wait_for_function("document.getElementById('wsess').innerText.includes('PC')",timeout=10000)
+            # 주군 14:04Z: 작업 창 카드·숫자 칸 없앰. 상태는 한 줄 글자(PC 켜짐 · 마지막 움직임 LUX n분 전 · BTC n분 전)
+            sx=P.evaluate("()=>({srow:document.querySelectorAll('#wsess .srow').length,sbox:document.querySelectorAll('#wsess .sbox,#wsess .sboxes').length,t:document.getElementById('wsess').innerText.replace(/\\s+/g,' ').trim()})")
+            ck(sx['srow']==0 and sx['sbox']==0,f'{tag}: 작업 창 카드·숫자 칸 없음 {sx}')
+            ck(sx['t'].startswith('PC 켜짐') and '마지막 움직임 LUX 2분 전 · BTC 45분 전' in sx['t'],f'{tag}: 한 줄 글자 {sx["t"]!r}')
+            ck(P.evaluate("()=>document.getElementById('wsess').getBoundingClientRect().height")<=60,f'{tag}: 한 줄 높이')
+            ck(not P.query_selector('#wsess .spcoff'),f'{tag}: 신호 1분 전이면 PC 꺼짐 표시 없음')
             ov=P.evaluate('()=>document.documentElement.scrollWidth>innerWidth+1');ck(not ov,f'{tag}: 가로 넘침 없음')
             P.eval_on_selector('#wsess','e=>window.scrollTo(0,e.getBoundingClientRect().top+scrollY-170)');P.wait_for_timeout(300)
             P.screenshot(path=os.path.join(SHOTS,f'sess_{tag}.png'))
-            P.click('#wsess .srow.s-stuck');P.wait_for_timeout(200)
-            ck(not P.query_selector('#wsess .srow.s-stuck .sdo'),f'{tag}: 다시 누르면 접힘')
             # 텔레그램 알림 줄(lux_24 뒤에만): 없으면 안 보임 / 켜짐 / 꺼짐 / 실패
             ck(not P.query_selector('#stg'),f'{tag}: lux_24 전(tg 칸 없음)이면 알림 줄 없음')
             def tgline(mode):
@@ -87,7 +76,7 @@ def run():
             # PC 꺼짐 의심: 신호 8분 전
             MODE['sess']='old';P.evaluate('()=>{SS.j=null;ssLoad()}');P.wait_for_selector('#wsess .spcoff',timeout=8000)
             t=P.inner_text('#wsess .spcoff')
-            ck('PC 꺼짐 의심' in t and '8분 전' in t and P.query_selector('#wsess .sboxes.sold') is not None,f'{tag}: 신호 5분 넘게 끊기면 맨 위 빨간 띠, 아래 흐림 {t}')
+            ck('PC 꺼짐 의심' in t and '8분 전' in t and P.query_selector('#wsess .sline.soff') is not None,f'{tag}: 신호 5분 넘게 끊기면 빨간 PC 꺼짐 의심 글자 {t}')
             if tag=='phone':P.eval_on_selector('#wsess','e=>window.scrollTo(0,e.getBoundingClientRect().top+scrollY-170)');P.screenshot(path=os.path.join(SHOTS,'sess_pcoff_phone.png'))
             # 서버 준비 전(404)
             MODE['sess']='404';P.evaluate('()=>{SS.j=null;ssLoad()}');P.wait_for_function("document.getElementById('wsess').innerText.includes('서버 준비 전')",timeout=8000)

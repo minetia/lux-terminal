@@ -44,11 +44,19 @@ def rows(variant='normal'):
         R(35, 'btc', 'now', 'btc 지금 일(시작 시각 빈 줄)', 'ai', 2, ow=2, prio='mid'),
         R(36, 'lux', 'now', 'lux 지금 일', 'ai', 2, ow=2, prio='mid', started=20),
         R(37, 'lux', 'wait', '2단계 서버 이력(장부 오래된 기록)', 'ai', 115, ow=115),   # 등급 칸 비어 있음 → 자동
+        R(38, 'lux', 'doing', '멈춘 lux 일', 'ai', 90, ow=90, prio='low'),      # 멈춤 의심
+        R(39, 'btc', 'doing', '멈춘 btc 일', 'ai', 75, ow=75, prio='low'),      # 멈춤 의심
 
     ] + [R(40 + i, 'lux', 'doing', '카드 채우기 %d 번째 일 제목 조금 길게' % i, 'ai', 5 + i, ow=5 + i, prio='low') for i in range(8)]
 
 
 T.board_rows = rows
+# 주군 사진(13:40Z)과 같은 모양: 창은 끝남인데 그 프로젝트 줄은 멈춤 의심
+T.SESS = lambda: {'ok': True, 'now': T.iso(0), 'beat': T.iso(1), 'bad': 0, 'rows': [
+    {'project': 'btc', 'name': 'btc-pon-1c', 'st': 'idle', 'st_at': T.ms(2880), 'act_at': T.ms(44)},
+    {'project': 'btc', 'name': 'btc-pon-a9', 'st': 'work', 'st_at': T.ms(175), 'act_at': T.ms(0)},
+    {'project': 'lux', 'name': 'claude-21', 'st': 'idle', 'st_at': T.ms(900), 'act_at': T.ms(600)},
+    {'project': 'lux', 'name': 'claude-33', 'st': 'idle', 'st_at': T.ms(60), 'act_at': T.ms(3)}]}
 
 CARDW = "()=>[...document.querySelectorAll('#wgrid .wcard')].map(e=>Math.round(e.getBoundingClientRect().width))"
 COLS = "()=>getComputedStyle(document.getElementById('wgrid')).gridTemplateColumns.split(' ').length"
@@ -101,14 +109,14 @@ def pc(P):
     P.set_viewport_size({'width': 1280, 'height': 900})
     P.wait_for_timeout(300)
     common(P, 'pc')
+    guard('pc 작업 창', lambda: sess(P, 'pc'))
 
 
 def common(P, tag):
     T.to_work(P)
     close_det(P)
     # 빈 값 숨김
-    top = P.inner_text('#wtop')
-    ck('기록 없음' not in top and 'btc 지금 일' in top, f'{tag}: 지금 하는 작업 칸에 "시작 시각 기록 없음" 같은 빈 값 없음 {top!r}')
+
     open_card(P, 31)
     dt = P.inner_text('#wdet')
     ck('시작 시각 기록 없음' not in dt and '\n시작 ' not in dt, f'{tag}: 상세에 빈 시작 칸이 안 보임')
@@ -134,7 +142,41 @@ def common(P, tag):
     close_det(P)
 
 
+def sess(P, tag):
+    """주군 14:04Z: 단추 줄 하나만. 작업 창 카드·숫자 칸·지금 하는 작업 칸 없음, 작업 창 상태는 한 줄 글자로. 숫자는 단추로만"""
+    T.to_work(P)
+    close_det(P)
+    P.wait_for_function("document.getElementById('wsess').innerText.includes('PC')", timeout=8000)
+    P.wait_for_timeout(300)
+    n = P.evaluate("()=>({srow:document.querySelectorAll('#wsess .srow').length,sbox:document.querySelectorAll('#wsess .sbox,#wsess .sboxes').length,topc:document.querySelectorAll('#wtop .wtopc').length})")
+    ck(n == {'srow': 0, 'sbox': 0, 'topc': 0}, f'{tag}: 작업 창 카드·숫자 칸·지금 하는 작업 칸 모두 없음 {n}')
+    line = P.inner_text('#wsess').replace('\n', ' ')
+    ck('PC 켜짐' in line and 'LUX 3분 전' in line and 'BTC 방금' in line and line.count('PC') == 1, f'{tag}: 작업 창 상태는 한 줄 글자 {line!r}')
+    hs = P.evaluate("()=>Math.round(document.getElementById('wsess').getBoundingClientRect().height)")
+    ck(hs <= 60, f'{tag}: 상태 글 줄 높이 작음 ({hs}px)')
+    chip = P.eval_on_selector('#wchips [data-chip="stuck"] b', 'e=>+e.textContent')
+    cards = P.eval_on_selector_all('#wgrid .wcard.stuck', 'e=>e.length')
+    ck(chip == cards == 2, f'{tag}: 멈춤 의심은 단추 숫자 {chip} = 빨간 카드 {cards}')
+    body = P.inner_text('#wbox')
+    ck(body.count('멈춤 의심') == 1 + cards, f'{tag}: "멈춤 의심" 글자는 단추 1 + 해당 카드에만 (전체 {body.count("멈춤 의심")})')
+    ys = P.evaluate("()=>['wchips','wpf','wre','wsess','wgrid'].map(i=>Math.round(document.getElementById(i).getBoundingClientRect().top))")
+    ck(ys[0] < ys[3] and ys[1] < ys[3] and ys[2] <= ys[3] and ys[3] < ys[4], f'{tag}: 단추 줄 → 상태 한 줄 → 카드 차례 {ys}')
+    hy = P.evaluate("()=>{const h=document.querySelector('#wbox h2').getBoundingClientRect().bottom,c=document.getElementById('wchips').getBoundingClientRect().top;return c-h}")
+    ck(0 <= hy < 40, f'{tag}: 단추 줄이 "작업 현황" 제목 바로 밑 (간격 {hy:.0f})')
+    # 단추로 걸러보기: 멈춤 의심 + LUX → 멈춘 lux 일 하나
+    P.evaluate("document.querySelector('#wchips [data-chip=\"stuck\"]').click()")
+    P.evaluate("document.querySelector('#wpf [data-pf=\"lux\"]').click()")
+    P.wait_for_timeout(250)
+    ids = P.evaluate(T.IDS)
+    ck(ids == [38], f'{tag}: [멈춤 의심]+[LUX] → 그 줄만 {ids}')
+    T.scroll_to(P, '#wbox', 10)
+    P.screenshot(path=os.path.join(T.SHOTS, 'fix_one_row_%s.png' % tag))
+    P.evaluate("document.querySelector('#wchips [data-chip=\"all\"]').click()")
+    P.evaluate("document.querySelector('#wpf [data-pf=\"all\"]').click()")
+    P.wait_for_timeout(200)
+
 def phone(P):
+    guard('phone 작업 창', lambda: sess(P, 'phone'))
     T.to_work(P)
     open_card(P, 31)
     d = P.evaluate(DET)

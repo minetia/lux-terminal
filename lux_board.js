@@ -177,6 +177,8 @@
     var box = q(rootEl, 'wtop'); if (!box) return;
     clear(box);
     if (fallback) box.appendChild(el('div', 'wband', '서버 준비 전 — 차례·우선순위는 추정입니다(lux_26 적용 뒤 정확해집니다).'));
+    /* 주군 14:04Z "너무 중복": 지금 하는 작업 두 칸은 카드와 같은 내용이라 그리지 않는다(띠만). 아래는 B.topCards 가 true 일 때만 */
+    if (!B.topCards) return;
     var g = el('div', 'wtopg');
     ['lux', 'btc'].forEach(function (p) {
       var r = top(rows, p), c = el('div', 'wtopc' + (r && r.stage === 'stuck' ? ' stuck' : ''));
@@ -338,7 +340,10 @@
     if (!B.last) return null;
     var d = {}; for (var k in B.last) d[k] = B.last[k];
     d.now = now_();
-    return render(document, d);
+    var out = render(document, d);
+    /* 작업 창 칸(admin.html ssDraw)도 같은 줄·같은 걸러보기로 다시 그려 숫자를 맞춘다 */
+    if (B.ctx && typeof B.ctx.ssDraw === 'function') try { B.ctx.ssDraw(); } catch (e) { }
+    return out;
   }
   function setSt(t) { var s = B.ctx && B.ctx.$ ? B.ctx.$('wst') : document.getElementById('wst'); if (s) s.textContent = t; }
   function toast(t) {

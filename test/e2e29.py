@@ -361,18 +361,16 @@ def work_checks(P, tag):
         t = P.inner_text(f'#wgrid .wcard[data-id="{i}"]')
         auto[i] = ('자동' in t) and (want in t) and (re.search(r'p-(high|mid|low)', P.get_attribute(f'#wgrid .wcard[data-id="{i}"]', 'class')).group(1) == {'상': 'high', '중': 'mid', '하': 'low'}[want])
     ck(all(auto.values()), f'{tag}: 등급이 비어 있으면 자동 기준(보안 구멍→중(낱말은 중까지), 신호 연구→중, 그 밖→하) + "자동" 까닭 {auto}')
-    # 6) 지금 하는 중 두 칸
-    tops = P.eval_on_selector_all('#wtop .wtopc', 'e=>e.map(x=>x.innerText.replace(/\\s+/g," "))')
-    ck(len(tops) == 2 and 'LUX' in tops[0] and '12시 묶음 적용' in tops[0] and '언제부터' in tops[0] and '마지막 움직임' in tops[0] and 'BTC' in tops[1] and 'btc 지금 일' in tops[1] and '멈춤 의심' not in ''.join(tops), f'{tag}: LUX·BTC 지금 하는 작업 두 칸 {tops}')
+    # 6) 주군 14:04Z "너무 중복": 지금 하는 작업 두 칸 없음(같은 줄이 카드에 있음). 50분 멈춘 now 줄은 카드에서 멈춤 의심
+    ck(P.eval_on_selector_all('#wtop .wtopc', 'e=>e.length') == 0, f'{tag}: 지금 하는 작업 두 칸 없음')
     MODE['board'] = 'top'
     P.click('#wre')
-    P.wait_for_function("document.querySelector('#wtop').innerText.includes('지금 하는 일 없음')", timeout=8000)
-    tops = P.eval_on_selector_all('#wtop .wtopc', 'e=>e.map(x=>x.innerText.replace(/\\s+/g," "))')
-    stk = P.evaluate("()=>{const e=document.querySelector('#wtop .wstk');return e?getComputedStyle(e).color:null}")
-    ck(len(tops) == 2 and '12시 묶음 적용' in tops[0] and '멈춤 의심' in tops[0] and stk == 'rgb(246, 70, 93)' and '지금 하는 일 없음' in tops[1], f'{tag}: 50분 안 움직인 지금 일은 빨간 멈춤 의심, 일 없는 쪽은 "지금 하는 일 없음" {tops} {stk}')
+    P.wait_for_function("document.querySelectorAll('#wgrid .wcard').length===2", timeout=8000)
+    c14 = P.evaluate("()=>{const e=document.querySelector('#wgrid .wcard[data-id=\"14\"]');return e?[e.className,e.innerText]:null}")
+    ck(c14 and 'stuck' in c14[0] and '멈춤 의심' in c14[1], f'{tag}: 50분 안 움직인 지금 일은 카드에서 빨간 멈춤 의심 {c14}')
     MODE['board'] = 'ok'
     P.click('#wre')
-    P.wait_for_function("document.querySelector('#wtop').innerText.includes('btc 지금 일')", timeout=8000)
+    P.wait_for_function("document.querySelectorAll('#wgrid .wcard').length===14", timeout=8000)
     # 7) 카드엔 긴 기록 없음
     gt = P.inner_text('#wgrid')
     ck(NOTE_MARK not in gt and all('note' not in r for r in board_rows()), f'{tag}: 카드 글에 긴 기록이 없음(목록 자료에 note 없음)')
@@ -433,11 +431,10 @@ def work_checks(P, tag):
     MODE['prio'] = 'ok'
     if P.query_selector('#wdet [data-close]') and P.is_visible('#wdet'):
         P.click('#wdet [data-close]')
-    # 12) 작업 창 보존
-    P.wait_for_function("document.querySelectorAll('#wsess .srow').length>0", timeout=8000)
-    box4 = P.eval_on_selector_all('#wsess .sbox', 'e=>e.map(x=>x.innerText.replace(/\\s+/g," "))')
-    ck(box4 == ['1 일하는 중', '1 멈춤 의심', '1 확인 필요', '1 끝남'], f'{tag}: 작업 창 숫자 칸 그대로 {box4}')
-    ck(P.eval_on_selector_all('#wsess .srow', 'e=>e.length') == 5, f'{tag}: 작업 창 줄 5개 그대로')
+    # 12) 작업 창: 카드·숫자 칸 없이 한 줄 글자(주군 14:04Z)
+    P.wait_for_function("document.getElementById('wsess').innerText.includes('PC')", timeout=8000)
+    sx = P.evaluate("()=>({srow:document.querySelectorAll('#wsess .srow').length,sbox:document.querySelectorAll('#wsess .sbox,#wsess .sboxes').length,t:document.getElementById('wsess').innerText.replace(/\\s+/g,' ')})")
+    ck(sx['srow'] == 0 and sx['sbox'] == 0 and 'PC 켜짐' in sx['t'] and 'LUX 2분 전' in sx['t'] and 'BTC 45분 전' in sx['t'], f'{tag}: 작업 창은 한 줄 글자만 {sx}')
     # 17) gofoint 칸
     bk = open('E:/md/lux/backup_20261223/admin.html.5c5c841', encoding='utf-8').read().split('\n')
     cur = open(os.path.join(ROOT, 'admin.html'), encoding='utf-8').read().split('\n')

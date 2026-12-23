@@ -47,8 +47,8 @@ def run():
             P.click('#wpf [data-pf="lux"]');P.wait_for_timeout(200)
             cards=P.inner_text('#wgrid');top=P.inner_text('#wtop')
             ck('2단계 서버 이력' in cards and '12시 묶음' in cards,f'{tag}/lux: 카드에 now·doing(시작 시각 없음) 둘 다 보임')
-            tl=[x for x in P.eval_on_selector_all('#wtop .wtopc','e=>e.map(x=>x.innerText.replace(/\\s+/g," "))') if 'LUX' in x]
-            ck(len(tl)==1 and '12시 묶음' in tl[0] and '마지막 움직임: 2분 전' in tl[0],f'{tag}/lux: 지금 하는 작업 칸은 now 줄 + 마지막 움직임 2분 전 {tl}')
+            tl=P.eval_on_selector_all('#wtop .wtopc','e=>e.length')   # 주군 14:04Z: 지금 하는 작업 칸 없앰(카드와 중복)
+            ck(tl==0,f'{tag}/lux: 지금 하는 작업 칸 없음(같은 줄은 카드에만) {tl}')
             ck('마지막 움직임 5분 전' in cards and '마지막 움직임 2분 전' in cards,f'{tag}/lux: 카드마다 마지막 움직임 n분 전')
             ck('멈춤 의심' not in cards and 'wstk' not in P.inner_html('#wtop'),f'{tag}/lux: 30분 안이면 멈춤 의심 없음')
             c60=P.inner_text('#wgrid .wcard[data-id="60"]');k60=P.get_attribute('#wgrid .wcard[data-id="60"]','class')
