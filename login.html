@@ -30,16 +30,6 @@
 <p id="rmsg" style="min-height:1.2em;font-size:13px;margin:6px 0 0"></p>
 </div>
 </details>
-<details class="card" id="rcv" style="margin-top:4px">
-<summary style="cursor:pointer;font-size:13px;color:var(--mut)">관리자 복구 코드로 복구</summary>
-<div style="margin-top:8px">
-<p class="mut" style="font-size:12px;margin:0 0 8px">비밀번호 변경 시 발급된 복구 코드를 입력하면 비밀번호가 0000으로 초기화됩니다. 복구 코드는 한 번만 쓸 수 있습니다. 복구 후 관리자 화면에서 반드시 새 비밀번호로 바꾸세요.</p>
-<input id="rcc" placeholder="관리자 회원 코드 (예: L003)" maxlength="8" autocomplete="off" style="margin-bottom:6px">
-<input id="rck" placeholder="복구 코드 (8자리)" maxlength="12" autocomplete="off" style="text-transform:uppercase;margin-bottom:6px">
-<button type="button" id="rce" class="full">복구 코드로 복구</button>
-<p id="rcmsg" style="min-height:1.2em;font-size:13px;margin:6px 0 0"></p>
-</div>
-</details>
 </div></main><div id="toast" hidden></div>
 <script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0572aa71"></script><script src="lux_auth.js?v=1451905e"></script>
 <script>
@@ -76,22 +66,8 @@ $('mfa').onsubmit=async e=>{e.preventDefault();const c=$('otp').value.trim();
 $('f').onsubmit=async e=>{e.preventDefault();$('err').textContent='';$('go').disabled=true;
  try{if(!app.S)await app.boot();await app.sync();const id=await Lux.login(app.S,$('c').value,$('p').value);LuxStore.login.set(id);location.replace('main.html')}
  catch(x){$('err').textContent=x.message;$('p').value=''}finally{$('go').disabled=false}};
-async function sha256Hex(t){const b=new TextEncoder().encode(t),d=await crypto.subtle.digest('SHA-256',b);return Array.from(new Uint8Array(d)).map(x=>x.toString(16).padStart(2,'0')).join('')}
-$('rce').onclick=async()=>{
- const c=($('rcc').value||$('c').value).trim().toUpperCase();
- const k=$('rck').value.trim().toUpperCase();
- $('rcmsg').textContent='';
- if(!c||!k){$('rcmsg').textContent='회원 코드와 복구 코드를 모두 입력해 주세요.';return}
- if(!app.S)await app.boot();
- const m=app.S.members.find(x=>x.code===c);
- if(!m){$('rcmsg').textContent='해당 회원 코드를 찾을 수 없습니다.';return}
- const stored=localStorage.getItem('lux_rc_'+m.id);
- if(!stored){$('rcmsg').textContent='이 회원의 복구 코드가 없습니다.';return}
- const h=await sha256Hex(k);
- if(h!==stored){$('rcmsg').textContent='복구 코드가 맞지 않습니다.';return}
- const done=await app.run(s=>{delete s.pin[m.id]},'');
- if(done){localStorage.removeItem('lux_rc_'+m.id);localStorage.setItem('lux_rc_ok_'+m.id,'1');$('rcmsg').textContent='복구했습니다. 관리자 화면에서 새 비밀번호를 설정하세요. 이번 한 번만 0000으로 들어갈 수 있습니다.'}
- else{$('rcmsg').textContent='복구하지 못했습니다. 다시 시도해 주세요.'}};
+/* 관리자 복구 코드 칸은 없앰(12-23: 관리자 복구는 구글 계정). 예전에 만든 복구 코드 흔적(lux_rc_<번호>, lux_rc_ok_<번호>)만 지운다 */
+try{for(const k of Object.keys(localStorage))if(/^lux_rc_(ok_)?\d+$/.test(k))localStorage.removeItem(k)}catch(e){}
 $('rb').onclick=async()=>{
  const c=($('rc').value||$('c').value).trim().toUpperCase();$('rmsg').textContent='';
  if(!c){$('rmsg').textContent='회원 코드를 입력해 주세요.';return}

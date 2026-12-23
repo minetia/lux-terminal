@@ -1,5 +1,5 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import luxskip
-"""로그인 e2e: L001 처음 상태(0000) / 저장된 비밀번호 / PIN 초기화·복구 보안"""
+"""로그인 e2e: L001 처음 상태(0000) / 저장된 비밀번호 / PIN 초기화 / 관리자 복구 코드 없음(12-23: 관리자 복구는 구글 계정)"""
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/';bad=0;skip=0
 def ok(c,m):
@@ -32,9 +32,13 @@ with sync_playwright() as p:
     ok(not P.is_hidden('#pg'),'처음 상태 admin → #pg 표시 (PIN 변경 강제)')
     P.fill('#pgp','7777');P.click('#pgf button');P.wait_for_selector('#ml tr',timeout=6000)
     ok(True,'PIN 7777로 변경 → admin 열림')
-    # 복구 코드 해시가 localStorage에 저장됐는지 확인
-    rc_hash=P.evaluate("localStorage.getItem('lux_rc_1')")
-    ok(rc_hash is not None and len(rc_hash)==64,'PIN 변경 후 복구 코드 해시가 localStorage에 저장됨')
+    # 복구 코드는 더 발급하지 않음(저장도, 창도 없음) — 발급 길: 회원·지갑 탭 [시험 비밀번호 저장](#pf)에서 자기 비밀번호를 바꿀 때
+    P.evaluate("()=>{const b=document.querySelector('[data-sec=member]');if(b)b.click()}")
+    P.wait_for_selector('#pf',timeout=4000);P.select_option('#pm','1');P.fill('#pp','7777');P.evaluate("document.getElementById('pf').requestSubmit()")
+    P.wait_for_timeout(1200)
+    ok(P.evaluate("localStorage.getItem('lux_rc_1')") is None,'PIN 변경 후 복구 코드를 만들지 않음(lux_rc_ 없음)')
+    ok(not P.evaluate("document.body.innerText.includes('복구 코드')"),'관리자 화면에 "복구 코드" 창·글 없음')
+    P.evaluate("()=>{for(const d of document.querySelectorAll('body>div'))if(d.style.position==='fixed'&&d.innerText.includes('복구 코드'))d.remove()}")   # (고치기 전) 창이 다음 클릭을 막지 않게
 
     # 3. 저장 PIN(7777) 로그인 성공
     P2=cx.new_page()
@@ -53,18 +57,18 @@ with sync_playwright() as p:
     ok('맞지 않습니다' in P2.inner_text('#err'),'저장 PIN 있을 때 L001+0000 → 거부: '+P2.inner_text('#err'))
     ok('login.html' in P2.url,'0000 거부 후 login.html에 머묾')
 
-    # 5. 로그아웃 상태에서 공개 초기화 칸 없음 (보안: rst 없음, rcv만 있음)
-    ok(P2.query_selector('#rst') is None,'login.html에 공개 초기화 칸(#rst) 없음 — 보안 확인')
-    ok(P2.query_selector('#rcv') is not None,'login.html에 복구 코드 UI(#rcv) 있음')
+    # 5. 로그인 첫 화면에 관리자 복구 코드 칸 없음
+    ok(P2.query_selector('#rcv') is None and P2.query_selector('#rck') is None and P2.query_selector('#rce') is None,'login.html에 관리자 복구 코드 칸(#rcv) 없음')
+    ok('복구 코드' not in P2.inner_text('body'),'login.html 글에 "복구 코드" 없음')
+    # 공개 0000 초기화 칸(#rst)은 12-21 주군 결정으로 넣은 것 — 관리자 막기는 주군 결정 대기라 여기서 판정하지 않음
+    print('보류: #rst(0000 초기화 칸) '+('있음' if P2.query_selector('#rst') else '없음')+' — 주군 결정 대기',flush=True)
 
-    # 6. 복구 코드 없이 복구 시도 → 오류 메시지 (복구 코드 삭제 후)
-    P2.evaluate("localStorage.removeItem('lux_rc_1')")
-    P2.evaluate("document.getElementById('rcv').open=true")
-    P2.wait_for_selector('#rce',state='visible',timeout=2000)
-    P2.fill('#rcc','L001');P2.fill('#rck','WRONGCODE');P2.click('#rce')
-    P2.wait_for_function("document.querySelector('#rcmsg').innerText.length>0",timeout=4000)
-    rcmsg=P2.inner_text('#rcmsg')
-    ok('복구 코드가 없습니다' in rcmsg,'복구 코드 없을 때 오류 메시지: '+rcmsg)
+    # 6. 예전에 만든 복구 코드 흔적(lux_rc_·lux_rc_ok_)은 로그인 화면을 열면 지움(다른 lux_ 키는 그대로)
+    P2.evaluate("()=>{localStorage.setItem('lux_rc_1','ab'.repeat(32));localStorage.setItem('lux_rc_ok_1','1');localStorage.setItem('lux_keep_x','1')}")
+    P2.goto(U+'login.html');P2.wait_for_selector('#c',timeout=4000);P2.wait_for_timeout(300)
+    ks=P2.evaluate("Object.keys(localStorage)")
+    ok(not any(k.startswith('lux_rc_') for k in ks) and 'lux_keep_x' in ks and 'lux_terminal_v1' in ks,'옛 복구 코드 흔적만 지움(장부·다른 키 그대로)')
+    P2.evaluate("localStorage.removeItem('lux_keep_x')")
 
     # 7. 관리자 화면에서 회원 PIN 초기화 (admin #prinitb)
     P.evaluate("()=>{document.querySelector('[data-sec=member]')&&document.querySelector('[data-sec=member]').click()}")
@@ -83,42 +87,6 @@ with sync_playwright() as p:
     P2.fill('#c','L001');P2.fill('#p','0000');P2.click('#go')
     P2.wait_for_function("location.pathname.endsWith('main.html')",timeout=6000)
     ok('main.html' in P2.url,'admin 초기화 후 L001 + 0000 → 로그인 성공')
-
-    # 9. 복구 코드 복구: 틀린 코드 거부 → 맞는 코드 성공
-    # 테스트용 복구 코드를 localStorage에 직접 등록
-    P2.evaluate("LuxStore.login.clear()")
-    P2.evaluate("id=>sessionStorage.setItem('lux_login',JSON.stringify({id,at:Date.now()}))",1)
-    P2.goto(U+'admin.html')
-    P2.wait_for_function("document.querySelector('#ml tr')||!document.getElementById('pg').hidden",timeout=6000)
-    if not P2.is_hidden('#pg'):
-        P2.fill('#pgp','8888');P2.click('#pgf button');P2.wait_for_selector('#ml tr',timeout=6000)
-    # sha256('LUXTEST1') 계산 후 localStorage에 저장
-    test_hash=P2.evaluate("async()=>{const b=new TextEncoder().encode('LUXTEST1'),d=await crypto.subtle.digest('SHA-256',b);return Array.from(new Uint8Array(d)).map(x=>x.toString(16).padStart(2,'0')).join('')}")
-    P2.evaluate("h=>localStorage.setItem('lux_rc_1',h)",test_hash)
-    P2.evaluate("LuxStore.login.clear()")
-    P2.goto(U+'login.html')
-    P2.wait_for_selector('#rcv',timeout=4000)
-    P2.evaluate("document.getElementById('rcv').open=true")
-    # 틀린 코드 먼저
-    P2.fill('#rcc','L001');P2.fill('#rck','WRONGCODE');P2.click('#rce')
-    P2.wait_for_function("document.querySelector('#rcmsg').innerText.length>0",timeout=4000)
-    ok('맞지 않습니다' in P2.inner_text('#rcmsg'),'복구 코드 틀린 코드 → 거부: '+P2.inner_text('#rcmsg'))
-    # 맞는 코드
-    P2.fill('#rck','LUXTEST1');P2.click('#rce')
-    P2.wait_for_function("document.querySelector('#rcmsg').innerText.includes('복구했습니다')",timeout=4000)
-    ok('복구했습니다' in P2.inner_text('#rcmsg'),'복구 코드 맞는 코드 → 복구 성공: '+P2.inner_text('#rcmsg'))
-    # 복구 후 0000 로그인 가능
-    P2.fill('#p','0000');P2.click('#go')
-    P2.wait_for_function("location.pathname.endsWith('main.html')",timeout=6000)
-    ok('main.html' in P2.url,'복구 코드 복구 후 L001 + 0000 → 로그인 성공')
-    # 복구 코드는 한 번만: 다시 쓰면 없다고 나와야 함
-    P2.evaluate("LuxStore.login.clear()")
-    P2.goto(U+'login.html')
-    P2.wait_for_selector('#rcv',timeout=4000)
-    P2.evaluate("document.getElementById('rcv').open=true")
-    P2.fill('#rcc','L001');P2.fill('#rck','LUXTEST1');P2.click('#rce')
-    P2.wait_for_function("document.querySelector('#rcmsg').innerText.length>0",timeout=4000)
-    ok('없습니다' in P2.inner_text('#rcmsg'),'복구 코드 한 번 쓰면 무효화: '+P2.inner_text('#rcmsg'))
 
     b.close()
 
