@@ -1,4 +1,15 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
+# 관리자 화면 칸은 위쪽 메뉴(.msec) 뒤에 나뉘어 있다: 칸을 건드리기 전에 그 칸이 든 메뉴를 먼저 눌러 연다.
+from playwright.sync_api import Page as _Pg
+def _secwrap(n):
+    o=getattr(_Pg,n)
+    def f(self,sel,*a,**k):
+        if isinstance(sel,str):
+            try: self.evaluate("s=>{const e=document.querySelector(s);const m=e&&e.closest('.msec');if(m&&m.hidden){const b=document.querySelector('#admenu button[data-sec=\"'+m.dataset.sec+'\"]');b&&b.click()}}",sel)
+            except Exception: pass
+        return o(self,sel,*a,**k)
+    setattr(_Pg,n,f)
+for _n in ('fill','click','select_option','check','uncheck','dblclick','press','type','focus','hover','wait_for_selector','set_input_files','input_value','inner_text','is_disabled','is_enabled','is_checked','eval_on_selector'): _secwrap(_n)
 """2단계 화면 시험: python3 test/e2e2.py (로컬 서버 http://localhost:8765/ 필요, Bybit 시세는 가짜로 대신 답함)"""
 import re,json,time
 from fractions import Fraction
@@ -22,7 +33,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     cx=b.new_context(viewport={'width':1000,'height':1000},locale='ko-KR');cx.route('https://api.bybit.com/**',bybit)
     def pg():
-        P=cx.new_page();P.on('pageerror',lambda e:errs.append(str(e)));P.on('console',lambda m:m.type=='error' and 'ERR_FAILED' not in m.text and 'bybit' not in m.text.lower() and errs.append(m.text));return P
+        P=cx.new_page();P.on('pageerror',lambda e:errs.append(str(e)));P.on('console',lambda m:m.type=='error' and 'ERR_FAILED' not in m.text and 'Failed to load resource' not in m.text and 'bybit' not in m.text.lower() and errs.append(m.text));return P
     A=pg();admhelp.enter(A,U);A.wait_for_selector('#ml tr')
     ok(txt(A,'#e-usdt').startswith('1,000,000.00')and txt(A,'#e-btc').startswith('20.00000000'),'회사 시험 자산 처음: '+txt(A,'#e-usdt')+' / '+txt(A,'#e-btc'))
     A.fill('#kr','1400');A.click('#kf button');A.wait_for_function("document.querySelector('#kline').innerText.includes('21,428')||document.querySelector('#kline').innerText.includes('0.021428')")

@@ -1,4 +1,15 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
+# 관리자 화면 칸은 위쪽 메뉴(.msec) 뒤에 나뉘어 있다: 칸을 건드리기 전에 그 칸이 든 메뉴를 먼저 눌러 연다.
+from playwright.sync_api import Page as _Pg
+def _secwrap(n):
+    o=getattr(_Pg,n)
+    def f(self,sel,*a,**k):
+        if isinstance(sel,str):
+            try: self.evaluate("s=>{const e=document.querySelector(s);const m=e&&e.closest('.msec');if(m&&m.hidden){const b=document.querySelector('#admenu button[data-sec=\"'+m.dataset.sec+'\"]');b&&b.click()}}",sel)
+            except Exception: pass
+        return o(self,sel,*a,**k)
+    setattr(_Pg,n,f)
+for _n in ('fill','click','select_option','check','uncheck','dblclick','press','type','focus','hover','wait_for_selector','set_input_files','input_value','inner_text','is_disabled','is_enabled','is_checked','eval_on_selector'): _secwrap(_n)
 # 체결 표 위치·세로 범위·범위 밖 선 라벨 시험 (Bybit은 모의)
 import re,json,math,time
 from playwright.sync_api import sync_playwright
@@ -73,7 +84,7 @@ with sync_playwright() as p:
     M.locator('#tabs').scroll_into_view_if_needed();M.screenshot(path='/tmp/shots/create_grid_pct.png')
     M.select_option('#nb-type','dca');M.select_option('#nb-trig','either');M.fill('#nb-drop','1');M.fill('#nb-iv','30');M.fill('#nb-per','50');M.screenshot(path='/tmp/shots/create_dca_either.png')
     # 관리자 설정
-    admhelp.reload(A,U);A.wait_for_selector('#bdrop');A.wait_for_function("document.querySelector('#bdrop').value!==''");ok(A.input_value('#bdrop')=='0.50','관리자 화면: 최소 하락률 기본 0.50')
+    admhelp.reload(A,U);A.click('#admenu button[data-sec=bot]');A.wait_for_selector('#bdrop');A.wait_for_function("document.querySelector('#bdrop').value!==''");ok(A.input_value('#bdrop')=='0.50','관리자 화면: 최소 하락률 기본 0.50')
     A.fill('#bdrop','1.00');A.click('#bcf button');A.wait_for_function('app.S.ex.cfg.botMinDropBp===100',timeout=15000);ok(A.evaluate('app.S.ex.cfg.botMinDropBp')==100,'관리자 화면에서 최소 하락률 1.00% 저장')
     A.fill('#bdrop','abc');A.click('#bcf button');A.wait_for_function("document.querySelector('#toast').textContent.includes('최소 하락률은 숫자로')&&!document.querySelector('#toast').hidden",timeout=15000);ok(A.evaluate("app.S.ex.cfg.botMinDropBp")==100,'잘못된 값은 저장되지 않음')
     b.close()

@@ -1,4 +1,15 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
+# 관리자 화면 칸은 위쪽 메뉴(.msec) 뒤에 나뉘어 있다: 칸을 건드리기 전에 그 칸이 든 메뉴를 먼저 눌러 연다.
+from playwright.sync_api import Page as _Pg
+def _secwrap(n):
+    o=getattr(_Pg,n)
+    def f(self,sel,*a,**k):
+        if isinstance(sel,str):
+            try: self.evaluate("s=>{const e=document.querySelector(s);const m=e&&e.closest('.msec');if(m&&m.hidden){const b=document.querySelector('#admenu button[data-sec=\"'+m.dataset.sec+'\"]');b&&b.click()}}",sel)
+            except Exception: pass
+        return o(self,sel,*a,**k)
+    setattr(_Pg,n,f)
+for _n in ('fill','click','select_option','check','uncheck','dblclick','press','type','focus','hover','wait_for_selector','set_input_files','input_value','inner_text','is_disabled','is_enabled','is_checked','eval_on_selector'): _secwrap(_n)
 # 3-3 화면 시험: 관리자 자동매매 칸, 저장 중 클릭 보존, 탭 복제 표지
 import re,json
 from playwright.sync_api import sync_playwright
@@ -26,13 +37,14 @@ with sync_playwright() as p:
     def pg():
         P=cx.new_page();P.on('pageerror',lambda e:errs.append(str(e)));P.on('console',lambda m:m.type=='error' and 'google' not in m.text and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text));return P
     A=pg();admhelp.enter(A,U);A.wait_for_selector('#ml tr')
+    A.click('#admenu button[data-sec=bot]')
     # --- 관리자 카드
     ok(A.is_visible('#botc') and '자동매매' in txt(A,'#botc h2'),'관리자 화면에 자동매매 카드')
-    ok(txt(A,'#b-sw')=='꺼짐' and txt(A,'#b-swb')=='켜기','전체 스위치 기본값 꺼짐')
+    ok(txt(A,'#b-sw')=='꺼짐' and A.is_enabled('#b-onb') and A.is_disabled('#b-swb'),'전체 스위치 기본값 꺼짐(켜기 단추만 눌림)')
     ok('0.10%' in txt(A,'#b-line') and '최대 5개' in txt(A,'#b-line') and '최소 15분' in txt(A,'#b-line'),'현재 설정 표시(수수료 0.10%·5개·15분): '+txt(A,'#b-line'))
     ok(A.input_value('#bfee')=='0.10' and A.input_value('#bmax')=='5' and A.input_value('#bmin')=='15','설정 칸에 현재 값')
-    ok(A.is_visible('#gfc') and A.is_visible('#gfr'),'gofoint 다리 상자 그대로 있음')
-    A.click('#b-swb');A.wait_for_function("document.querySelector('#b-sw').innerText==='켜짐'");ok(A.evaluate("app.S.ex.cfg.botOn")==True,'스위치 켜기')
+    A.click('#admenu button[data-sec=member]');ok(A.is_visible('#gfc') and A.is_visible('#gfr'),'gofoint 다리 상자 그대로 있음');A.click('#admenu button[data-sec=bot]')
+    A.click('#b-onb');A.wait_for_function("document.querySelector('#b-sw').innerText==='켜짐'");ok(A.evaluate("app.S.ex.cfg.botOn")==True,'스위치 켜기')
     # 설정 저장·거부
     A.fill('#bfee','0.3');A.fill('#bmax','3');A.fill('#bmin','20');A.click('#bcf button');A.wait_for_function("app.S.ex.cfg.botFeeBp===30")
     ok(A.evaluate("[app.S.ex.cfg.botFeeBp,app.S.ex.cfg.botMax,app.S.ex.cfg.botMinMin]")==[30,3,20] and '0.30%' in txt(A,'#b-line'),'수수료 0.3%·최대 3개·최소 20분 저장')
@@ -61,7 +73,7 @@ with sync_playwright() as p:
     A.click('#b-swb');A.wait_for_selector('#bsd[open]');ok('모든 봇이 새 체결을 멈춥니다' in txt(A,'#bsd'),'스위치 끄기 확인 창');A.click('#bsn');ok(A.evaluate("app.S.ex.cfg.botOn")==True,'취소하면 그대로')
     A.click('#b-swb');A.wait_for_selector('#bsd[open]');A.click('#bsy');A.wait_for_function("document.querySelector('#b-sw').innerText==='꺼짐'")
     M.wait_for_function("document.querySelector('#runst').dataset.state==='switch-off'",timeout=15000);ok(True,'스위치를 끄면 회원 화면 상태 띠가 바뀜')
-    A.click('#b-swb');A.wait_for_function("document.querySelector('#b-sw').innerText==='켜짐'")
+    A.click('#b-onb');A.wait_for_function("document.querySelector('#b-sw').innerText==='켜짐'")
     ok(A.evaluate("Lux.check(app.S)"),'check 통과')
     A.screenshot(path='/tmp/shots/admin_bot.png',full_page=True)
     # --- 저장 중 클릭 보존: 실행기가 저장 중일 때도 사용자의 클릭이 사라지지 않는다

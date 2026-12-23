@@ -1,4 +1,15 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
+# 관리자 화면 칸은 위쪽 메뉴(.msec) 뒤에 나뉘어 있다: 칸을 건드리기 전에 그 칸이 든 메뉴를 먼저 눌러 연다.
+from playwright.sync_api import Page as _Pg
+def _secwrap(n):
+    o=getattr(_Pg,n)
+    def f(self,sel,*a,**k):
+        if isinstance(sel,str):
+            try: self.evaluate("s=>{const e=document.querySelector(s);const m=e&&e.closest('.msec');if(m&&m.hidden){const b=document.querySelector('#admenu button[data-sec=\"'+m.dataset.sec+'\"]');b&&b.click()}}",sel)
+            except Exception: pass
+        return o(self,sel,*a,**k)
+    setattr(_Pg,n,f)
+for _n in ('fill','click','select_option','check','uncheck','dblclick','press','type','focus','hover','wait_for_selector','set_input_files','input_value','inner_text','is_disabled','is_enabled','is_checked','eval_on_selector'): _secwrap(_n)
 import re,json
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/'
@@ -73,7 +84,7 @@ with sync_playwright() as p:
     ok('0.912345' in txt(M,'#pr-ONDO') and '3.2100' in txt(M,'#pr-SUI'),'ONDO·SUI 가격(소수 자릿수 맞춤)')
     ok('시세 없음' in txt(M,'#pr-ZRX') and '가격' not in txt(M,'#pr-ZRX').replace('시세 없음',''),'ZRX: 시세가 없으면 없다고 표시(값을 지어내지 않음)')
     ok(len(M.query_selector_all('#coins .cp'))==6,'다른 코인 6줄')
-    ok(all(re.match(r'^https://api\.bybit\.com/v5/market/(tickers|kline)\?',u) for u in SEEN|ALL),'외부 주소는 api.bybit.com 공개 시세(tickers·kline)뿐: %d종'%len({u for u in SEEN}))
+    ok(all((re.match(r'^https://api\.bybit\.com/v5/market/(tickers|kline)\?',u) or u.startswith('https://bkhnpuymukgsdkbhtnlm.supabase.co/rest/v1/rpc/')) for u in SEEN|ALL),'외부 주소는 api.bybit.com 공개 시세(tickers·kline)와 허용된 supabase 주소(bkhnpuymukgsdkbhtnlm)뿐: %d종'%len({u for u in SEEN}))
     PRICE['v']='91234.5'
     M.wait_for_function("document.querySelector('#px-usd').innerText.includes('91,234.50')",timeout=12000);ok(True,'가격이 바뀌면 새로고침 없이 자동 갱신')
     PRICE['v']='90000.5'

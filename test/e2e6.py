@@ -167,7 +167,7 @@ with sync_playwright() as p:
     FAILKL['v']=False;M.wait_for_function("LuxChart.state==='ok'",timeout=30000);ok(True,'자료가 돌아오면 스스로 다시 불러옴')
     # ---- 외부 주소·라이브러리
     ext=sorted({re.match(r'https?://[^/]+',u).group(0) for u in reqs if not u.startswith(U) and not u.startswith('data:')})
-    ok(ext==['https://api.bybit.com'],f'바깥 접속은 api.bybit.com 하나뿐: {ext}')
+    ok(sorted(ext)==['https://api.bybit.com','https://bkhnpuymukgsdkbhtnlm.supabase.co'],f'바깥 접속은 api.bybit.com·허용된 supabase 주소뿐: {ext}')
     ok(not any('jsdelivr' in u or 'unpkg' in u or 'cdnjs' in u for u in reqs),'라이브러리는 CDN이 아니라 lux_ 파일에서 읽음')
     ok(len(errs)==0,'콘솔 오류 %d건 %s'%(len(errs),'; '.join(errs[:3])))
     b.close()

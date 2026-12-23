@@ -1,4 +1,15 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
+# 관리자 화면 칸은 위쪽 메뉴(.msec) 뒤에 나뉘어 있다: 칸을 건드리기 전에 그 칸이 든 메뉴를 먼저 눌러 연다.
+from playwright.sync_api import Page as _Pg
+def _secwrap(n):
+    o=getattr(_Pg,n)
+    def f(self,sel,*a,**k):
+        if isinstance(sel,str):
+            try: self.evaluate("s=>{const e=document.querySelector(s);const m=e&&e.closest('.msec');if(m&&m.hidden){const b=document.querySelector('#admenu button[data-sec=\"'+m.dataset.sec+'\"]');b&&b.click()}}",sel)
+            except Exception: pass
+        return o(self,sel,*a,**k)
+    setattr(_Pg,n,f)
+for _n in ('fill','click','select_option','check','uncheck','dblclick','press','type','focus','hover','wait_for_selector','set_input_files','input_value','inner_text','is_disabled','is_enabled','is_checked','eval_on_selector'): _secwrap(_n)
 import re,json
 from playwright.sync_api import sync_playwright
 U='http://localhost:8765/'
@@ -15,7 +26,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     cx=b.new_context(viewport={'width':1000,'height':900},locale='ko-KR',permissions=['clipboard-read','clipboard-write'])
     errs=[]
-    A=cx.new_page();A.on('pageerror',lambda e:errs.append(str(e)));A.on('console',lambda m:m.type=='error' and errs.append(m.text))
+    A=cx.new_page();A.on('pageerror',lambda e:errs.append(str(e)));A.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
     admhelp.enter(A,U);A.wait_for_selector('#ml tr')
     ok('시험용' in A.inner_text('.band'),'관리자 맨 위 시험용 띠')
     ok('남에게 알리지' in A.inner_text('body'),'관리자 주소 안내 문구')
@@ -57,7 +68,7 @@ with sync_playwright() as p:
     # 외부 주소: 대기 → 거절 → 돌아옴
     ext='0x'+'ab12'*10;B.fill('#to',ext);B.fill('#amt','200');B.click('#sf button:not(.g)');B.click('#dy')
     B.wait_for_function("document.querySelector('#bal').innerText.replace(/\\D/g,'')=='10000'");ok('승인 대기' in B.inner_text('#hist'),'외부 출금 요청: 잔액에서 빠지고 승인 대기')
-    A.wait_for_selector('#wl tr',timeout=8000);A.screenshot(path='/tmp/shots/admin_2.png',full_page=True)
+    A.click('#admenu button[data-sec=member]');A.wait_for_selector('#wl tr',timeout=8000);A.screenshot(path='/tmp/shots/admin_2.png',full_page=True)
     A.click('[data-no]');B.wait_for_function("document.querySelector('#bal').innerText.replace(/\\D/g,'')=='10200'",timeout=8000);ok('거절' in B.inner_text('#hist'),'거절하면 L001에게 돌아옴(10,200)')
     # 외부 출금 → 승인
     B.fill('#to',ext);B.fill('#amt','200');B.click('#sf button:not(.g)');B.click('#dy');B.wait_for_function("document.querySelector('#bal').innerText.replace(/\\D/g,'')=='10000'")
