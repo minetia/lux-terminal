@@ -97,13 +97,13 @@ export function applyCmds(E: any, S: any, cmds: CmdRow[], tk: any, bars: any, cf
       const u = unit(s => L.futOpen(s, who, a.side, o, tk));
       if (!u.ok) { fail(id, u.msg, u.err); continue }
       changed = true;
-      done.push({ id, st: 'ok', res: { msg: (Number(a.side) > 0 ? '롱' : '숏') + ' 포지션을 열었습니다. (시험용)', pos: u.out } });
+      done.push({ id, st: 'ok', res: { msg: (Number(a.side) > 0 ? '롱' : '숏') + ' 포지션을 열었습니다.', pos: u.out } });
     } else if (c.kind === 'close') {
       const u = unit(s => L.futClose(s, who, '수동 청산', tk && tk.px, tk));
       if (!u.ok) { fail(id, u.msg, u.err); continue }
       changed = true;
       exits.push(u.out);
-      done.push({ id, st: 'ok', res: { msg: '청산했습니다. (시험용)', pos: u.out && u.out.id } });
+      done.push({ id, st: 'ok', res: { msg: '청산했습니다.', pos: u.out && u.out.id } });
     } else if (c.kind === 'semi') {
       const key = String(a.key == null ? '' : a.key);
       const m = SEMI_KEY.exec(key);
@@ -127,7 +127,7 @@ export function applyCmds(E: any, S: any, cmds: CmdRow[], tk: any, bars: any, cf
       changed = true;
       usedNow.add(String(who) + '|' + key);
       semi.push({ member_id: who, key });
-      done.push({ id, st: 'ok', res: { msg: (sd > 0 ? '롱' : '숏') + ' 포지션을 반자동으로 열었습니다. (시험용)', pos: u.out } });
+      done.push({ id, st: 'ok', res: { msg: (sd > 0 ? '롱' : '숏') + ' 포지션을 반자동으로 열었습니다.', pos: u.out } });
     } else if (c.kind === 'fauto') {
       const row = {
         member_id: String(who), preset: a.preset, mg: a.mg == null ? '' : String(a.mg), lev: a.lev == null ? '' : String(a.lev),
@@ -137,7 +137,7 @@ export function applyCmds(E: any, S: any, cmds: CmdRow[], tk: any, bars: any, cf
       /* 같은 묶음에 같은 회원 fauto 가 둘이면 뒤엣것 */
       for (let k = fauto.length - 1; k >= 0; k--) if (fauto[k].member_id === row.member_id) fauto.splice(k, 1);
       fauto.push(row);
-      done.push({ id, st: 'ok', res: { msg: row.on ? '자동매매를 켰습니다. (시험용)' : '자동매매 설정을 저장했습니다. (시험용)' } });
+      done.push({ id, st: 'ok', res: { msg: row.on ? '자동매매를 켰습니다.' : '자동매매 설정을 저장했습니다.' } });
     } else if (c.kind === 'act') {
       const fn = typeof a.fn === 'string' ? a.fn : '';
       const args = Array.isArray(a.a) ? a.a : (a.a == null ? [] : null);
@@ -148,7 +148,7 @@ export function applyCmds(E: any, S: any, cmds: CmdRow[], tk: any, bars: any, cf
       const u = unit(s => isM ? ACT_MEMBER[fn](L, s, who, args, tk) : ACT_ADMIN[fn](L, s, args, tk));
       if (!u.ok) { fail(id, u.msg, u.err); continue }
       changed = true;
-      const res: any = { msg: '처리했습니다. (시험용)' };
+      const res: any = { msg: '처리했습니다.' };
       if (typeof u.out === 'number' || typeof u.out === 'string') res.ret = u.out;   /* 새 번호 같은 작은 값만 */
       done.push({ id, st: 'ok', res });
     } else {

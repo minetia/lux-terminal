@@ -288,9 +288,9 @@ function ordSpec(){const num=(id,l)=>{const t=$(id).value.trim();if(t==='')retur
 async function ordEnter(side){let o;try{o=ordSpec()}catch(x){return toast(x.message)}
  if(srvM){if(!Number.isInteger(o.lev)||o.lev<1)return toast('레버리지는 1 이상의 정수로 입력하세요.');await svSend('open',{side,margin:o.margin,lev:o.lev,tpPct:o.tpPct,slPct:o.slPct,feeBp:o.feeBp==null?null:o.feeBp});return}
  if(!(await judge()))return toast(judgeMsg());const tk=tkNow(),me=cur[1];
- await app.run(s=>Lux.futOpen(s,me,side,o,tk),(side>0?'롱':'숏')+' 포지션을 열었습니다. (시험용)');render()}
+ await app.run(s=>Lux.futOpen(s,me,side,o,tk),(side>0?'롱':'숏')+' 포지션을 열었습니다.');render()}
 async function ordClose(){if(srvM){await svSend('close',{});return}
- if(!(await judge()))return toast(judgeMsg());const tk=tkNow(),me=cur[1];await app.run(s=>Lux.futClose(s,me,'수동 청산',tk&&tk.px,tk),'청산했습니다. (시험용)');render()}
+ if(!(await judge()))return toast(judgeMsg());const tk=tkNow(),me=cur[1];await app.run(s=>Lux.futClose(s,me,'수동 청산',tk&&tk.px,tk),'청산했습니다.');render()}
 /* ---- [선물] [자동매매] · [자동 상세]: btc-pon식 신호 자동매매(모의). 프리셋은 LuxSig.PRESETS, 판정은 Lux.futSig ---- */
 const FIV={'1m':'1','5m':'5','15m':'15','30m':'30','1h':'60','4h':'240','1d':'D'},KLU='https://api.bybit.com/v5/market/kline?category=spot&symbol=BTCUSDT';
 const ACT={enter:'진입',hold:'유지',skip:'진입하지 않음',exitOnly:'청산만',none:'신호 없음'};
@@ -509,10 +509,10 @@ function renderSemi(){const el=$('sm');if(!el||!fa)return;const g=semiGate(),s=g
   <div class="mut ord-lim" id="semi-note">${FLIM} 같은 신호로는 한 번만 들어갈 수 있고, 들어간 기록은 이 브라우저(lux_semi_used)에만 남습니다. 놓친 신호 목록은 만들지 않았습니다.</div>`)}
 async function semiEnter(){if(semiBusy||!cur||!fa)return;if(!srvM&&!(await judge()))return toast(judgeMsg());semiBusy=true;try{let g=semiGate();if(!g.ok){toast(g.why);return}
  const s=g.s.last,sd=s.side,o=g.o;
- const yes=await ask(`<b>${E(fa.p)} ${sd>0?'롱':'숏'} 신호 · 증거금 ${M2(o.margin)} · ${o.lev}x</b>로 들어갈까요?<br><span class="mut">익절 ${o.tpPct>0?rn(o.tpPct)+'%':'없음'} · 손절 ${o.slPct>0?rn(o.slPct)+'%':'없음'} · 반자동 진입으로 기록됩니다. (시험용)</span>`,'진입');
+ const yes=await ask(`<b>${E(fa.p)} ${sd>0?'롱':'숏'} 신호 · 증거금 ${M2(o.margin)} · ${o.lev}x</b>로 들어갈까요?<br><span class="mut">익절 ${o.tpPct>0?rn(o.tpPct)+'%':'없음'} · 손절 ${o.slPct>0?rn(o.slPct)+'%':'없음'} · 반자동 진입으로 기록됩니다.</span>`,'진입');
  if(!yes)return;g=semiGate();if(!g.ok||g.k!==`${fa.p}|${s.time}|${sd}`){toast(g.ok?'신호가 바뀌었어요. 다시 확인하세요.':g.why);return}
  if(srvM){await svSend('semi',{side:sd,key:`${fa.p}|${LuxSig.preset(fa.p).tf}|${s.time}`,margin:g.o.margin,lev:g.o.lev,tpPct:g.o.tpPct,slPct:g.o.slPct});render();return}
- const tk=tkNow(),me=cur[1],done=await app.run(st=>Lux.futOpen(st,me,sd,Object.assign({},g.o,{semi:true}),tk),(sd>0?'롱':'숏')+' 포지션을 반자동으로 열었습니다. (시험용)');
+ const tk=tkNow(),me=cur[1],done=await app.run(st=>Lux.futOpen(st,me,sd,Object.assign({},g.o,{semi:true}),tk),(sd>0?'롱':'숏')+' 포지션을 반자동으로 열었습니다.');
  if(done)semiMark(g.k);render()}finally{semiBusy=false}}
 function renderFd(){const[S,id]=cur,p=LuxSig.preset(fa.p),px=pxNow();
  const pv=[['프리셋',fa.p+(fa.p===LuxSig.DEFAULT?' (기본)':'')],['매매 기준 봉',p.tf],['신호 방식',p.sm],['과매도·과매수',p.os+' · '+p.ob],['꺾임 폭',p.mb],['RSI·스토캐스틱',`${p.pr}·${p.ps}·${p.pk}·${p.pd}`],['EMA200 필터',tfn(p.t200)],['배열 필터',tfn(p.stk)],['배열 변경 청산',tfn(p.stkx)],['EMA 교차 청산',tfn(p.xe)],['반전 문턱(xm)',p.xm],['봉 중간 진입',tfn(p.ib)],['심판',tfn(p.arb)+' · '+p.arbm],['추적 발동·되돌림',p.trOn?`${p.trOn}% · ${p.trBk}%`:'꺼짐'],['수수료(한쪽)',p.fee+'%'],['내 설정',`증거금 ${fa.mg} USDT · ${fa.lev}배 · 익절 ${faTP()?faTP()+'%':'없음'} · 손절 ${faSL()?faSL()+'%':'없음'} · ${faOn()?'켜짐':'꺼짐'}`]];
@@ -591,7 +591,7 @@ async function judge(){const j=await LuxSrv.judgeOk();jLast=j;if(j.ok)return tru
 const judgeMsg=()=>{const j=jLast||{};return j.why==='wait'?`서버 장부를 끈 직후입니다. 약 ${Math.ceil((j.left||0)/1000)}초 뒤에 다시 해 주세요.`:(JTX[j.why]||'지금은 판정할 수 없습니다.')};
 /* 보낸 명령: 대기 목록은 sessionStorage lux_cmd_pend. 결과가 올 때까지 그 종류의 단추를 잠근다(3분 지나면 "아직 처리되지 않았습니다"로 풀림) */
 const svWaiting=k=>svSending.has(k)||LuxSrv.pendGet().some(p=>p.kind===k&&p.st==='wait'&&Date.now()-p.at<180000);
-const svResText=c=>c.st==='ok'?((c.res&&c.res.msg)||'처리했습니다')+' (시험용)':c.st==='expired'?'시간이 지나 처리하지 않았습니다 — 다시 보내 주세요.':((c.res&&(c.res.msg||c.res.err))||'처리하지 못했습니다.');
+const svResText=c=>c.st==='ok'?((c.res&&c.res.msg)||'처리했습니다'):c.st==='expired'?'시간이 지나 처리하지 않았습니다 — 다시 보내 주세요.':((c.res&&(c.res.msg||c.res.err))||'처리하지 못했습니다.');
 function svResolve(cmds){const a=LuxSrv.pendGet(),now=Date.now();let chg=false;
  for(const p of a){if(p.st!=='wait')continue;const c=(cmds||[]).find(x=>x.req===p.req);if(!c||c.st==='wait')continue;p.st=c.st;p.res=c.res;p.done=now;chg=true;toast(svResText(c))}
  const keep=a.filter(p=>!(p.done&&now-p.done>120000)&&now-p.at<3600e3);if(chg||keep.length!==a.length)LuxSrv.pendSet(keep)}

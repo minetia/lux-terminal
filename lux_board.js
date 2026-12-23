@@ -11,7 +11,8 @@
   var PRANK = { high: 0, mid: 1, low: 2 };
   var PJ = { lux: 'LUX', btc: 'BTC' };
   var STAT = { now: '지금', doing: '작업 중', review: '확인 대기', wait: '대기', done: '끝남' };
-  var CHIPS = [['ai', '일하는 중'], ['lord', '주군 차례'], ['batch', '묶음 대기'], ['stuck', '멈춤 의심'], ['done', '끝남']];
+  /* 단추 숫자 합 = 안 끝난 줄 수. 대기(etc) 줄도 단추로 센다(주군 17:2xZ: 숫자가 실제와 안 맞음) */
+  var CHIPS = [['ai', '일하는 중'], ['etc', '대기'], ['lord', '주군 차례'], ['batch', '묶음 대기'], ['stuck', '멈춤 의심'], ['done', '끝남']];
   var HI_RE = /보안|구멍|멈춤|러너|봇|장부|틀림|정산|돈|손해|잔액/;
   var MID_RE = /신호|청산|연구|서버 이전|이전|묶음|SQL|수익/;
 
@@ -170,13 +171,14 @@
   }
   function ownTxt(r) {
     if (r.stage === 'done') return '끝남';
+    if (r.stage === 'etc') return '대기 · ' + OWN[r.owner] + ' 차례';
     return OWN[r.owner] + (r.stage === 'stuck' ? ' · 멈춤 의심' : '');
   }
 
   function drawTop(rootEl, rows, now, fallback) {
     var box = q(rootEl, 'wtop'); if (!box) return;
     clear(box);
-    if (fallback) box.appendChild(el('div', 'wband', '서버 준비 전 — 차례·우선순위는 추정입니다(lux_26 적용 뒤 정확해집니다).'));
+    if (fallback) box.appendChild(el('div', 'wband', '서버 준비 전 — 서버 새 칸을 읽지 못해 차례·우선순위를 추정합니다.'));
     /* 주군 14:04Z "너무 중복": 지금 하는 작업 두 칸은 카드와 같은 내용이라 그리지 않는다(띠만). 아래는 B.topCards 가 true 일 때만 */
     if (!B.topCards) return;
     var g = el('div', 'wtopg');
@@ -240,8 +242,29 @@
     m.appendChild(document.createTextNode(ownTxt(r)));
     b.appendChild(m);
     if (r.idleMin != null) b.appendChild(el('div', 'mut', (done ? '끝난 때 ' : '마지막 움직임 ') + ago(r.idleMin)));
+    if (r.stage === 'stuck') { var sw = stuckWhy(r); if (sw) b.appendChild(el('div', 'wsw mut', sw)); }
     if (!done && r.prioWhy) b.appendChild(el('div', 'wwhy mut', r.prioWhy));
     return b;
+  }
+  /* 그 프로젝트 작업 창(lux_sess_list)의 마지막 움직임(분). 없으면 null */
+  function sessMin(project) {
+    var s = B.ctx && B.ctx.SS, j = s && s.j;
+    if (!j || !Array.isArray(j.rows)) return null;
+    var last = null;
+    j.rows.forEach(function (x) {
+      if (!x || x.project !== project || x.st === 'gone' || !x.act_at) return;
+      var t = ms(x.act_at); if (t != null && (last == null || t > last)) last = t;
+    });
+    if (last == null) return null;
+    var nw = B.rnow != null ? B.rnow : now_();
+    return Math.max(0, Math.floor((nw - last) / MIN));
+  }
+  /* 멈춤 의심 까닭 한 줄: 작업 창은 움직이는데 줄 기록만 늦은 것인지, 창도 조용한 것인지 */
+  function stuckWhy(r) {
+    var m = sessMin(r.project);
+    if (m == null) return '';
+    if (m <= STUCK_MIN) return '작업 창은 ' + ago(m) + '에 움직였습니다 — 이 줄 기록만 늦습니다.';
+    return '작업 창도 ' + ago(m) + '부터 조용합니다.';
   }
   function detail(r, data) {
     var d = q(data._root, 'wdet'); if (!d) return null;
@@ -255,6 +278,7 @@
     var rows = [   /* 빈 값(시작 시각 없음 등)은 줄째 뺀다 */
       ['상태', STAT[r.status] || String(r.status || '')],
       ['차례', ownTxt(r) + (r.worker ? ' (' + r.worker + ')' : '')],
+      ['멈춤 까닭', r.stage === 'stuck' ? stuckWhy(r) : ''],
       ['시작', st != null ? new Date(st).toLocaleString('ko-KR') : ''],
       [done ? '끝난 때' : '마지막 움직임', r.idleMin != null ? ago(r.idleMin) : '']
     ];
@@ -288,6 +312,7 @@
   function render(rootEl, data) {
     rootEl = rootEl || document; data = data || {};
     var now = ms(data.now); if (now == null) now = Date.now();
+    B.rnow = now;
     var filter = data.filter !== undefined ? data.filter : B.f;
     var pf = data.pf !== undefined ? data.pf : B.pf;
     var sel = data.sel !== undefined ? data.sel : B.sel;

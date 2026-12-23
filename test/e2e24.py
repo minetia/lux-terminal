@@ -373,30 +373,12 @@ def run():
         ck(same,'gofoint·LuxBridge 줄이 백업(5c5c841)과 글자까지 같음')
         br.close()
 
-        # ---------- 8. shadow.html ----------
+        # ---------- 8. shadow.html (2026-12-23 서버 진짜 장부 전환 뒤 안내만 — 자세한 검사는 e2e34) ----------
         print('8. shadow.html')
         br,cx,P=mk(pw)
-        login_flag(P);P.goto(U+'shadow.html')
-        P.wait_for_function("document.getElementById('s-line').textContent.includes('서버회원')",timeout=8000)
-        ck(P.is_hidden('#sf') and P.is_visible('#s-g'),'구글 세션이면 비밀번호 칸을 숨김')
-        ck(any(c[0]=='view' for c in calls(P)),'LuxSrv.view로 서버 값을 읽음')
-        ck('12,345' in P.inner_text('#s-line') or '12345' in P.inner_text('#s-line'),'서버 선물 잔고가 보임')
-        shot(P,'d_shadow_google_pc.png')
-        P.set_viewport_size({'width':390,'height':844});shot(P,'d_shadow_google_phone.png')
-        br.close()
-        pins=[]
-        def extra2(route,u):
-            if u.endswith('/rest/v1/rpc/lux_shadow_view'):
-                pins.append(route.request.post_data)
-                route.fulfill(status=200,content_type='application/json',body=json.dumps({'ok':True,'at':'2026-12-23T01:00:00Z','now':'2026-12-23T01:01:00Z','ver':4,'member':{'code':'L001','name':'옛경로'},'fut_on':True,'max_lev':20,'fut_bal':777,'fauto':None,'pos':[]}));return True
-            return False
-        br,cx,P=mk(pw,{'sess':False},extra=extra2)
-        login_flag(P);P.goto(U+'shadow.html')
-        ck(P.is_visible('#sf') and P.is_hidden('#s-g'),'구글 세션이 없으면 옛 비밀번호 칸 그대로')
-        P.fill('#sc','L001');P.fill('#sp','1234');P.click('#sf button')
-        P.wait_for_function("document.getElementById('s-line').textContent.includes('옛경로')",timeout=8000)
-        ck(len(pins)==1 and 'p_hash' in pins[0],'옛 경로는 lux_shadow_view(p_hash)를 부름')
-        ck(not any(c[0]=='view' for c in calls(P)),'구글 경로(view)는 안 부름')
+        P.goto(U+'shadow.html')
+        ck(P.is_visible('text=서버 사본 화면은 없어졌습니다'),'shadow.html 은 없어졌다는 안내만 보임')
+        ck(not any(c[0]=='view' for c in calls(P)),'shadow.html 은 서버를 부르지 않음')
         br.close()
 
         # ---------- 9. 바깥 주소 · 금지어 ----------

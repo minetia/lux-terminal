@@ -31,6 +31,7 @@
 .wproj{font-size:11px;border:1px solid #c5ccd8;border-radius:4px;padding:0 4px;color:#5b6475;flex:none}
 .wcm{margin:3px 0;font-size:13px}
 .wwhy{font-size:12px}
+.wsw{font-size:12px;color:#f0b90b}
 .wpri{font-weight:700;font-size:13px}
 .wpri::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:currentColor}
 .wpri.high{color:#f6465d}

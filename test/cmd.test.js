@@ -248,6 +248,10 @@ const engErr = (S, fn) => { try { fn(clone(S)); return null } catch (e) { return
     /* 명령 줄 member_id 가 글자여도 */
     const strM = run([Object.assign(act(44, '1', 'send', [Lux.addr(2), 10, '']))]);
     T(strM.done[0].st === 'ok' && Lux.bal(strM.S2, 1) === b1 - 10, 'C-3 member_id 가 글자 "1" 이어도 된다');
+    /* 서버 장부가 진짜 장부 — 명령 결과 글에 "시험용"을 붙이지 않는다 (주군 17:08Z) */
+    T(r1.done[0].res.msg === '처리했습니다.', 'C-3 act 성공 글은 "처리했습니다." 그대로: ' + r1.done[0].res.msg);
+    const cmdSrc = require('fs').readFileSync(path.join(__dirname, '..', 'server', 'functions', '_shared', 'cmd.ts'), 'utf8');
+    T(!/시험용/.test(cmdSrc), 'C-3 cmd.ts 의 명령 결과 글 어디에도 "시험용" 없음');
   }
   done();
 })().catch(e => { console.log('실패: 시험이 터졌습니다 —', e && e.stack || e); bad++; done() });
