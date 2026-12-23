@@ -118,7 +118,8 @@ with sync_playwright() as p:
         M.click('[data-tab=%s]'%t);chk(M,'휴대폰 꺼짐 [%s] 탭'%t)
     M.set_viewport_size({'width':1280,'height':900});M.wait_for_function("innerWidth===1280")
     # ---------- 2. 켜기: 열어 둔 화면에도 다음 그리기에 반영 ----------
-    A.evaluate("app.run(s=>Lux.futSwitch(s,true),'')");A.wait_for_function("app.S.ex.cfg.futOn===true")
+    # 다른 탭이 1초마다 저장하므로 직접 부른 app.run 은 '옛 사본' 으로 한 번 거절될 수 있다(관리자 단추 runK 처럼 다시 시도)
+    A.evaluate("async()=>{for(let i=0;i<5;i++){if(await app.run(s=>Lux.futSwitch(s,true),''))return true;await new Promise(r=>setTimeout(r,300))}return false}");A.wait_for_function("app.S.ex.cfg.futOn===true")
     A.fill('#fmax','10');A.fill('#ffee','0.080');A.click('#fcf button')
     A.wait_for_function("app.S.ex.cfg.maxLev===10&&app.S.ex.cfg.futFeeBp===80",timeout=15000)
     M.evaluate("app.run(s=>Lux.xfer(s,1,'s2f',500000000),'')")

@@ -51,7 +51,7 @@ const recHtml=(S,id,h)=>{const r=rowOf(S,id,h);return`<div class="rec"><div clas
 /* ---- 머리글 ---- */
 const LOGO='<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#f0b90b"/><path d="M9 7h4v14h10v4H9z" fill="#181a20"/></svg>';
 function mount(title){const h=$('hd');if(!h)return;
- h.innerHTML=`<div class="band">시험용 · 실제 자산이 아닙니다</div><header class="hd"><a class="logo" href="main.html" aria-label="LUX Terminal 메인으로">${LOGO}<span>LUX <b>Terminal</b></span></a><div class="hr"><span class="chip" id="who"></span><button class="g" id="out" type="button">로그아웃</button></div></header>`;
+ h.innerHTML=`<header class="hd"><a class="logo" href="main.html" aria-label="LUX Terminal 메인으로">${LOGO}<span>LUX <b>Terminal</b></span></a><div class="hr"><span class="chip" id="who"></span><button class="g" id="out" type="button">로그아웃</button></div></header>`;
  if(title){const s=$('subhd');if(s)s.innerHTML=`<a href="main.html">← 메인</a><h1>${E(title)}</h1>`}
  $('out').onclick=leave}
 /* [관리자]는 구글 세션이 있으면 LuxAuth.me().adm===true 이고 그 회원이 지금 회원일 때만 그린다(아니면 아예 없음).

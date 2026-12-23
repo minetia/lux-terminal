@@ -21,6 +21,8 @@ LOG = os.path.join(DIR, 'board_sync.log')
 RPC = (os.environ.get('LUX_BOARD_URL') or 'https://bkhnpuymukgsdkbhtnlm.supabase.co') + '/rest/v1/rpc/lux_board_put'
 PK = 'sb_publishable_mrUsmDx87fKoIe9NyhxZmA_kSwK3Cde'   # 공개 키(화면과 같은 것)
 ST = ('doing', 'review', 'wait', 'done')
+OWN = ('ai', 'lord', 'batch')
+PRI = ('high', 'mid', 'low')
 
 
 def log(msg):
@@ -99,6 +101,22 @@ def normalize(board):
     return None
 
 
+def meta(it):
+    """선택 칸 owner·prio·why·blocks (lux_26 서버에서 쓰임). 없거나 모양이 틀린 칸은 뺀다 — 옛 서버에는 영향 없음"""
+    m = {}
+    if it.get('owner') in OWN:
+        m['owner'] = it['owner']
+    if it.get('prio') in PRI:
+        m['prio'] = it['prio']
+    w = it.get('why')
+    if isinstance(w, str) and w.strip():
+        m['why'] = w.strip()[:120]
+    b = it.get('blocks')
+    if isinstance(b, int) and not isinstance(b, bool) and 0 <= b <= 99:
+        m['blocks'] = b
+    return m
+
+
 def plan(board, ids, sent):
     """보낼 것 [(열쇠, 보낼 항목, 새로 올린 소식 지문들)]. 바뀐 것이 없으면 보내지 않는다"""
     out = []
@@ -116,12 +134,14 @@ def plan(board, ids, sent):
         new = [e for e in entries(it) if fp(e) not in done]
         add = '\n'.join(('[btc %s] ' % hhmm(e['at']) if e.get('at') else '[btc] ') + str(e['msg']).strip() for e in new)
         title = str(it.get('title', '')).strip()
-        if key and not new and prev.get('status') == st and prev.get('title') == title:
+        mt = meta(it)
+        if key and not new and prev.get('status') == st and prev.get('title') == title and (not mt or prev.get('meta') == mt):
             continue
         # 이미 있던 줄(파일에 번호가 있고 처음 맞추는 때)은 제목을 덮지 않는다 — 상태만 맞추고 소식은 이어 붙인다
         #   (숫자 id 이든, board_ids.json 으로 기존 줄에 짝지은 글자 id 이든 같다. 새 줄만 제목을 보낸다)
         send_title = title if (key is None or (prev.get('title') is not None and prev.get('title') != title)) else ''
         x = {'status': st, 'title': send_title, 'add': add}
+        x.update(mt)   # 칸이 있을 때만 보냄
         if key:
             x['id'] = int(key)
         out.append((key or newkey(it), x, [fp(e) for e in new], newkey(it), title))
@@ -179,6 +199,9 @@ def once(dry=False):
             ids[nk] = rid
         p = sent.get(rid, {'sent': []})
         p['status'], p['title'] = x['status'], ft   # 파일의 제목을 적어 둔다(다음에 바뀔 때만 보냄)
+        mt = {k: x[k] for k in ('owner', 'prio', 'why', 'blocks') if k in x}
+        if mt:
+            p['meta'] = mt   # 이 칸만 바뀐 때도 다시 보내기 위해
         p['sent'] = list(dict.fromkeys(p.get('sent', []) + fps))
         sent[rid] = p
     jsave(IDS, ids)

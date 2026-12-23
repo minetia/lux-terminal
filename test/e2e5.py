@@ -39,13 +39,13 @@ with sync_playwright() as p:
     def pg():
         P=cx.new_page();P.on('pageerror',lambda e:errs.append(str(e)));P.on('console',lambda m:m.type=='error' and 'google' not in m.text and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text));return P
     A=pg();admhelp.enter(A,U);A.wait_for_selector('#ml tr')
-    A.click('#admenu button[data-sec=bot]')
+    A.evaluate("()=>document.querySelector('#admenu button[data-sec=\"bot\"]').click()")
     # --- 관리자 카드
     ok(A.is_visible('#botc') and '자동매매' in txt(A,'#botc h2'),'관리자 화면에 자동매매 카드')
     ok(txt(A,'#b-sw')=='꺼짐' and A.is_enabled('#b-onb') and A.is_disabled('#b-swb'),'전체 스위치 기본값 꺼짐(켜기 단추만 눌림)')
     ok('0.10%' in txt(A,'#b-line') and '최대 5개' in txt(A,'#b-line') and '최소 15분' in txt(A,'#b-line'),'현재 설정 표시(수수료 0.10%·5개·15분): '+txt(A,'#b-line'))
     ok(A.input_value('#bfee')=='0.10' and A.input_value('#bmax')=='5' and A.input_value('#bmin')=='15','설정 칸에 현재 값')
-    A.click('#admenu button[data-sec=member]');ok(A.is_visible('#gfc') and A.is_visible('#gfr'),'gofoint 다리 상자 그대로 있음');A.click('#admenu button[data-sec=bot]')
+    A.evaluate("()=>document.querySelector('#admenu button[data-sec=\"member\"]').click()");ok(A.is_visible('#gfc') and A.is_visible('#gfr'),'gofoint 다리 상자 그대로 있음');A.evaluate("()=>document.querySelector('#admenu button[data-sec=\"bot\"]').click()")
     A.click('#b-onb');A.wait_for_function("document.querySelector('#b-sw').innerText==='켜짐'");ok(A.evaluate("app.S.ex.cfg.botOn")==True,'스위치 켜기')
     # 설정 저장·거부
     A.fill('#bfee','0.3');A.fill('#bmax','3');A.fill('#bmin','20');A.click('#bcf button');A.wait_for_function("app.S.ex.cfg.botFeeBp===30")

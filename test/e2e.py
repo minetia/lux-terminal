@@ -28,8 +28,8 @@ with sync_playwright() as p:
     errs=[]
     A=cx.new_page();A.on('pageerror',lambda e:errs.append(str(e)));A.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
     admhelp.enter(A,U);A.wait_for_selector('#ml tr')
-    ok('시험용' in A.inner_text('.band'),'관리자 맨 위 시험용 띠')
-    ok('남에게 알리지' in A.inner_text('body'),'관리자 주소 안내 문구')
+    ok(A.locator('.band:visible').count()==0,'관리자 맨 위 시험용 띠 없음(주군 12-23)')
+    ok('남에게 알리지' not in A.inner_text('body'),'관리자 위 안내 띠 없음(주군 12-23)')
     cb0=num(A.inner_text('#cb'));ok(cb0==1_000_000_000-50000,f'회사 지갑 처음 LUX {cb0:,}')
     # 2. 회사 → L001 1000
     A.select_option('#cm','1');A.fill('#cn','1000');A.click('#cf button')
@@ -70,7 +70,7 @@ with sync_playwright() as p:
     # 외부 주소: 대기 → 거절 → 돌아옴
     ext='0x'+'ab12'*10;B.fill('#to',ext);B.fill('#amt','200');B.click('#sf button:not(.g)');B.click('#dy')
     B.wait_for_function("document.querySelector('#bal').innerText.replace(/\\D/g,'')=='10000'");ok('승인 대기' in B.inner_text('#hist'),'외부 출금 요청: 잔액에서 빠지고 승인 대기')
-    A.click('#admenu button[data-sec=member]');A.wait_for_selector('#wl tr',timeout=8000);A.screenshot(path='/tmp/shots/admin_2.png',full_page=True)
+    A.evaluate("()=>document.querySelector('#admenu button[data-sec=\"member\"]').click()");A.wait_for_selector('#wl tr',timeout=8000);A.screenshot(path='/tmp/shots/admin_2.png',full_page=True)
     A.click('[data-no]');B.wait_for_function("document.querySelector('#bal').innerText.replace(/\\D/g,'')=='10200'",timeout=8000);ok('거절' in B.inner_text('#hist'),'거절하면 L001에게 돌아옴(10,200)')
     # 외부 출금 → 승인
     B.fill('#to',ext);B.fill('#amt','200');B.click('#sf button:not(.g)');B.click('#dy');B.wait_for_function("document.querySelector('#bal').innerText.replace(/\\D/g,'')=='10000'")

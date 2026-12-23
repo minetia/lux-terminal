@@ -128,7 +128,7 @@ def run():
     with sync_playwright() as pw:
         LOCKED=['#sw-b','#r1-b','#mg-b','#ga-enroll','#srv-fa','#srv-start','#lk-f button']
         def locked_check(P,label):
-            P.click('#admenu button[data-sec="server"]')
+            P.evaluate("()=>document.querySelector('#admenu button[data-sec=\"server\"]').click()")
             P.wait_for_selector('#swc')
             ck(P.evaluate("document.querySelectorAll('#ml tr').length")>0,label+': 화면은 열림(로컬 PIN 관리자)')
             ck(all(P.is_disabled(x) for x in LOCKED),label+': 서버 카드 단추가 모두 잠김')
@@ -160,7 +160,7 @@ def run():
         print('3. needAal2 → 6자리')
         br,cx,P=mk(pw,{'me':{'adm':False,'aal':'aal1','needAal2':True},'factors':[{'id':'f9','type':'totp','status':'verified'}]})
         to_admin(P)
-        P.click('#admenu button[data-sec="server"]')
+        P.evaluate("()=>document.querySelector('#admenu button[data-sec=\"server\"]').click()")
         P.wait_for_selector('#gaf:not([hidden])',timeout=8000)
         ck('6자리' in P.inner_text('#swc .gbn'),'6자리 요구 문구')
         ck(all(P.is_disabled(x) for x in LOCKED),'6자리 전에는 서버 단추 잠김')
@@ -181,7 +181,7 @@ def run():
         print('4. 스위치 카드')
         br,cx,P=mk(pw)
         to_admin(P)
-        P.click('#admenu button[data-sec="server"]')
+        P.evaluate("()=>document.querySelector('#admenu button[data-sec=\"server\"]').click()")
         P.wait_for_selector('#swc')
         P.wait_for_function("document.getElementById('sw-st').textContent.length>3")
         ck(P.is_disabled('#sw-b'),'올리기 전에는 [켜기]가 닫혀 있음')
@@ -305,7 +305,7 @@ def run():
         print('5. TOTP 등록')
         br,cx,P=mk(pw)
         to_admin(P)
-        P.click('#admenu button[data-sec="server"]')
+        P.evaluate("()=>document.querySelector('#admenu button[data-sec=\"server\"]').click()")
         P.wait_for_selector('#ga-enroll')
         ck(P.is_hidden('#ga-en'),'처음에는 QR 칸이 숨음')
         P.click('#ga-enroll');P.wait_for_selector('#ga-en:not([hidden])')
@@ -335,7 +335,7 @@ def run():
             return False
         br,cx,P=mk(pw,extra=extra)
         to_admin(P)
-        P.click('#admenu button[data-sec="server"]')
+        P.evaluate("()=>document.querySelector('#admenu button[data-sec=\"server\"]').click()")
         P.wait_for_selector('#lk-f')
         ck(P.evaluate("document.getElementById('lk-m').options.length")>=1,'회원 고르기 칸에 회원이 있음')
         P.fill('#lk-e','tester@example.com');P.select_option('#lk-m','2');P.click('#lk-f button')

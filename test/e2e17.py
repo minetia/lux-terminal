@@ -35,7 +35,7 @@ with sync_playwright() as p:
     # 1 로그아웃
     cx=newcx();P=pg(cx);P.goto(U+'login.html');P.evaluate("window.name=''");P.goto(U+'admin.html');P.wait_for_url('**/login.html');P.wait_for_selector('#go')
     ok(P.evaluate('window.name')!='SEEN','로그아웃 상태로 주소를 쳤을 때 관리자 본문(회원 목록·단추)이 한 순간도 눈에 보이지 않음')
-    N=b.new_context(java_script_enabled=False);Z=N.new_page();Z.goto(U+'admin.html');ok(not Z.is_visible('.wrap') and not Z.is_visible('#ml') and not Z.is_visible('.band'),'자바스크립트가 꺼진 브라우저에서도 관리자 본문이 안 보임');N.close()
+    N=b.new_context(java_script_enabled=False);Z=N.new_page();Z.goto(U+'admin.html');ok(not Z.is_visible('#shell') and not Z.is_visible('#ml') and not Z.is_visible('.band'),'자바스크립트가 꺼진 브라우저에서도 관리자 본문이 안 보임');N.close()
     ok(P.evaluate("window.__drawn")==0 and P.evaluate("document.querySelectorAll('#ml tr').length")==0,'로그아웃 상태로 주소를 쳐도 login.html로 가고 회원 목록이 한 번도 안 그려짐')
     ok(P.evaluate("document.querySelectorAll('a[href*=admin]').length")==0 and P.evaluate("document.querySelectorAll('#adm').length")==0,'login.html에 admin.html 링크·[관리자]가 없음')
     # 2 일반 회원
@@ -45,14 +45,14 @@ with sync_playwright() as p:
     ok(P.evaluate("document.querySelectorAll('#adm').length")==0,'일반 회원 메인에 [관리자]가 없음(아예 안 그림)')
     # 3 관리자 + 0000
     as_(P,1);P.evaluate("window.name=''");P.goto(U+'admin.html');P.wait_for_selector('#pg:not([hidden])');P.wait_for_timeout(300)
-    ok(P.evaluate('window.name')!='SEEN' and P.is_visible('#pgp') and not P.is_visible('.wrap'),'비밀번호 0000인 관리자: 바꾸기 전에는 본문이 안 보이고 바꾸는 칸만 보임')
+    ok(P.evaluate('window.name')!='SEEN' and P.is_visible('#pgp') and not P.is_visible('#shell'),'비밀번호 0000인 관리자: 바꾸기 전에는 본문이 안 보이고 바꾸는 칸만 보임')
     ok(P.evaluate("window.__drawn")==0 and P.evaluate("document.querySelectorAll('#ml tr').length")==0 and not P.is_visible('#ml') and not P.is_visible('#cf'),'관리자(L001) 비밀번호가 0000이면 바꾸기 전엔 관리자 화면이 안 보이고 목록도 안 그려짐')
     P.fill('#pgp','0000');P.click('#pgf button');P.wait_for_function("document.getElementById('pge').innerText.includes('0000')")
     ok(P.evaluate("window.__drawn")==0 and not P.is_visible('#ml'),'새 번호가 또 0000이면 거절 · 그대로 막힘: '+P.inner_text('#pge'))
     P.fill('#pgp','12');P.click('#pgf button');P.wait_for_function("document.getElementById('pge').innerText.includes('4자리')")
     ok(True,'숫자 4자리가 아니면 거절')
     P.fill('#pgp','7777');P.click('#pgf button');P.wait_for_selector('#ml tr')
-    ok(P.is_visible('#ml') and P.is_visible('.wrap') and P.evaluate('window.name')=='SEEN' and P.is_hidden('#pg') and P.url.endswith('admin.html'),'0000이 아닌 번호로 바꾸면 관리자 화면이 열림')
+    ok(P.is_visible('#ml') and P.is_visible('#shell') and P.evaluate('window.name')=='SEEN' and P.is_hidden('#pg') and P.url.endswith('admin.html'),'0000이 아닌 번호로 바꾸면 관리자 화면이 열림')
     ok(P.evaluate("document.querySelectorAll('[data-isadm]').length")==1,'목록에 관리자 표시가 L001 한 명만 있음')
     P.reload();P.wait_for_selector('#ml tr');ok(P.is_hidden('#pg'),'다시 열어도 바로 들어감(비밀번호 바뀐 뒤)')
     P.wait_for_function("document.querySelector('#ml tr')&&document.querySelector('[data-adm]')")

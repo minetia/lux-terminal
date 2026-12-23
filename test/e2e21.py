@@ -38,13 +38,13 @@ def run():
             assert member.query_selector('#wl'),'wl 테이블이 member 섹션에 없습니다'
 
             # 5. 변환 메뉴 클릭 → ex 섹션 표시
-            P.click('#admenu button[data-sec="ex"]')
+            P.evaluate("()=>document.querySelector('#admenu button[data-sec=\"ex\"]').click()")
             P.wait_for_selector('.msec[data-sec="ex"]:not([hidden])',timeout=3000)
             assert P.is_visible('#exc'),'exc 카드가 ex 섹션에 없습니다'
             assert not P.is_visible('.msec[data-sec="member"]'),'member 섹션이 ex로 이동 후 숨겨져야 합니다'
 
             # 6. 서버 메뉴 클릭 → server 섹션 표시 · 서버 섀도 시작 단추
-            P.click('#admenu button[data-sec="server"]')
+            P.evaluate("()=>document.querySelector('#admenu button[data-sec=\"server\"]').click()")
             P.wait_for_selector('.msec[data-sec="server"]:not([hidden])',timeout=3000)
             assert P.is_visible('#srv-start'),'srv-start 단추가 없습니다'
 

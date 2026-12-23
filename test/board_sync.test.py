@@ -18,7 +18,7 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         DB['calls'] += 1
         body = json.loads(self.rfile.read(int(self.headers['content-length'])))
-        DB['gates'].append(body.get('p_gate'))
+        DB['gates'].append(body.get('p_gate')); DB['last'] = body.get('p_items')
         if body.get('p_gate') != GATE: out = {'ok': False, 'err': 'gate'}
         else:
             res = []
@@ -115,5 +115,21 @@ n0 = len(DB['rows'])
 write([{'id': 'btc-x-001', 'status': 'done', 'title': '짧은 제목', 'note': '시작 | 완료'}])
 B.once(); r = DB['rows'][71]
 T(len(DB['rows']) == n0 and r['status'] == 'done' and r['title'] == '71 원래 제목' and r['note'] == '71 원래 메모\n[btc] 시작\n[btc] 완료', '짝지은 줄: 상태만 맞추고 제목 그대로, 메모 이어 붙임')
+# 11. 선택 칸 owner·prio·why·blocks: 있을 때만 보내고, 이 칸만 바뀐 때도 다시 보낸다. 모양이 틀린 칸은 뺀다
+write([{'id': '71', 'status': 'done', 'title': '짧은 제목', 'note': '시작 | 완료'}])
+DB['last'] = None; B.once()
+T(DB['last'] is None, '칸이 없고 바뀐 것도 없으면 보내지 않음(옛 동작)')
+DB['rows'][72] = {'project': 'btc', 'status': 'doing', 'title': '72 제목', 'note': ''}
+write([{'id': '72', 'status': 'doing', 'title': '72 제목', 'owner': 'lord', 'prio': 'high', 'why': '  보안 구멍  ', 'blocks': 3}])
+B.once(); x = (DB['last'] or [{}])[0]
+T(x.get('owner') == 'lord' and x.get('prio') == 'high' and x.get('why') == '보안 구멍' and x.get('blocks') == 3, '칸이 있으면 보냄 ' + json.dumps(x, ensure_ascii=False))
+DB['last'] = None; B.once()
+T(DB['last'] is None, '같은 칸 값이면 다시 보내지 않음')
+write([{'id': '72', 'status': 'doing', 'title': '72 제목', 'owner': 'batch', 'prio': 'high', 'why': '보안 구멍', 'blocks': 3}])
+B.once(); x = (DB['last'] or [{}])[0]
+T(x.get('owner') == 'batch', '소식·상태·제목이 같고 owner 만 바뀌어도 올라감')
+write([{'id': '72', 'status': 'doing', 'title': '72 제목', 'owner': 'nobody', 'prio': 'urgent', 'why': '', 'blocks': 100}])
+DB['last'] = None; B.once()
+T(DB['last'] is None, '모양이 틀린 칸(owner·prio·why·blocks)은 뺀 채 바뀐 것 없음 → 안 보냄')
 srv.shutdown()
 print(f'board_sync: {n - bad}/{n}', ('실패 %d' % bad) if bad else '전체 통과'); sys.exit(1 if bad else 0)

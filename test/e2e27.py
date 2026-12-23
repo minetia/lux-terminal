@@ -54,7 +54,7 @@ def run():
             MODE['sess']='ok'
             P.goto(U+'admin.html');P.wait_for_timeout(1500)
             if P.is_visible('#pg'):P.fill('#pgp','7777');P.click('#pgf button');P.wait_for_timeout(3500)
-            P.click('button[data-sec="work"]');P.wait_for_function("document.querySelectorAll('#wsess .srow').length>0",timeout=10000)
+            P.evaluate("()=>document.querySelector('#admenu button[data-sec=\"work\"]').click()");P.wait_for_timeout(300);P.wait_for_function("document.querySelectorAll('#wsess .srow').length>0",timeout=10000)
             box=P.eval_on_selector_all('#wsess .sbox','e=>e.map(x=>x.innerText.replace(/\\s+/g," "))')
             ck(box==['1 일하는 중','1 멈춤 의심','1 확인 필요','1 끝남'],f'{tag}: 숫자 칸 {box}')
             st=P.eval_on_selector_all('#wsess .srow','e=>e.map(x=>[x.className,x.innerText.replace(/\\s+/g," ")])')
