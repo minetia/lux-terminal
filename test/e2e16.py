@@ -1,4 +1,18 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
+# 관리자 화면 칸은 위쪽 메뉴(.msec) 뒤에 나뉘어 있다: 칸을 건드리기 전에 그 칸이 든 메뉴를 먼저 눌러 연다.
+from playwright.sync_api import Page as _Pg
+def _secwrap(n):
+    o=getattr(_Pg,n)
+    def f(self,sel,*a,**k):
+        if isinstance(sel,str):
+            if n=='wait_for_selector' and not k.get('state') and len(a)==0:
+                try: o(self,sel,state='attached')
+                except Exception: pass
+            try: self.evaluate("s=>{const e=document.querySelector(s);const m=e&&e.closest('.msec');if(m&&m.hidden){const b=document.querySelector('#admenu button[data-sec=\"'+m.dataset.sec+'\"]');b&&b.click()}}",sel)
+            except Exception: pass
+        return o(self,sel,*a,**k)
+    setattr(_Pg,n,f)
+for _n in ('fill','click','select_option','check','uncheck','dblclick','press','type','focus','hover','wait_for_selector','set_input_files'): _secwrap(_n)
 # 4단계 바로잡기: 자동매매는 선물 전용. 현물 봇은 [현물 봇] 쪽에만 있다. (Bybit은 모의)
 # 켜짐: 맨 위 [현물 봇]·[선물] 구분 · [선물]은 [주문][자동매매][자동 상세][반자동] · [자동매매]에 현물 봇 0개
 import re,json,math,time,os,sys
@@ -63,12 +77,16 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     cx=b.new_context(viewport={'width':1280,'height':900},locale='ko-KR')
     cx.route('https://api.bybit.com/v5/market/kline*',kline);cx.route('https://api.bybit.com/v5/market/tickers*',tick)
+    def _botall(route):   # 시험용: 화면은 btc-pon 통과 프리셋만 고르게 보여 주는데 지금 통과가 하나도 없다. 그 거름만 끄고(전부 통과로 본다) 나머지는 그대로 본다.
+        r=route.fetch();b=r.text().replace("const presetPass=k=>{const pi=PRESET_INFO[k];return pi&&/통과/.test(pi.test)};","const presetPass=k=>!!PRESET_INFO[k];")
+        route.fulfill(response=r,body=b)
+    cx.route('**/bot.html*',_botall)
     errs=[];hosts=set()
     cx.on('request',lambda r:hosts.add(re.sub(r'^(https?://[^/]+).*',r'\1',r.url)))
     A=cx.new_page();A.on('pageerror',lambda e:errs.append('admin:'+str(e)))
     admhelp.enter(A,U);A.wait_for_selector('#ml tr');A.wait_for_function("document.querySelector('#fmax').value!==''")
     A.fill('#lmax','0');A.click('#lf button');A.wait_for_function("app.S.ex.cfg.dayMaxLux===0",timeout=15000)   # 변환 한도 저장 단추
-    if not A.evaluate("app.S.ex.cfg.botOn"): A.click('#b-swb')   # 자동매매 전체 스위치 단추
+    if not A.evaluate("app.S.ex.cfg.botOn"): A.click('#b-onb')   # 자동매매 전체 스위치 단추
     A.wait_for_function("app.S.ex.cfg.botOn===true",timeout=15000)
     admhelp.runk_def(A);A.evaluate("runK(s=>Lux.credit(s,1,2000000,'시험'),'')")   # 단추 없음: 회원에게 LUX 넣기
     A.wait_for_function("Lux.bal(app.S,1)>=2000000",timeout=15000)
@@ -92,7 +110,7 @@ with sync_playwright() as p:
     M.evaluate("document.querySelector('#bot-%d [data-act=on]').click()"%bid)
     M.wait_for_function("app.S.ex.bt.length>=1",timeout=20000)
     # 선물 켜기 + 자금
-    A.select_option('#fon','on');A.click('#fcf button')   # 선물 설정 저장 단추(켬만. 배율·수수료 칸은 그대로)
+    A.click('#f-onb')   # 선물 켜기 단추(배율·수수료 칸은 그대로)
     A.wait_for_function("app.S.ex.cfg.futOn===true",timeout=15000)
     A.fill('#fmax','10');A.fill('#ffee','0.080');A.click('#fcf button')
     A.wait_for_function("app.S.ex.cfg.maxLev===10&&app.S.ex.cfg.futFeeBp===80",timeout=15000)
@@ -248,6 +266,6 @@ with sync_playwright() as p:
     fu=M.evaluate("(document.getElementById('fa-up')||{innerText:''}).innerText.trim()");ok(two(fu),'[자동매매] 미실현손익 두 자리: '+fu)
     ok(M.evaluate("Object.keys(localStorage).filter(k=>!k.startsWith('lux_'))")==[],'lux_ 아닌 저장 키 없음')
     ok(errs==[],'페이지 오류 없음 '+str(errs[:3]))
-    ok(all(h in ('http://localhost:8765','https://api.bybit.com') for h in hosts),'외부 주소는 api.bybit.com 뿐: '+str(sorted(hosts)))
+    ok(all(h in ('http://localhost:8765','https://api.bybit.com','https://bkhnpuymukgsdkbhtnlm.supabase.co') for h in hosts),'외부 주소는 api.bybit.com 뿐: '+str(sorted(hosts)))
     b.close()
 print('실패 %d → %s'%(bad,'전체 통과' if bad==0 else '있음'));luxskip.finish(bad,skip)

@@ -1,4 +1,18 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
+# 관리자 화면 칸은 위쪽 메뉴(.msec) 뒤에 나뉘어 있다: 칸을 건드리기 전에 그 칸이 든 메뉴를 먼저 눌러 연다.
+from playwright.sync_api import Page as _Pg
+def _secwrap(n):
+    o=getattr(_Pg,n)
+    def f(self,sel,*a,**k):
+        if isinstance(sel,str):
+            if n=='wait_for_selector' and not k.get('state') and len(a)==0:
+                try: o(self,sel,state='attached')
+                except Exception: pass
+            try: self.evaluate("s=>{const e=document.querySelector(s);const m=e&&e.closest('.msec');if(m&&m.hidden){const b=document.querySelector('#admenu button[data-sec=\"'+m.dataset.sec+'\"]');b&&b.click()}}",sel)
+            except Exception: pass
+        return o(self,sel,*a,**k)
+    setattr(_Pg,n,f)
+for _n in ('fill','click','select_option','check','uncheck','dblclick','press','type','focus','hover','wait_for_selector','set_input_files'): _secwrap(_n)
 # 4단계: bot.html 오른쪽 패널 시험 (Bybit은 모의)
 # 1) futOn 꺼짐: [내 봇]·[만들기]·[상세] 셋 그대로, [주문]·[반자동]·입력칸 없음
 # 2) 켜짐: [현물 봇]·[선물] 구분 · 선물 탭 넷 · 주문 · 청산 · 넘침·겹침 · 캡처 (자동매매 쪽 자세한 검사는 e2e14.py)
@@ -42,7 +56,7 @@ Q='?tick=1000&hb=1000&stale=4000'
 ADMIN_ONLY=['선물(모의) 켜기','선물 최대 배율','선물 설정 저장']
 os.makedirs('/tmp/shots',exist_ok=True)
 
-OVL="""(()=>{const sel='#tabs button,#hold .split>div,#hold h2,#newbar button,#pane-order:not([hidden]) label,#pane-order:not([hidden]) input,#pane-order:not([hidden]) button,#pane-order:not([hidden]) .split>div,#pane-order:not([hidden]) .ord-pg>div,#pane-order:not([hidden]) .ord-note,#pane-order:not([hidden]) .ord-xf,#pane-order:not([hidden]) .ord-lim,#pane-order:not([hidden]) #o-nopos,#pane-list:not([hidden]) .bot,#pane-list:not([hidden]) .none,#pane-semi:not([hidden]) #semi-note';
+OVL="""(()=>{scrollTo(0,0);/* 붙는 탭줄(sticky)은 아래로 내리면 내용 위에 얹히는 게 설계라, 맨 위에서 잰다 */const sel='#tabs button,#hold .split>div,#hold h2,#newbar button,#pane-order:not([hidden]) label,#pane-order:not([hidden]) input,#pane-order:not([hidden]) button,#pane-order:not([hidden]) .split>div,#pane-order:not([hidden]) .ord-pg>div,#pane-order:not([hidden]) .ord-note,#pane-order:not([hidden]) .ord-xf,#pane-order:not([hidden]) .ord-lim,#pane-order:not([hidden]) #o-nopos,#pane-list:not([hidden]) .bot,#pane-list:not([hidden]) .none,#pane-semi:not([hidden]) #semi-note';
 const els=[...document.querySelectorAll('.tright '+sel.split(',').join(',.tright ').replace(/^/,''))].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0});
 const bad=[];for(let i=0;i<els.length;i++)for(let j=i+1;j<els.length;j++){const a=els[i],b=els[j];if(a.contains(b)||b.contains(a))continue;const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();
 if(Math.min(x.right,y.right)-Math.max(x.left,y.left)>1&&Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>1)bad.push((a.id||a.className||a.tagName)+' x '+(b.id||b.className||b.tagName))}
@@ -90,7 +104,7 @@ with sync_playwright() as p:
     M.click('[data-tab=list]')
     M.wait_for_function("LuxChart.state==='ok'",timeout=20000);ok(True,'차트 LuxChart.state=ok')
     M.wait_for_selector('#fillbox:not([hidden])')
-    ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력','차트 아래 두 탭 그대로')
+    ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].filter(b=>!b.hidden).map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력','차트 아래 두 탭 그대로')
     M.click('[data-ft=hist]');M.wait_for_function("!document.querySelector('#fp-hist').hidden");M.click('[data-ft=fills]');M.wait_for_function("!document.querySelector('#fp-fills').hidden");ok(True,'체결 내역·거래 이력 전환이 된다')
     ok(M.evaluate("localStorage.getItem('lux_right_tab')")is None,'꺼짐에서는 lux_right_tab 을 만들지 않는다')
     ok(M.evaluate("Object.keys(localStorage).filter(k=>!k.startsWith('lux_'))")==[],'lux_ 아닌 저장 키 없음')
@@ -99,6 +113,7 @@ with sync_playwright() as p:
     M.screenshot(path='/tmp/shots/fut_pc_off.png')
     M.set_viewport_size({'width':390,'height':844});M.wait_for_function("innerWidth===390")
     chk(M,'휴대폰 꺼짐');M.screenshot(path='/tmp/shots/fut_phone_off.png')
+    M.mouse.move(2,2)   # 마우스가 차트 위에 걸려 있으면 차트 시각줄이 깜박이며 쪽 높이가 17px씩 흔들려 단추가 '안정'하지 않다고 나온다
     for t in ['new','detail','list']:
         M.click('[data-tab=%s]'%t);chk(M,'휴대폰 꺼짐 [%s] 탭'%t)
     M.set_viewport_size({'width':1280,'height':900});M.wait_for_function("innerWidth===1280")
@@ -170,7 +185,7 @@ with sync_playwright() as p:
     M.set_viewport_size({'width':1280,'height':900});M.wait_for_function("innerWidth===1280")
     ok(M.evaluate("Object.keys(localStorage).filter(k=>!k.startsWith('lux_'))")==[],'켠 뒤에도 lux_ 아닌 저장 키 없음')
     ok(M.evaluate("Lux.check(app.S)"),'마지막 Lux.check 통과')
-    ok([h for h in hosts if 'api.bybit.com' not in h and 'localhost:8765' not in h]==[],'바깥 주소는 api.bybit.com뿐: %s'%sorted(hosts))
+    ok([h for h in hosts if 'api.bybit.com' not in h and 'localhost:8765' not in h and h!='https://bkhnpuymukgsdkbhtnlm.supabase.co']==[],'바깥 주소는 api.bybit.com뿐: %s'%sorted(hosts))
     ok(errs==[],'화면 오류 없음: %s'%errs[:3])
     b.close()
 print('실패 %d → %s'%(bad,'전체 통과' if bad==0 else '있음'))

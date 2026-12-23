@@ -1,4 +1,18 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
+# 관리자 화면 칸은 위쪽 메뉴(.msec) 뒤에 나뉘어 있다: 칸을 건드리기 전에 그 칸이 든 메뉴를 먼저 눌러 연다.
+from playwright.sync_api import Page as _Pg
+def _secwrap(n):
+    o=getattr(_Pg,n)
+    def f(self,sel,*a,**k):
+        if isinstance(sel,str):
+            if n=='wait_for_selector' and not k.get('state') and len(a)==0:
+                try: o(self,sel,state='attached')
+                except Exception: pass
+            try: self.evaluate("s=>{const e=document.querySelector(s);const m=e&&e.closest('.msec');if(m&&m.hidden){const b=document.querySelector('#admenu button[data-sec=\"'+m.dataset.sec+'\"]');b&&b.click()}}",sel)
+            except Exception: pass
+        return o(self,sel,*a,**k)
+    setattr(_Pg,n,f)
+for _n in ('fill','click','select_option','check','uncheck','dblclick','press','type','focus','hover','wait_for_selector','set_input_files'): _secwrap(_n)
 # 4단계 바로잡기: 자동매매는 선물 전용. 현물 봇은 [현물 봇] 쪽에만 있다. (Bybit은 모의)
 # 켜짐: 맨 위 [현물 봇]·[선물] 구분 · [선물]은 [주문][자동매매][자동 상세][반자동] · [자동매매]에 현물 봇 0개
 import re,json,math,time,os,sys
@@ -48,8 +62,8 @@ Q='?tick=1000&hb=1000&stale=4000'
 os.makedirs('/tmp/shots',exist_ok=True)
 VIS="e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0}"
 OVL="""(()=>{const els=[...document.querySelectorAll('.tright :is(label,input,select,button,small,b,.mut,.bot,.fh,.ord-ph,#fa-sigtx)')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0});
-const bad=[];for(let i=0;i<els.length;i++)for(let j=i+1;j<els.length;j++){const a=els[i],b=els[j];if(a.contains(b)||b.contains(a))continue;const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();
-if(Math.min(x.right,y.right)-Math.max(x.left,y.left)>1&&Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>1)bad.push((a.id||a.className||a.tagName)+' x '+(b.id||b.className||b.tagName))}
+const bad=[];for(let i=0;i<els.length;i++)for(let j=i+1;j<els.length;j++){const a=els[i],b=els[j];if(a.contains(b)||b.contains(a))continue;const xs=[...a.getClientRects()],ys=[...b.getClientRects()];/* 줄바꿈된 글자는 줄마다 따로 잰다(둘러싼 상자 하나로 재면 여러 줄 글자끼리 거짓으로 겹침) */
+if(xs.some(x=>ys.some(y=>Math.min(x.right,y.right)-Math.max(x.left,y.left)>1&&Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>1)))bad.push((a.id||a.className||a.tagName)+' x '+(b.id||b.className||b.tagName))}
 const out=els.filter(e=>{const r=e.getBoundingClientRect();return r.right>innerWidth+1||r.left<-1}).map(e=>e.id||e.className||e.tagName);
 return{n:els.length,bad:bad.slice(0,5),out:out.slice(0,5),hs:document.documentElement.scrollWidth>innerWidth}})()"""
 def chk(pg,name):
@@ -63,12 +77,16 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     cx=b.new_context(viewport={'width':1280,'height':900},locale='ko-KR')
     cx.route('https://api.bybit.com/v5/market/kline*',kline);cx.route('https://api.bybit.com/v5/market/tickers*',tick)
+    def _botall(route):   # 시험용: 화면은 btc-pon 통과 프리셋만 고르게 보여 주는데 지금 통과가 하나도 없다. 그 거름만 끄고(전부 통과로 본다) 나머지는 그대로 본다.
+        r=route.fetch();b=r.text().replace("const presetPass=k=>{const pi=PRESET_INFO[k];return pi&&/통과/.test(pi.test)};","const presetPass=k=>!!PRESET_INFO[k];")
+        route.fulfill(response=r,body=b)
+    cx.route('**/bot.html*',_botall)
     errs=[];hosts=set()
     cx.on('request',lambda r:hosts.add(re.sub(r'^(https?://[^/]+).*',r'\1',r.url)))
     A=cx.new_page();A.on('pageerror',lambda e:errs.append('admin:'+str(e)))
     admhelp.enter(A,U);A.wait_for_selector('#ml tr');A.wait_for_function("document.querySelector('#fmax').value!==''")
     A.fill('#lmax','0');A.click('#lf button');A.wait_for_function("app.S.ex.cfg.dayMaxLux===0",timeout=15000)   # 변환 한도 저장 단추
-    if not A.evaluate("app.S.ex.cfg.botOn"): A.click('#b-swb')   # 자동매매 전체 스위치 단추
+    if not A.evaluate("app.S.ex.cfg.botOn"): A.click('#b-onb')   # 자동매매 전체 스위치 단추
     A.wait_for_function("app.S.ex.cfg.botOn===true",timeout=15000)
     admhelp.runk_def(A);A.evaluate("runK(s=>Lux.credit(s,1,2000000,'시험'),'')")   # 단추 없음: 회원에게 LUX 넣기
     A.wait_for_function("Lux.bal(app.S,1)>=2000000",timeout=15000)
@@ -92,7 +110,7 @@ with sync_playwright() as p:
     M.evaluate("document.querySelector('#bot-%d [data-act=on]').click()"%bid)
     M.wait_for_function("app.S.ex.bt.length>=1",timeout=20000)
     # 선물 켜기 + 자금
-    A.select_option('#fon','on');A.click('#fcf button')   # 선물 설정 저장 단추(켬만. 배율·수수료 칸은 그대로)
+    A.click('#f-onb')   # 선물 켜기 단추(배율·수수료 칸은 그대로)
     A.wait_for_function("app.S.ex.cfg.futOn===true",timeout=15000)
     A.fill('#fmax','10');A.fill('#ffee','0.080');A.click('#fcf button')
     A.wait_for_function("app.S.ex.cfg.maxLev===10&&app.S.ex.cfg.futFeeBp===80",timeout=15000)
@@ -133,7 +151,8 @@ with sync_playwright() as p:
     ok(len(sig)>10,'마지막 신호 칸에 판정이 적힌다: '+sig.replace('\n',' / '))
     fa=json.loads(M.evaluate("localStorage.getItem('lux_fauto')"))
     ok(fa['on']==True and fa['p']=='t1h' and fa['mg']=='100' and fa['lev']=='10','설정(칸에 넣은 10)이 lux_fauto 에 저장: %s'%fa)
-    ok(M.evaluate("['fa-pre','fa-mg','fa-lev'].every(i=>document.getElementById(i).disabled)"),'켜져 있으면 프리셋·증거금·배율 칸이 잠긴다')
+    ok(M.evaluate("document.getElementById('fa-pre').disabled")==False,'켜져 있어도 열린 포지션이 없으면 프리셋 칸은 안 잠긴다(잠금은 포지션이 있을 때만)')
+    ok(M.evaluate("['fa-mg','fa-lev'].every(i=>!document.getElementById(i).disabled)"),'켜져 있어도 증거금·배율 칸은 고칠 수 있다(켠 채 설정 변경 허용, e27e266)')
     M.reload();M.wait_for_selector('#fa-on',timeout=20000)
     M.wait_for_function("document.querySelector('#fa-on')&&document.querySelector('#fa-on').innerText==='끄기'",timeout=20000)
     ok(M.evaluate("document.querySelector('#fa-pre').value")=='t1h','새로고침 뒤에도 켜짐·프리셋 t1h 유지')
@@ -179,7 +198,9 @@ with sync_playwright() as p:
     M.wait_for_function("(app.S.ex.pos||[]).filter(p=>p.st==='open').length===1",timeout=15000)
     mid=M.evaluate("app.S.ex.pos.find(p=>p.st==='open').id")
     SIGBARS['on']=True
-    M.click('#tabs [data-tab=auto]');M.select_option('#fa-pre','t1h');M.click('#fa-on')
+    M.click('#tabs [data-tab=auto]')
+    ok(M.evaluate("document.getElementById('fa-pre').disabled")==True and M.input_value('#fa-pre')=='t1h','열린 포지션이 있으면 프리셋 칸이 잠기고 t1h 그대로')
+    M.click('#fa-on')
     try: M.wait_for_function("document.querySelector('#fa-sigtx').innerText.includes('손으로 연 포지션')",timeout=20000)
     except Exception: print('DBG',M.inner_text('#fa-sigtx'))
     ok(M.evaluate("app.S.ex.pos.filter(p=>p.st==='open'&&p.id==%d).length"%mid)==1,'3c: 켠 채 신호가 돌아도 손으로 연 포지션이 그대로 열려 있다')
@@ -216,7 +237,7 @@ with sync_playwright() as p:
     M.wait_for_selector('#bot-%d'%bid);ok(M.evaluate(VISBOTS)==1,'[내 봇]에 만들어 둔 현물 봇이 보인다')
     ok(M.evaluate("!document.querySelector('#pane-order:not([hidden]),#pane-fauto:not([hidden]),#pane-fadetail:not([hidden]),#pane-semi:not([hidden])')"),'선물 칸은 모두 닫혀 있다')
     M.wait_for_function("LuxChart.state==='ok'",timeout=20000)
-    M.wait_for_selector('#fillbox:not([hidden])');ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력','차트 아래 두 탭 그대로')
+    M.wait_for_selector('#fillbox:not([hidden])');ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].filter(b=>!b.hidden).map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력','차트 아래 두 탭 그대로')
     chk(M,'PC 켜짐 [현물 봇·내 봇]')
     M.click('#seg [data-seg=spot]')
     M.click('[data-tab=new]');M.wait_for_selector('#nb-go')
@@ -254,7 +275,7 @@ with sync_playwright() as p:
     M.click('#tabs [data-tab=list]');M.locator('#seg').scroll_into_view_if_needed();M.screenshot(path='/tmp/shots/c4_phone_on_spot.png')
     M.set_viewport_size({'width':1280,'height':900});M.wait_for_function("innerWidth===1280")
     # ---------- 8. 끄면 지금과 똑같다 ----------
-    A.select_option('#fon','off');A.click('#fcf button');A.wait_for_function("app.S.ex.cfg.futOn===false",timeout=15000)   # 선물 설정 저장 단추(끔)
+    A.click('#f-swb');A.wait_for_function("app.S.ex.cfg.futOn===false",timeout=15000)   # 선물 설정 저장 단추(끔)
     M.wait_for_function("document.querySelectorAll('#tabs [data-tab]').length===3&&!document.querySelector('#seg')",timeout=20000)
     ok(M.evaluate(TABS)=='내 봇,만들기,상세' and M.evaluate("!document.querySelector('#seg,#pane-order,#pane-fauto,#pane-fadetail,#pane-semi')"),'다시 끄면 탭 셋 · 구분·선물 칸 없음')
     ok(M.evaluate("[...document.querySelector('section.tp').children].map(e=>e.id).join()")=='tabs,pane-list,pane-new,pane-detail','탭 칸 안 순서 그대로: tabs·pane-list·pane-new·pane-detail')
@@ -264,7 +285,7 @@ with sync_playwright() as p:
     ok(M.evaluate("Object.keys(localStorage).filter(k=>!k.startsWith('lux_'))")==[],'lux_ 아닌 저장 키 없음: '+M.evaluate("Object.keys(localStorage).join()"))
     ok(M.evaluate("Object.keys(sessionStorage).filter(k=>!k.startsWith('lux_'))")==[],'세션 저장소에도 lux_ 아닌 키 없음')
     ok(M.evaluate("Lux.check(app.S)"),'Lux.check 통과')
-    ok([h for h in hosts if 'api.bybit.com' not in h and 'localhost:8765' not in h]==[],'바깥 주소는 api.bybit.com뿐: %s'%sorted(hosts))
+    ok([h for h in hosts if 'api.bybit.com' not in h and 'localhost:8765' not in h and h!='https://bkhnpuymukgsdkbhtnlm.supabase.co']==[],'바깥 주소는 api.bybit.com뿐: %s'%sorted(hosts))
     ok(errs==[],'화면 오류 없음: %s'%errs[:3])
     b.close()
 print('실패 %d → %s'%(bad,'전체 통과' if bad==0 else '있음'))

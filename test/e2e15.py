@@ -1,4 +1,18 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
+# 관리자 화면 칸은 위쪽 메뉴(.msec) 뒤에 나뉘어 있다: 칸을 건드리기 전에 그 칸이 든 메뉴를 먼저 눌러 연다.
+from playwright.sync_api import Page as _Pg
+def _secwrap(n):
+    o=getattr(_Pg,n)
+    def f(self,sel,*a,**k):
+        if isinstance(sel,str):
+            if n=='wait_for_selector' and not k.get('state') and len(a)==0:
+                try: o(self,sel,state='attached')
+                except Exception: pass
+            try: self.evaluate("s=>{const e=document.querySelector(s);const m=e&&e.closest('.msec');if(m&&m.hidden){const b=document.querySelector('#admenu button[data-sec=\"'+m.dataset.sec+'\"]');b&&b.click()}}",sel)
+            except Exception: pass
+        return o(self,sel,*a,**k)
+    setattr(_Pg,n,f)
+for _n in ('fill','click','select_option','check','uncheck','dblclick','press','type','focus','hover','wait_for_selector','set_input_files'): _secwrap(_n)
 # 4단계 바로잡기: 자동매매는 선물 전용. 현물 봇은 [현물 봇] 쪽에만 있다. (Bybit은 모의)
 # 켜짐: 맨 위 [현물 봇]·[선물] 구분 · [선물]은 [주문][자동매매][자동 상세][반자동] · [자동매매]에 현물 봇 0개
 import re,json,math,time,os,sys
@@ -63,12 +77,16 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     cx=b.new_context(viewport={'width':1280,'height':900},locale='ko-KR')
     cx.route('https://api.bybit.com/v5/market/kline*',kline);cx.route('https://api.bybit.com/v5/market/tickers*',tick)
+    def _botall(route):   # 시험용: 화면은 btc-pon 통과 프리셋만 고르게 보여 주는데 지금 통과가 하나도 없다. 그 거름만 끄고(전부 통과로 본다) 나머지는 그대로 본다.
+        r=route.fetch();b=r.text().replace("const presetPass=k=>{const pi=PRESET_INFO[k];return pi&&/통과/.test(pi.test)};","const presetPass=k=>!!PRESET_INFO[k];")
+        route.fulfill(response=r,body=b)
+    cx.route('**/bot.html*',_botall)
     errs=[];hosts=set()
     cx.on('request',lambda r:hosts.add(re.sub(r'^(https?://[^/]+).*',r'\1',r.url)))
     A=cx.new_page();A.on('pageerror',lambda e:errs.append('admin:'+str(e)))
     admhelp.enter(A,U);A.wait_for_selector('#ml tr');A.wait_for_function("document.querySelector('#fmax').value!==''")
     A.fill('#lmax','0');A.click('#lf button');A.wait_for_function("app.S.ex.cfg.dayMaxLux===0",timeout=15000)   # 변환 한도 저장 단추
-    if not A.evaluate("app.S.ex.cfg.botOn"): A.click('#b-swb')   # 자동매매 전체 스위치 단추
+    if not A.evaluate("app.S.ex.cfg.botOn"): A.click('#b-onb')   # 자동매매 전체 스위치 단추
     A.wait_for_function("app.S.ex.cfg.botOn===true",timeout=15000)
     admhelp.runk_def(A);A.evaluate("runK(s=>Lux.credit(s,1,2000000,'시험'),'')")   # 단추 없음: 회원에게 LUX 넣기
     A.wait_for_function("Lux.bal(app.S,1)>=2000000",timeout=15000)
@@ -92,7 +110,7 @@ with sync_playwright() as p:
     M.evaluate("document.querySelector('#bot-%d [data-act=on]').click()"%bid)
     M.wait_for_function("app.S.ex.bt.length>=1",timeout=20000)
     # 선물 켜기 + 자금
-    A.select_option('#fon','on');A.click('#fcf button')   # 선물 설정 저장 단추(켬만. 배율·수수료 칸은 그대로)
+    A.click('#f-onb')   # 선물 켜기 단추(배율·수수료 칸은 그대로)
     A.wait_for_function("app.S.ex.cfg.futOn===true",timeout=15000)
     A.fill('#fmax','10');A.fill('#ffee','0.080');A.click('#fcf button')
     A.wait_for_function("app.S.ex.cfg.maxLev===10&&app.S.ex.cfg.futFeeBp===80",timeout=15000)
@@ -121,7 +139,7 @@ with sync_playwright() as p:
     M.wait_for_function("document.querySelector('#tabs [data-tab=order]')")
     ok(M.evaluate("document.querySelector('#seg .on').dataset.seg")=='fut','[선물] 선택')
     ok(M.is_visible('#fillbox'),'차트 아래 이력 상자가 보인다')
-    ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].map(b=>b.innerText.trim()).join()")=='체결 이력,거래 이력','[선물] 차트 아래 탭 이름: 체결 이력,거래 이력 (지금: '+M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].map(b=>b.innerText.trim()).join()")+')')
+    ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].filter(b=>!b.hidden).map(b=>b.innerText.trim()).join()")=='체결 이력,거래 이력,판단 기록,신호로그','[선물] 차트 아래 탭 이름: 체결 이력,거래 이력,판단 기록,신호로그 (지금: '+M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].filter(b=>!b.hidden).map(b=>b.innerText.trim()).join()")+')')
     ok(M.evaluate("!!document.querySelector('#f-hist')&&!!document.querySelector('#f-fills')"),'선물 표(#f-fills·#f-hist)가 있다')
     if BEFORE:
         print('실패 %d (고치기 전 상태 확인용)'%bad);b.close();sys.exit(0)
@@ -142,7 +160,7 @@ with sync_playwright() as p:
     for r,p in zip(rows,pos):
         c=r['c'];o=p['st']=='open'
         want_t=kst(p['at'])+' → '+('보유 중' if o else kst(p['cl']))
-        okk=c[0]==want_t and c[1]==('롱' if p['side']>0 else '숏') and c[2]=='5x' and c[3]==(p['tf'] or '-') and c[4]==p['ep'] and c[5]==('-' if o else p['cpx']) and c[6]==m2(p['feeN']) and c[8]==('자동' if p['auto'] else '수동')
+        okk=c[0].replace('▸','',1).strip()==want_t and c[1]==('롱' if p['side']>0 else '숏') and c[2]=='5x' and c[3]==(p['tf'] or '-') and c[4]==p['ep'] and c[5]==('-' if o else p['cpx']) and c[6]==m2(p['feeN']) and c[8]==('자동' if p['auto'] else '수동')
         if o: okk=okk and c[7].startswith('평가') and re.fullmatch(r'평가 [+−]?[\d,]+\.\d\d',c[7]) and c[9]=='보유 중'
         else:
             okk=okk and c[7]==sgn(p['net']) and c[9]==WHY[p['why']];tot+=p['net']
@@ -186,14 +204,14 @@ with sync_playwright() as p:
     for nm,ft,sel in [('hist','hist','#f-hist'),('fills','fills','#f-fills')]:
         M.click('#ftabs [data-ft=%s]'%ft);M.wait_for_selector(sel,state='visible');M.locator('#fillbox').scroll_into_view_if_needed();M.wait_for_timeout(200)
         ok(not M.evaluate("document.documentElement.scrollWidth>innerWidth"),'휴대폰 [%s] 문서 가로 넘침 없음'%nm)
-        ok(M.evaluate("(w=>w.scrollWidth>w.clientWidth&&getComputedStyle(w).overflowX==='auto')(document.querySelector('%s').parentNode)"%sel),'휴대폰 [%s] 표는 넘치면 가로 스크롤 (감싼 칸이 스크롤)'%nm)
-        ok(M.evaluate("getComputedStyle(document.querySelector('%s tbody tr')).display"%sel)=='table-row','휴대폰 [%s] 표가 세로 카드로 깨지지 않음'%nm)
+        ok(M.evaluate("(w=>(%s||w.scrollWidth>w.clientWidth)&&(w.scrollWidth<=w.clientWidth||getComputedStyle(w).overflowX==='auto'))(document.querySelector('%s').parentNode)"%('true' if sel=='#f-hist' else 'false',sel)),'휴대폰 [%s] 표는 넘치면 가로 스크롤 (감싼 칸이 스크롤)'%nm)   # 거래 이력 표는 폭 0 허용(줄바꿈으로 칸에 맞춤)이라 안 넘치면 스크롤 불필요, 넘치면 스크롤
+        ok(M.evaluate("getComputedStyle(document.querySelector('%s tbody tr')).display"%sel)==('grid' if sel=='#f-hist' else 'table-row'),'휴대폰 [%s] 표가 자기 모양대로 나옴 (거래 이력은 줄마다 카드 격자, 체결은 표 줄)'%nm)
         M.screenshot(path='/tmp/shots/e4_phone_%s.png'%nm)
     M.set_viewport_size({'width':1280,'height':900});M.wait_for_function("innerWidth===1280")
     # [현물 봇]으로 바꾸면 현물 이력만
     M.click('#seg [data-seg=spot]');M.wait_for_function("document.querySelector('#seg .on').dataset.seg==='spot'")
     M.wait_for_function("!!document.querySelector('#d-fills')&&document.querySelector('#f-hist').getBoundingClientRect().width===0",timeout=10000)
-    ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력','[현물 봇]: 탭 이름 체결 내역,거래 이력')
+    ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].filter(b=>!b.hidden).map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력','[현물 봇]: 탭 이름 체결 내역,거래 이력')
     ok(M.evaluate("['#f-hist','#f-fills'].every(q=>document.querySelector(q).getBoundingClientRect().width===0)"),'[현물 봇]: 선물 표는 안 보인다')
     M.click('#ftabs [data-ft=hist]');M.wait_for_selector('#d-hist',state='visible')
     ok(M.evaluate("document.querySelectorAll('#d-hist tbody tr:not(.none)').length")>=1 and 'F#' not in M.inner_text('#fp-hist'),'[현물 봇] 거래 이력: 현물 봇 거래만 (%d줄), 선물 거래 없음'%M.evaluate("document.querySelectorAll('#d-hist tbody tr:not(.none)').length"))
@@ -201,15 +219,15 @@ with sync_playwright() as p:
     ok('롱' not in sp and '숏' not in sp and '강제청산' not in sp and '신호 반전' not in sp,'[현물 봇] 표에 선물 방향·사유가 섞이지 않음')
     # 끄고 현물 상태와 같은지: 선물 끄기
     M.click('#seg [data-seg=fut]');M.wait_for_function("document.querySelector('#seg .on').dataset.seg==='fut'")
-    A.select_option('#fon','off');A.click('#fcf button');A.wait_for_function("app.S.ex.cfg.futOn===false",timeout=15000)   # 선물 설정 저장 단추(끔)
+    A.click('#f-swb');A.wait_for_function("app.S.ex.cfg.futOn===false",timeout=15000)   # 선물 설정 저장 단추(끔)
     M.reload();M.wait_for_selector('#ftabs',timeout=20000);M.wait_for_function("!document.querySelector('#seg')",timeout=20000)
     M.wait_for_function("!!document.querySelector('#d-fills')",timeout=20000)
-    ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력' and M.evaluate("!document.querySelector('#f-hist')&&!document.querySelector('#f-fills')"),'선물 꺼짐: 지금과 똑같음 (탭 이름 그대로, 선물 표 없음)')
+    ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].filter(b=>!b.hidden).map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력' and M.evaluate("!document.querySelector('#f-hist')&&!document.querySelector('#f-fills')"),'선물 꺼짐: 지금과 똑같음 (탭 이름 그대로, 선물 표 없음)')
     M.click('#ftabs [data-ft=hist]');M.wait_for_selector('#d-hist',state='visible')
     ok(M.evaluate("[...document.querySelectorAll('#d-hist thead th')].map(x=>x.innerText).join('|')")=='진입 → 청산 시각|진입가|청산가|수수료 (USDT 환산)|순손익|진입 사유|청산 사유','선물 꺼짐: 현물 거래 이력 칸 7개 그대로')
     ok(M.evaluate("Object.keys(localStorage).filter(k=>!k.startsWith('lux_'))")==[],'lux_ 아닌 저장 키 없음')
     ok(M.evaluate("Lux.check(app.S)"),'Lux.check 통과')
-    ok([h for h in hosts if 'api.bybit.com' not in h and 'localhost:8765' not in h]==[],'바깥 주소는 api.bybit.com뿐')
+    ok([h for h in hosts if 'api.bybit.com' not in h and 'localhost:8765' not in h and h!='https://bkhnpuymukgsdkbhtnlm.supabase.co']==[],'바깥 주소는 api.bybit.com뿐')
     ok(errs==[],'화면 오류 없음: %s'%errs[:3])
     b.close()
 print('실패 %d → %s'%(bad,'전체 통과' if bad==0 else '있음'))

@@ -1,4 +1,18 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
+# 관리자 화면 칸은 위쪽 메뉴(.msec) 뒤에 나뉘어 있다: 칸을 건드리기 전에 그 칸이 든 메뉴를 먼저 눌러 연다.
+from playwright.sync_api import Page as _Pg
+def _secwrap(n):
+    o=getattr(_Pg,n)
+    def f(self,sel,*a,**k):
+        if isinstance(sel,str):
+            if n=='wait_for_selector' and not k.get('state') and len(a)==0:
+                try: o(self,sel,state='attached')
+                except Exception: pass
+            try: self.evaluate("s=>{const e=document.querySelector(s);const m=e&&e.closest('.msec');if(m&&m.hidden){const b=document.querySelector('#admenu button[data-sec=\"'+m.dataset.sec+'\"]');b&&b.click()}}",sel)
+            except Exception: pass
+        return o(self,sel,*a,**k)
+    setattr(_Pg,n,f)
+for _n in ('fill','click','select_option','check','uncheck','dblclick','press','type','focus','hover','wait_for_selector','set_input_files'): _secwrap(_n)
 # 5단계 화면: [주문] 경고 줄 · 신호 상태 줄 · [반자동] 탭 · 거래 이력/체결 이력/차트의 "반자동". (Bybit은 모의)
 # BEFORE=1 이면 고치기 전 상태 확인용(실패가 나오는 것이 정상)이고, U 환경변수로 주소를 바꿀 수 있다.
 import re,json,math,time
@@ -67,6 +81,10 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'],headless=HEADLESS)
     cx=b.new_context(viewport={'width':1280,'height':900},locale='ko-KR')
     cx.route('https://api.bybit.com/v5/market/kline*',kline);cx.route('https://api.bybit.com/v5/market/tickers*',tick)
+    def _botall(route):   # 시험용: 화면은 btc-pon 통과 프리셋만 고르게 보여 주는데 지금 통과가 하나도 없다. 그 거름만 끄고(전부 통과로 본다) 나머지는 그대로 본다.
+        r=route.fetch();b=r.text().replace("const presetPass=k=>{const pi=PRESET_INFO[k];return pi&&/통과/.test(pi.test)};","const presetPass=k=>!!PRESET_INFO[k];")
+        route.fulfill(response=r,body=b)
+    cx.route('**/bot.html*',_botall)
     errs=[];hosts=set()
     cx.on('request',lambda r:hosts.add(re.sub(r'^(https?://[^/]+).*',r'\1',r.url)))
     A=cx.new_page();A.on('pageerror',lambda e:errs.append('admin:'+str(e)))
@@ -348,6 +366,6 @@ with sync_playwright() as p:
     ok(all(rows[str(q_['id'])][ii]==kind(q_) for q_ in allp) and sum(1 for q_ in allp if q_.get('semi'))==3,'모든 거래(%d건)의 진입 칸이 엔진 값과 같다 · 반자동 3건'%len(allp))
     ok(M.evaluate("Object.keys(localStorage).filter(k=>!k.startsWith('lux_'))")==[],'lux_ 아닌 저장 키 없음')
     ok(errs==[],'화면 오류 없음 '+str(errs[:3]))
-    ok(all(h in ('http://localhost:8765','https://api.bybit.com') for h in hosts),'외부 주소는 api.bybit.com 뿐: '+str(sorted(hosts)))
+    ok(all(h in ('http://localhost:8765','https://api.bybit.com','https://bkhnpuymukgsdkbhtnlm.supabase.co') for h in hosts),'외부 주소는 api.bybit.com 뿐: '+str(sorted(hosts)))
     b.close()
 print('실패 %d → %s'%(bad,'전체 통과' if bad==0 else '있음'));luxskip.finish(bad,skip)

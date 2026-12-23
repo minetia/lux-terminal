@@ -1,4 +1,18 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
+# 관리자 화면 칸은 위쪽 메뉴(.msec) 뒤에 나뉘어 있다: 칸을 건드리기 전에 그 칸이 든 메뉴를 먼저 눌러 연다.
+from playwright.sync_api import Page as _Pg
+def _secwrap(n):
+    o=getattr(_Pg,n)
+    def f(self,sel,*a,**k):
+        if isinstance(sel,str):
+            if n=='wait_for_selector' and not k.get('state') and len(a)==0:
+                try: o(self,sel,state='attached')
+                except Exception: pass
+            try: self.evaluate("s=>{const e=document.querySelector(s);const m=e&&e.closest('.msec');if(m&&m.hidden){const b=document.querySelector('#admenu button[data-sec=\"'+m.dataset.sec+'\"]');b&&b.click()}}",sel)
+            except Exception: pass
+        return o(self,sel,*a,**k)
+    setattr(_Pg,n,f)
+for _n in ('fill','click','select_option','check','uncheck','dblclick','press','type','focus','hover','wait_for_selector','set_input_files'): _secwrap(_n)
 # 학습기 화면 (4단계): 관리자 화면에서만 돌고, 기록만 하며, 설정에는 아무것도 적용하지 않는다. Bybit은 모의.
 # BEFORE=1 이면 고치기 전 상태(이력이 안 쌓임)만 확인한다.
 import json,re,os,sys,math,subprocess,time
@@ -47,6 +61,7 @@ with sync_playwright() as p:
     def pg(cx):
         P=cx.new_page();P.on('pageerror',lambda e:errs.append(str(e)[:200]));P.on('console',lambda m:m.type=='error' and 'google' not in m.text and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text[:200]));return P
     def settle(P,t=120000):
+        P.evaluate("(()=>{const b=document.querySelector('#admenu button[data-sec=tuner]');b&&b.click()})()")   # 학습기는 [학습기] 메뉴 뒤에 있다
         P.wait_for_function("(()=>{const e=document.getElementById('tn');return !!e&&['idle','bad','err'].includes(e.dataset.st)})()",timeout=t)
     def hist(P):
         v=P.evaluate("localStorage.getItem('lux_tuner')")

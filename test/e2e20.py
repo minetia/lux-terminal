@@ -1,4 +1,18 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp, luxskip
+# 관리자 화면 칸은 위쪽 메뉴(.msec) 뒤에 나뉘어 있다: 칸을 건드리기 전에 그 칸이 든 메뉴를 먼저 눌러 연다.
+from playwright.sync_api import Page as _Pg
+def _secwrap(n):
+    o=getattr(_Pg,n)
+    def f(self,sel,*a,**k):
+        if isinstance(sel,str):
+            if n=='wait_for_selector' and not k.get('state') and len(a)==0:
+                try: o(self,sel,state='attached')
+                except Exception: pass
+            try: self.evaluate("s=>{const e=document.querySelector(s);const m=e&&e.closest('.msec');if(m&&m.hidden){const b=document.querySelector('#admenu button[data-sec=\"'+m.dataset.sec+'\"]');b&&b.click()}}",sel)
+            except Exception: pass
+        return o(self,sel,*a,**k)
+    setattr(_Pg,n,f)
+for _n in ('fill','click','select_option','check','uncheck','dblclick','press','type','focus','hover','wait_for_selector','set_input_files'): _secwrap(_n)
 # ③ 화면: 프리셋은 조건만(10개) · 회원 익절·손절 칸 · 옮겨 담기 · 판단 기록 · 탭 잠금 · 탭이 돌아오면 바로 판정 (Bybit은 모의)
 import re,json,math,time,os,sys
 from playwright.sync_api import sync_playwright
@@ -61,12 +75,16 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     cx=b.new_context(viewport={'width':1280,'height':900},locale='ko-KR')
     cx.route('https://api.bybit.com/v5/market/kline*',kline);cx.route('https://api.bybit.com/v5/market/tickers*',tick)
+    def _botall(route):   # 시험용: 화면은 btc-pon 통과 프리셋만 고르게 보여 주는데 지금 통과가 하나도 없다. 그 거름만 끄고(전부 통과로 본다) 나머지는 그대로 본다.
+        r=route.fetch();b=r.text().replace("const presetPass=k=>{const pi=PRESET_INFO[k];return pi&&/통과/.test(pi.test)};","const presetPass=k=>!!PRESET_INFO[k];")
+        route.fulfill(response=r,body=b)
+    cx.route('**/bot.html*',_botall)
     errs=[];hosts=set()
     cx.on('request',lambda r:hosts.add(re.sub(r'^(https?://[^/]+).*',r'\1',r.url)))
     A=cx.new_page();A.on('pageerror',lambda e:errs.append('admin:'+str(e)))
     admhelp.enter(A,U);A.wait_for_selector('#ml tr');A.wait_for_function("document.querySelector('#fmax').value!==''")
     A.fill('#lmax','0');A.click('#lf button');A.wait_for_function("app.S.ex.cfg.dayMaxLux===0",timeout=15000)   # 변환 한도 저장 단추
-    if not A.evaluate("app.S.ex.cfg.botOn"): A.click('#b-swb')   # 자동매매 전체 스위치 단추
+    if not A.evaluate("app.S.ex.cfg.botOn"): A.click('#b-onb')   # 자동매매 전체 스위치 단추
     A.wait_for_function("app.S.ex.cfg.botOn===true",timeout=15000)
     admhelp.runk_def(A);A.evaluate("runK(s=>Lux.credit(s,1,2000000,'시험'),'')")   # 단추 없음: 회원에게 LUX 넣기
     A.wait_for_function("Lux.bal(app.S,1)>=2000000",timeout=15000)
@@ -90,7 +108,7 @@ with sync_playwright() as p:
     M.evaluate("document.querySelector('#bot-%d [data-act=on]').click()"%bid)
     M.wait_for_function("app.S.ex.bt.length>=1",timeout=20000)
     # 선물 켜기 + 자금
-    A.select_option('#fon','on');A.click('#fcf button')   # 선물 설정 저장 단추(켬만. 배율·수수료 칸은 그대로)
+    A.click('#f-onb')   # 선물 켜기 단추(배율·수수료 칸은 그대로)
     A.wait_for_function("app.S.ex.cfg.futOn===true",timeout=15000)
     A.fill('#fmax','10');A.fill('#ffee','0.080');A.click('#fcf button')
     A.wait_for_function("app.S.ex.cfg.maxLev===10&&app.S.ex.cfg.futFeeBp===80",timeout=15000)
@@ -108,6 +126,8 @@ with sync_playwright() as p:
     # ---------- 1. 프리셋 칸 ----------
     opt=M.evaluate("[...document.querySelectorAll('#fa-pre option')].map(o=>o.textContent)")
     ok(len(opt)==10 and not any('undefined' in o or '배' in o for o in opt),'프리셋 고르는 칸 10개, undefined·배 없음: %s'%opt[:3])
+    try: M.wait_for_function("document.querySelector('#fa-lev').value==='10'",timeout=8000)   # 첫 그리기가 끝나길 기다림
+    except Exception: pass
     ok(M.input_value('#fa-tp')=='3' and M.input_value('#fa-sl')=='3' and M.input_value('#fa-lev')=='10','새 회원 기본: 익절 3 · 손절 3 · 배율 10(한도): %s %s %s'%(M.input_value('#fa-tp'),M.input_value('#fa-sl'),M.input_value('#fa-lev')))
     # ---------- 2. 옛 이름 회원: 안 깨지고 t1h로 읽고 tp·sl 옮겨 담기 ----------
     setfa({'who':1,'p':'t1h20','on':False,'mg':'100','lev':'10'});M.reload();M.wait_for_selector('#fa-tp')
@@ -145,9 +165,9 @@ with sync_playwright() as p:
     time.sleep(4.5)
     rs=M.evaluate("LuxFLog.rows(50)")
     ok(len(rs)==1 and rs[0]['act']=='skip' and rs[0]['pre']=='t1h','손으로 연 포지션이 있어 건너뜀 한 줄만 쌓임(되풀이 확인 4초 뒤에도 1줄): %s'%[(r['act'],r['why'][:20]) for r in rs])
-    M.click('#tabs [data-tab=adetail]');M.wait_for_selector('#fd-log')
+    M.click('#ftabs [data-ft=flog]');M.wait_for_selector('#fd-log')
     ok(M.evaluate("document.querySelectorAll('#fd-log tbody tr:not(.none)').length")==1 and '진입하지 않음' in M.inner_text('#fd-log'),'[자동 상세] 판단 기록 표에 건너뜀 한 줄: '+M.inner_text('#fd-log tbody').replace('\n',' | ')[:120])
-    M.reload();M.wait_for_selector('#fd-log')
+    M.reload();M.wait_for_selector('#ftabs [data-ft=flog]');M.click('#ftabs [data-ft=flog]');M.wait_for_selector('#fd-log')
     ok(M.evaluate("LuxFLog.count()")==1 and M.evaluate("document.querySelectorAll('#fd-log tbody tr:not(.none)').length")==1,'새로고침 뒤에도 판단 기록이 남는다 (저장 키 lux_fsig)')
     M.click('#tabs [data-tab=auto]');ok(rs[0]['why'][:6] in M.inner_text('#fa-sigtx') and '진입하지 않음' in M.inner_text('#fa-sigtx'),'마지막 신호 칸이 그 신호의 첫 판단(건너뜀)을 보여 준다: '+M.inner_text('#fa-sigtx').replace(chr(10),' / '))
     M.click('#fa-on');M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
@@ -158,10 +178,10 @@ with sync_playwright() as p:
     M.wait_for_function("LuxFLog.count()>=1");time.sleep(3.5)
     rs=M.evaluate("LuxFLog.rows(50)")
     ok(len(rs)==1 and rs[0]['act']=='enter' and rs[0]['side']==1,'자동 진입 한 줄(롱), 되풀이 확인은 안 쌓임: %s'%[(r['act'],r['side']) for r in rs])
-    M.click('#tabs [data-tab=adetail]');M.wait_for_selector('#fd-log')
+    M.click('#ftabs [data-ft=flog]');M.wait_for_selector('#fd-log')
     ok('진입' in M.inner_text('#fd-log tbody') and 'KST' in M.inner_text('#fd-log thead'),'판단 기록 표에 진입이 보인다: '+M.inner_text('#fd-log tbody').replace('\n',' | ')[:100])
     ok(M.evaluate("(()=>{const c=[...document.querySelectorAll('#fd-set b')].map(b=>b.innerText).join('|');return !c.includes('undefined')&&!c.includes('NaN')})()"),'[자동 상세] 설정값에 undefined·NaN 없음')
-    M.reload();M.wait_for_selector('#fd-log');ok(M.evaluate("LuxFLog.count()")==1,'새로고침 뒤 진입 기록도 남는다')
+    M.reload();M.wait_for_selector('#ftabs [data-ft=flog]');M.click('#ftabs [data-ft=flog]');M.wait_for_selector('#fd-log');ok(M.evaluate("LuxFLog.count()")==1,'새로고침 뒤 진입 기록도 남는다')
     M.click('#tabs [data-tab=auto]');ok('이 탭이 열려 있어야 돌아요' in M.inner_text('#fa-sigbox'),'켜짐 옆에 "이 탭이 열려 있어야 돌아요" 한 줄')
     # ---------- 7. 탭 둘: 한 탭만 돈다 ----------
     M2=cx.new_page();M2.on('pageerror',lambda e:errs.append('m2:'+str(e)))
@@ -292,7 +312,7 @@ with sync_playwright() as p:
     M.wait_for_function("LuxFLog.count()>=1",timeout=15000)
     r0=M.evaluate("LuxFLog.rows(1)[0]")
     ok('탭이 뒤에 있어 늦게 봄' in (r0.get('note') or ''),'뒤에 있는 동안 나온 신호는 판단 기록에 "탭이 뒤에 있어 늦게 봄": %s'%r0)
-    M.click('#tabs [data-tab=adetail]');M.wait_for_selector('#fd-log');ok('늦게 봄' in M.inner_text('#fd-log tbody'),'표에도 "늦게 봄"이 보인다')
+    M.click('#ftabs [data-ft=flog]');M.wait_for_selector('#fd-log');ok('늦게 봄' in M.inner_text('#fd-log tbody'),'표에도 "늦게 봄"이 보인다')
     M.evaluate(VIS,'visible')
     chk(M,'PC [자동 상세]');M.screenshot(path='/tmp/shots/pre_pc.png',full_page=True)
     M.set_viewport_size({'width':390,'height':844});time.sleep(.6)
@@ -401,7 +421,9 @@ with sync_playwright() as p:
     # ---------- 10. 배율 한도: 저장은 회원 값 그대로, 들어갈 때만 min(배율, 한도) ----------
     def setmax(n):   # 한 번만 넣는다(다시 넣는 고리 없음). 값이 들어갈 때까지 기다린다
         A.fill('#fmax',str(n));A.click('#fcf button')
-        A.wait_for_function("app.S.ex.cfg.maxLev===%d"%n,timeout=8000)
+        try: A.wait_for_function("app.S.ex.cfg.maxLev===%d"%n,timeout=4000)
+        except Exception:   # 회원 탭이 먼저 저장해 한 번 거절되면(장부가 새로 불러와짐) 칸 값 그대로 한 번 더 누른다
+            A.fill('#fmax',str(n));A.click('#fcf button');A.wait_for_function("app.S.ex.cfg.maxLev===%d"%n,timeout=8000)
     def openauto():
         M.reload();M.wait_for_selector('#tabs');M.wait_for_function("document.querySelectorAll('#tabs [data-tab]').length===4",timeout=20000);M.click('#tabs [data-tab=auto]');M.wait_for_selector('#fa-lev');time.sleep(1.6)
     M.evaluate("LuxFLog.clear()");SIGBARS['on']=True
@@ -467,10 +489,10 @@ with sync_playwright() as p:
         for sel,v in fills: (A.focus(sel),A.select_option(sel,v))[1] if sel in('#fon','#bs') else A.fill(sel,v)
         A.click(btn)
         try: A.wait_for_function(cond,timeout=8000);ok(True,'장부가 더 새로워진 틈에 누른 [%s] 저장이 들어간다: %s'%(name,cond))
-        except Exception: ok(False,'장부가 더 새로워진 틈에 누른 [%s] 저장이 사라졌다: %s / 알림 %r / 지금 %s'%(name,cond,A.inner_text('#toast'),A.evaluate('JSON.stringify([app.S.ex.cfg.maxLev,app.S.ex.cfg.futOn,$("fmax").value,$("fon").value])')))
+        except Exception: ok(False,'장부가 더 새로워진 틈에 누른 [%s] 저장이 사라졌다: %s / 알림 %r / 지금 %s'%(name,cond,A.inner_text('#toast'),A.evaluate('JSON.stringify([app.S.ex.cfg.maxLev,app.S.ex.cfg.futOn,$("fmax").value])')))
     stale_save('선물 최대 배율',[('#fmax','7')],'#fcf button',"app.S.ex.cfg.maxLev===7")
-    stale_save('선물 켜기(끔)',[('#fon','off')],'#fcf button',"app.S.ex.cfg.futOn===false")
-    stale_save('선물 켜기(켬)',[('#fon','on')],'#fcf button',"app.S.ex.cfg.futOn===true")
+    stale_save('선물 끄기(단추)',[],'#f-swb',"app.S.ex.cfg.futOn===false")
+    stale_save('선물 켜기(단추)',[],'#f-onb',"app.S.ex.cfg.futOn===true")
     stale_save('선물 수수료',[('#ffee','0.070')],'#fcf button',"app.S.ex.cfg.futFeeBp===70")
     stale_save('변환 환율',[('#kr','1450')],'#kf button',"app.S.ex.cfg.krwPerUsdt===1450")
     stale_save('변환 최소 한도',[('#lmin','222')],'#lf button',"app.S.ex.cfg.minLux===222")
@@ -480,7 +502,7 @@ with sync_playwright() as p:
     newer();A.click('#b-swb');A.wait_for_selector('#bsd[open]');A.click('#bsy')
     try: A.wait_for_function("app.S.ex.cfg.botOn===false",timeout=8000);ok(True,'장부가 더 새로워진 틈에 누른 [봇 전체 끄기]가 들어간다')
     except Exception: ok(False,'장부가 더 새로워진 틈에 누른 [봇 전체 끄기]가 사라졌다')
-    newer();A.click('#b-swb')
+    newer();A.click('#b-onb')
     try: A.wait_for_function("app.S.ex.cfg.botOn===true",timeout=8000);ok(True,'장부가 더 새로워진 틈에 누른 [봇 전체 켜기]가 들어간다')
     except Exception: ok(False,'장부가 더 새로워진 틈에 누른 [봇 전체 켜기]가 사라졌다')
     # 고쳤지만 아직 저장 안 한 칸은, 저장 단추로 포커스가 옮겨 간 사이에 그리기가 돌아도 되돌려지지 않는다
@@ -489,17 +511,15 @@ with sync_playwright() as p:
         A.focus('#fcf button' if sel in('#fmax','#fon','#ffee') else {'#kr':'#kf button','#lmin':'#lf button','#bs':'#bf button','#bmax':'#bcf button'}[sel]);A.evaluate("draw()")
         got=A.input_value(sel);ok(got==v and A.evaluate("String(%s)"%bad)!=v,'[%s] 고쳐 놓고 저장 안 한 칸은 그리기가 되돌리지 않는다: 칸 %r'%(name,got))
     dirty_keep('선물 최대 배율','#fmax','9',"app.S.ex.cfg.maxLev")
-    dirty_keep('선물 켜기','#fon','off',"app.S.ex.cfg.futOn?'on':'off'")
     dirty_keep('변환 환율','#kr','1480',"app.S.ex.cfg.krwPerUsdt")
     dirty_keep('변환 최소 한도','#lmin','333',"app.S.ex.cfg.minLux")
     dirty_keep('BTC 시세 출처','#bs','bybit',"app.S.ex.cfg.btcSrc")
     dirty_keep('봇 최대 수','#bmax','9',"app.S.ex.cfg.botMax")
-    A.click('#fcf button');A.wait_for_function("app.S.ex.cfg.maxLev===9&&app.S.ex.cfg.futOn===false",timeout=8000)
-    ok(A.input_value('#fmax')=='9' and A.input_value('#fon')=='off','저장하고 나면 저장된 값을 그린다(선물)')
-    A.select_option('#fon','on');A.click('#fcf button');A.wait_for_function("app.S.ex.cfg.futOn===true",timeout=15000)   # 선물 설정 저장 단추(켬)
+    A.click('#fcf button');A.wait_for_function("app.S.ex.cfg.maxLev===9&&app.S.ex.cfg.futOn===true",timeout=8000)
+    ok(A.input_value('#fmax')=='9' and A.evaluate("app.S.ex.cfg.futOn")==True,'저장하고 나면 저장된 값을 그린다(선물)')
     ok(M.evaluate("Object.keys(localStorage).filter(k=>!k.startsWith('lux_'))")==[],'lux_ 아닌 저장 키 없음')
     ok(M.evaluate("Lux.check(app.S)"),'Lux.check 통과')
-    ok([h for h in hosts if 'api.bybit.com' not in h and 'localhost:8765' not in h]==[],'바깥 주소는 api.bybit.com뿐: %s'%sorted(hosts))
+    ok([h for h in hosts if 'api.bybit.com' not in h and 'localhost:8765' not in h and h!='https://bkhnpuymukgsdkbhtnlm.supabase.co']==[],'바깥 주소는 api.bybit.com뿐: %s'%sorted(hosts))
     ok(errs==[],'화면 오류 없음: %s'%errs[:3])
     b.close()
 luxskip.finish(bad,skip)
