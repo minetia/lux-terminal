@@ -13,16 +13,17 @@
 .wchip.bad[aria-pressed="true"] b{color:#ffd0d6}
 .wpf{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
 .wlay{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
-.wlay.hasdet{grid-template-columns:minmax(0,1fr) minmax(300px,420px)}
 .wlist{container-type:inline-size;min-width:0}
+/* 카드 폭 260 아래로 안 줄어듦: 칸 수는 폭에 맞춰 1~4 */
 .wgrid{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
-@container (min-width:560px){.wgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@container (min-width:900px){.wgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (min-width:540px){.wgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (min-width:810px){.wgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container (min-width:1240px){.wgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .wcard{text-align:left;background:#fff;border:1px solid #e3e7ef;border-left:5px solid #8a93a6;border-radius:10px;padding:10px 12px;color:#1b2230;min-width:0;overflow-wrap:anywhere;cursor:pointer;font:inherit}
 .wcard.p-high{border-left-color:#f6465d}
 .wcard.p-mid{border-left-color:#e0a100}
 .wcard.p-low{border-left-color:#8a93a6}
+.wcard.p-done{border-left-color:#d5d9e2;background:#fafbfc}
 .wcard.stuck{background:#fff1f2}
 .wcard[aria-pressed="true"]{outline:2px solid #2f4fd8}
 .wch{display:flex;gap:6px;align-items:baseline;min-width:0}
@@ -35,16 +36,18 @@
 .wpri.high{color:#f6465d}
 .wpri.mid{color:#a77900}
 .wpri.low{color:#5b6475}
-.wdet{background:#fff;border:1px solid #e3e7ef;border-radius:10px;padding:12px;min-width:0;position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto;overflow-wrap:anywhere}
+/* 상세: 카드 격자를 밀지 않는 떠 있는 오른쪽 칸(Orca 방식). 휴대폰은 아래 @media 에서 전체 화면 */
+.wdet{background:#fff;border-left:1px solid #e3e7ef;padding:12px 14px 16px;position:fixed;top:0;right:0;bottom:0;width:min(440px,42vw);min-width:340px;z-index:8;overflow:auto;overflow-wrap:anywhere;box-shadow:-8px 0 24px #0002;box-sizing:border-box}
 .wdet[hidden]{display:none}
-.wdet .rec{white-space:pre-wrap;max-height:50vh;overflow:auto;overflow-wrap:anywhere;background:#f6f7fa;border-radius:6px;padding:6px 8px;font-size:13px}
-.wdh{display:flex;gap:6px;align-items:baseline;margin-bottom:6px}
+.wdet .rec{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;background:#f6f7fa;border-radius:6px;padding:6px 8px;font-size:13px}
+.wdh{display:flex;gap:6px;align-items:baseline;margin:-12px -14px 8px;padding:12px 14px 8px;position:sticky;top:-12px;background:#fff;border-bottom:1px solid #eef0f4;z-index:1}
+.wdt{flex:1;min-width:0}
+.wdx0{flex:none;margin-left:auto}
 .wdr{margin:3px 0;font-size:14px}
 .wsel{margin:6px 0;max-width:100%}
 .wdx{margin-top:8px}
-.wdet.wdet-in{grid-column:1/-1;position:static;max-height:none}
 @media(max-width:760px){
-  .wlay.hasdet{grid-template-columns:minmax(0,1fr)}
-  .wdet{position:static;max-height:none}
+  .wdet{inset:0;width:auto;min-width:0;border:0;box-shadow:none;padding:12px 14px 24px}
+  body.wdet-lock{overflow:hidden}
   .wtopg{grid-template-columns:minmax(0,1fr)}
 }

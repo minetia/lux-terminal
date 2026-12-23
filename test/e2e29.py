@@ -382,20 +382,23 @@ def work_checks(P, tag):
     P.wait_for_function("document.querySelector('#wdet')&&!document.getElementById('wdet').hidden&&document.getElementById('wdet').innerText.includes('" + NOTE_MARK + "')", timeout=8000)
     gets = [c for c in CALLS if c[0] == 'work_status_get']
     ck(len(gets) == 1 and gets[0][1].get('p_id') == 3, f'{tag}: 카드를 누르면 work_status_get 이 그 번호로 한 번 {gets}')
-    box = P.evaluate("()=>{const r=e=>{const b=e.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom]};const d=document.getElementById('wdet'),g=document.getElementById('wgrid'),c=document.querySelector('#wgrid .wcard[data-id=\"3\"]');return {d:r(d),g:r(g),c:r(c),inGrid:g.contains(d)}}")
+    # 주군 "수정"(11:43Z): 상세는 카드 격자를 밀지 않는 떠 있는 칸 — PC 오른쪽 칸, 휴대폰 전체 화면 (자세한 폭 검사는 e2e31)
+    box = P.evaluate("()=>{const b=document.getElementById('wdet').getBoundingClientRect(),g=document.getElementById('wgrid');return {d:[b.left,b.top,b.right,b.bottom],iw:innerWidth,ih:innerHeight,inGrid:g.contains(document.getElementById('wdet'))}}")
     if phone:
-        ck(box['inGrid'] and box['d'][1] >= box['c'][3] - 1, f'{tag}: 상세가 그 카드 바로 아래에 끼어 보임(카드 아래 {box["c"][3]:.0f} ≤ 상세 위 {box["d"][1]:.0f})')
-        scroll_to(P, '#wgrid .wcard[data-id="3"]', 60)
-        shot(P, 'phone_detail_under_card')
+        ck((not box['inGrid']) and box['d'][0] <= 1 and box['d'][1] <= 1 and box['d'][2] >= box['iw'] - 1 and box['d'][3] >= box['ih'] - 1, f'{tag}: 휴대폰 상세는 전체 화면 {box}')
+        shot(P, 'phone_detail_full')
     else:
-        ck((not box['inGrid']) and box['d'][0] >= box['g'][2] - 1 and box['d'][2] <= 1281 and box['d'][3] > box['d'][1], f'{tag}: PC 는 카드 목록 오른쪽에 상세가 보임(목록 오른쪽 {box["g"][2]:.0f} ≤ 상세 왼쪽 {box["d"][0]:.0f})')
+        ck((not box['inGrid']) and box['d'][2] >= box['iw'] - 1 and box['d'][0] >= box['iw'] * 0.45 and box['d'][3] > box['d'][1], f'{tag}: PC 는 화면 오른쪽 칸에 상세가 보임 {box}')
         scroll_to(P, '#wchips', 80)
         shot(P, 'pc_open_detail' if side_vis(P) else 'pc_closed_detail')
     dt = P.inner_text('#wdet')
     ck('주군 확인 일(5시간)' in dt and '기록-첫째' in dt and NOTE_MARK in dt and '등급' in dt, f'{tag}: 상세에 제목·등급·지시/보고 기록 줄')
-    P.click('#wgrid .wcard[data-id="3"]')
+    if phone:
+        P.click('#wdet [data-close]')
+    else:
+        P.evaluate("document.querySelector('#wgrid .wcard[data-id=\"3\"]').click()")
     P.wait_for_timeout(250)
-    ck(P.evaluate("document.getElementById('wdet').hidden||getComputedStyle(document.getElementById('wdet')).display==='none'"), f'{tag}: 같은 카드를 다시 누르면 상세가 닫힘')
+    ck(P.evaluate("document.getElementById('wdet').hidden||getComputedStyle(document.getElementById('wdet')).display==='none'"), f'{tag}: {"닫기" if phone else "같은 카드를 다시 누르면"} 상세가 닫힘')
     # 9) 격자 칸 수
     cn = P.evaluate("()=>getComputedStyle(document.getElementById('wgrid')).gridTemplateColumns.split(' ').length")
     if phone:
@@ -549,4 +552,5 @@ def run():
     sys.exit(1 if bad else 0)
 
 
-run()
+if __name__ == '__main__':
+    run()

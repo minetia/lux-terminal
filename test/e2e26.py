@@ -55,7 +55,7 @@ def run():
             ck('멈춤 의심' not in c60 and 'stuck' not in k60 and '마지막 움직임 5시간 0분 전' in c60 and '주군' in c60,f'{tag}/lux: 확인 대기 줄은 오래돼도 멈춤 의심 아님(주군 차례) {c60!r}')
             P.click('#wgrid .wcard[data-id="70"]');P.wait_for_function("document.getElementById('wdet')&&!document.getElementById('wdet').hidden&&document.getElementById('wdet').innerText.includes('최근 소식')",timeout=8000)
             ck('첫 줄' in P.inner_text('#wdet') and '[AI] 최근 소식' in P.inner_text('#wdet'),f'{tag}/lux: 카드를 누르면 상세에 지시·보고 기록 줄')
-            P.click('#wgrid .wcard[data-id="70"]');P.wait_for_timeout(200)
+            P.click('#wdet [data-close]');P.wait_for_timeout(200)   # 상세는 떠 있는 칸(PC 오른쪽·휴대폰 전체) — 닫기 단추로 닫음
             if tag=='phone':P.screenshot(path=os.path.join(SHOTS,'board_lux_phone.png'),full_page=False)
             P.click('#wpf [data-pf="btc"]');P.wait_for_function("document.getElementById('wgrid').innerText.includes('청산 바꾸기')",timeout=10000)
             stuck=P.eval_on_selector_all('#wgrid .wcard.stuck','e=>e.map(x=>x.innerText)')

@@ -183,11 +183,13 @@
       c.appendChild(el('div', 'wtoph', PJ[p] + ' 지금 하는 작업'));
       if (!r) { c.appendChild(el('div', 'mut', '지금 하는 일 없음')); g.appendChild(c); return; }
       c.appendChild(el('b', 'wtopt', r.title || '(제목 없음)'));
-      var st = ms(r.started_at);
-      c.appendChild(el('div', 'mut', '언제부터: ' + (st != null ? new Date(st).toLocaleString('ko-KR') + ' (' + since(Math.max(0, Math.floor((now - st) / MIN))) + ')' : '시작 시각 기록 없음')));
-      var l = el('div', 'mut', '마지막 움직임: ' + ago(r.idleMin));
-      if (r.stage === 'stuck') l.appendChild(el('b', 'wstk', ' 멈춤 의심'));
-      c.appendChild(l);
+      var st = ms(r.started_at);   /* 빈 값은 줄째 숨긴다 */
+      if (st != null) c.appendChild(el('div', 'mut', '언제부터: ' + new Date(st).toLocaleString('ko-KR') + ' (' + since(Math.max(0, Math.floor((now - st) / MIN))) + ')'));
+      if (r.idleMin != null || r.stage === 'stuck') {
+        var l = el('div', 'mut', r.idleMin != null ? '마지막 움직임: ' + ago(r.idleMin) : '');
+        if (r.stage === 'stuck') l.appendChild(el('b', 'wstk', ' 멈춤 의심'));
+        c.appendChild(l);
+      }
       g.appendChild(c);
     });
     box.appendChild(g);
@@ -225,39 +227,47 @@
     });
   }
   function card(r, sel) {
-    var b = el('button', 'wcard p-' + r.prio + (r.stage === 'stuck' ? ' stuck' : ''));
+    var done = r.stage === 'done';   /* 끝난 줄은 등급 표시를 하지 않는다 */
+    var b = el('button', 'wcard ' + (done ? 'p-done' : 'p-' + r.prio) + (r.stage === 'stuck' ? ' stuck' : ''));
     b.type = 'button'; b.setAttribute('data-id', String(r.id));
     b.setAttribute('aria-pressed', sel ? 'true' : 'false');
     var h = el('div', 'wch'); h.appendChild(el('span', 'wproj', PJ[r.project] || String(r.project || '')));
     h.appendChild(el('b', 'wct', r.title || '(제목 없음)')); b.appendChild(h);
-    var m = el('div', 'wcm'); m.appendChild(prioTag(r.prio));
-    m.appendChild(document.createTextNode(' · ' + ownTxt(r)));
+    var m = el('div', 'wcm');
+    if (!done) { m.appendChild(prioTag(r.prio)); m.appendChild(document.createTextNode(' · ')); }
+    m.appendChild(document.createTextNode(ownTxt(r)));
     b.appendChild(m);
-    b.appendChild(el('div', 'mut', '마지막 움직임 ' + ago(r.idleMin)));
-    if (r.prioWhy) b.appendChild(el('div', 'wwhy mut', r.prioWhy));
+    if (r.idleMin != null) b.appendChild(el('div', 'mut', (done ? '끝난 때 ' : '마지막 움직임 ') + ago(r.idleMin)));
+    if (!done && r.prioWhy) b.appendChild(el('div', 'wwhy mut', r.prioWhy));
     return b;
   }
   function detail(r, data) {
     var d = q(data._root, 'wdet'); if (!d) return null;
     clear(d);
+    var done = r.stage === 'done';
     var h = el('div', 'wdh'); h.appendChild(el('span', 'wproj', PJ[r.project] || String(r.project || '')));
-    h.appendChild(el('b', null, r.title || '(제목 없음)')); d.appendChild(h);
-    var rows = [
+    h.appendChild(el('b', 'wdt', r.title || '(제목 없음)'));
+    var x0 = el('button', 'g wdx0', '닫기'); x0.type = 'button'; x0.setAttribute('data-close', '1'); x0.setAttribute('aria-label', '상세 닫기');
+    h.appendChild(x0); d.appendChild(h);
+    var st = ms(r.started_at);
+    var rows = [   /* 빈 값(시작 시각 없음 등)은 줄째 뺀다 */
       ['상태', STAT[r.status] || String(r.status || '')],
       ['차례', ownTxt(r) + (r.worker ? ' (' + r.worker + ')' : '')],
-      ['시작', ms(r.started_at) != null ? new Date(ms(r.started_at)).toLocaleString('ko-KR') : '시작 시각 기록 없음'],
-      ['마지막 움직임', ago(r.idleMin)]
+      ['시작', st != null ? new Date(st).toLocaleString('ko-KR') : ''],
+      [done ? '끝난 때' : '마지막 움직임', r.idleMin != null ? ago(r.idleMin) : '']
     ];
-    rows.forEach(function (x) { var l = el('div', 'wdr'); l.appendChild(el('span', 'mut', x[0] + ' ')); l.appendChild(document.createTextNode(x[1])); d.appendChild(l); });
-    var pr = el('div', 'wdr'); pr.appendChild(el('span', 'mut', '등급 ')); pr.appendChild(prioTag(r.prio));
-    if (r.prioWhy) pr.appendChild(document.createTextNode(' — ' + r.prioWhy));
-    d.appendChild(pr);
-    var sl = el('select', 'wsel'); sl.id = 'wpsel'; sl.setAttribute('aria-label', '등급 바꾸기'); sl.setAttribute('data-id', String(r.id));
-    [['', '등급 바꾸기…'], ['high', '상'], ['mid', '중'], ['low', '하'], ['auto', '자동']].forEach(function (o) {
-      var op = el('option', null, o[1]); op.value = o[0]; sl.appendChild(op);
-    });
-    if (data.fallback) { sl.disabled = true; sl.title = '서버 준비 전에는 바꿀 수 없습니다'; }
-    d.appendChild(sl);
+    rows.forEach(function (x) { if (!x[1]) return; var l = el('div', 'wdr'); l.appendChild(el('span', 'mut', x[0] + ' ')); l.appendChild(document.createTextNode(x[1])); d.appendChild(l); });
+    if (!done) {   /* 끝난 줄은 등급 줄·등급 바꾸기 없음 */
+      var pr = el('div', 'wdr'); pr.appendChild(el('span', 'mut', '등급 ')); pr.appendChild(prioTag(r.prio));
+      if (r.prioWhy) pr.appendChild(document.createTextNode(' — ' + r.prioWhy));
+      d.appendChild(pr);
+      var sl = el('select', 'wsel'); sl.id = 'wpsel'; sl.setAttribute('aria-label', '등급 바꾸기'); sl.setAttribute('data-id', String(r.id));
+      [['', '등급 바꾸기…'], ['high', '상'], ['mid', '중'], ['low', '하'], ['auto', '자동']].forEach(function (o) {
+        var op = el('option', null, o[1]); op.value = o[0]; sl.appendChild(op);
+      });
+      if (data.fallback) { sl.disabled = true; sl.title = '서버 준비 전에는 바꿀 수 없습니다'; }
+      d.appendChild(sl);
+    }
     d.appendChild(el('div', 'wdr mut', '지시·보고 기록'));
     var note = data.notes && data.notes[r.id] != null ? data.notes[r.id] : (r.note != null ? r.note : null);
     var rec = el('div', 'rec');
@@ -292,7 +302,9 @@
     drawSum(rootEl, out.prio);
 
     var lay = q(rootEl, 'wlay'), grid = q(rootEl, 'wgrid'), det = q(rootEl, 'wdet');
-    if (det && det.parentNode !== lay && lay) lay.appendChild(det);   /* 휴대폰 때 카드 사이로 옮겼던 상세를 제자리로 */
+    /* 상세는 카드 격자 밖의 떠 있는 칸(PC: 오른쪽 칸, 휴대폰: 전체 화면 — lux_board.css).
+       카드 격자 폭은 상세와 상관없이 그대로라 카드가 좁아지지 않는다. */
+    if (det && lay && det.parentNode !== lay) lay.appendChild(det);
     if (grid) {
       clear(grid);
       if (!shown.length) grid.appendChild(el('div', 'mut', '해당하는 줄이 없습니다.'));
@@ -300,20 +312,20 @@
       shown.forEach(function (r) {
         var on = sel != null && String(r.id) === String(sel);
         var c = card(r, on); grid.appendChild(c);
-        if (on) { selRow = r; c._row = r; }
+        if (on) selRow = r;
       });
       if (selRow && det) {
+        var keep = det.hidden ? 0 : det.scrollTop;
         det.hidden = false;
         detail(selRow, { _root: rootEl, fallback: !!data.fallback, notes: notes });
-        if (phone()) {
-          var cards = grid.querySelectorAll('.wcard'), after = null;
-          for (var i = 0; i < cards.length; i++) if (cards[i]._row === selRow) after = cards[i];
-          if (after) { det.classList.add('wdet-in'); grid.insertBefore(det, after.nextSibling); }
-        } else det.classList.remove('wdet-in');
-        if (lay) lay.classList.toggle('hasdet', !phone());
+        det.scrollTop = keep;
+        if (det.setAttribute) { det.setAttribute('role', 'dialog'); det.setAttribute('aria-label', '작업 상세'); }
+        if (lay) lay.classList.add('hasdet');
+        if (document.body && document.body.classList) document.body.classList.toggle('wdet-lock', phone());
       } else {
         if (det) { det.hidden = true; clear(det); }
         if (lay) lay.classList.remove('hasdet');
+        if (document.body && document.body.classList) document.body.classList.remove('wdet-lock');
       }
     }
     out.selRow = null;
@@ -398,6 +410,9 @@
       if (t.closest('#wre')) { load(); return; }
       if (t.closest('#wdet [data-close]')) { B.sel = null; redraw(); return; }
       var cd = t.closest('#wgrid .wcard'); if (cd) openDet(cd.getAttribute('data-id'));
+    });
+    document.addEventListener('keydown', function (e) {   /* Esc 로 상세 닫기 */
+      if (e.key === 'Escape' && B.sel != null) { B.sel = null; redraw(); }
     });
     document.addEventListener('change', function (e) {
       var s = e.target; if (s && s.id === 'wpsel') { setPrio(s.getAttribute('data-id'), s.value); }
