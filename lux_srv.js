@@ -124,6 +124,8 @@ const admPush=(S,force,ver,F)=>rpc('lux_adm_push',{p_s:S,p_force:!!force,p_ver:v
 const admGet=(full,F)=>rpc('lux_adm_get',{p_full:!!full},F,true);
 const mergeGet=F=>rpc('lux_merge_get',{},F,true);
 const mergeDone=(seq,ver,F)=>rpc('lux_merge_done',{p_seq:Number(seq),p_srv_ver:Number(ver)},F,true);
+/* 서버·화면 대조(읽기만). lux_25 뒤에는 구글 관리자만 — 공개 키만으로는 부르지 않는다 */
+const cmpData=(since,who,F)=>rpc('lux_cmp_data',{p_since:Number(since),p_member:String(who)},F,true);
 /* ---- 화면 글 ---- */
 /* 서버 값 몇 초 전에 받았나(got=받은 때 ms)·러너가 마지막으로 돈 때(초) */
 function ages(j,got,now){now=now||Date.now();const ran=Date.parse(j&&j.ran);
@@ -149,6 +151,6 @@ function html2(j,o){o=o||{};const{E,U}=o,P=o.P||U,now=o.now||Date.now(),a=ages(j
     (now-(c.at||now)>180000?'<span class="dn">아직 처리되지 않았습니다</span>':'서버로 보냄 · 다음 판에 처리(최대 약 1분)');
    return `<div class="ord-note" data-req="${E(c.req)}"><b>${nm}</b> · ${tx}</div>`}).join('')+'</div>'}
  return head+er+pd}
-return{KEY,PEND,POLL_MS:PULSE_MS,PULSE_MS,VIEW_MS,STALE_MS,RESYNC_MS,OLD_MS,OFF_WAIT_MS,GRACE_MS,mode,on,spotOn,stale,pulse,sync:pulse,legacy:()=>dead.lux_pulse===true,reset:()=>{for(const k of Object.keys(dead))delete dead[k]},LEGACY_MS,pulseLoop,judgeOk,view,rows,shadowS,cmd,pendGet,pendSet,ages,html2,err,admMode,admPush,admGet,mergeGet,mergeDone};
+return{KEY,PEND,POLL_MS:PULSE_MS,PULSE_MS,VIEW_MS,STALE_MS,RESYNC_MS,OLD_MS,OFF_WAIT_MS,GRACE_MS,mode,on,spotOn,stale,pulse,sync:pulse,legacy:()=>dead.lux_pulse===true,reset:()=>{for(const k of Object.keys(dead))delete dead[k]},LEGACY_MS,pulseLoop,judgeOk,view,rows,shadowS,cmd,pendGet,pendSet,ages,html2,err,admMode,admPush,admGet,mergeGet,mergeDone,cmpData};
 })();
 if(typeof module!=='undefined')module.exports=LuxSrv;

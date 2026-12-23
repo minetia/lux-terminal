@@ -15,7 +15,7 @@
 <section class="card" id="s-op" hidden><h2>열린 포지션 (서버 사본)</h2><div id="s-op-b"></div></section>
 <section class="card" id="s-cl" hidden><h2>최근 청산 (서버 사본) <span class="mut" id="s-cl-n"></span></h2><div class="tw"><table><thead><tr><th>포지션</th><th class="num">진입 → 청산</th><th class="num">손익</th></tr></thead><tbody id="s-cl-t"></tbody></table></div></section>
 </div></main>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=f4005cd5"></script><script src="lux_ui.js?v=daea3cd6"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_srv.js?v=513ca12b"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=f4005cd5"></script><script src="lux_ui.js?v=daea3cd6"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_srv.js?v=acf663f1"></script>
 <script>
 /* 서버 섀도 사본 보기 (작업 현황 32). public.lux_shadow_view 를 공개 키로 부른다. 쓰는 것 없음.
    비밀번호는 변수에만 둔다(저장소·주소·console 어디에도 남기지 않는다). 확인값(해시)만 보낸다. */
@@ -25,7 +25,7 @@ let who=null,HS=null,busy=false,lastAt=0;
 const U=v=>Lux.fmt('tUSDT',Math.round(Number(v)||0)),SG=v=>(v>0?'+':v<0?'−':'')+U(Math.abs(v));
 const sd=p=>p.side>0?'<span class="pl" style="font-weight:700">롱</span>':'<span class="mi" style="font-weight:700">숏</span>',kind=p=>p.auto?'자동':p.semi?'반자동':'수동';
 const net=p=>(Number(p.pnl)||0)-(Number(p.feeIn)||0)-(Number(p.feeOut)||0);
-const ERR={pin:'회원 코드 또는 비밀번호가 맞지 않습니다. (10분에 5번까지)',locked:'여러 번 틀려 잠시 막혔습니다. 10분 뒤 다시 해 주세요.',no_shadow:'서버 사본이 아직 없습니다. PC 관리자 화면에서 [서버 섀도 시작]을 먼저 눌러 주세요.',bad:'입력이 올바르지 않습니다.'};
+const ERR={pin:'회원 코드 또는 비밀번호가 맞지 않습니다. (10분에 5번까지)',locked:'여러 번 틀려 잠시 막혔습니다. 10분 뒤 다시 해 주세요.',no_shadow:'서버 사본이 아직 없습니다. PC 관리자 화면에서 [서버 섀도 시작]을 먼저 눌러 주세요.',bad:'입력이 올바르지 않습니다.',google:'관리자 회원은 이 길로 볼 수 없습니다. [Google로 로그인] 뒤 다시 열어 주세요.',pin_unset:'비밀번호가 처음 값(0000) 그대로라 볼 수 없습니다. 관리자에게 시험 비밀번호를 바꿔 달라고 하세요.'};
 function draw(){}
 const app=LuxUI.boot({title:'서버 사본',draw});
 {const lg=LuxUI.login();if(lg&&Number.isInteger(lg.id))$('sc').value=Lux.code(lg.id)}

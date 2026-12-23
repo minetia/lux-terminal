@@ -175,7 +175,7 @@ nav.admenu button.act{background:#2f4fd8;color:#fff;border-color:#2f4fd8}
 <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="g" id="rn" type="button">취소</button><button class="r" id="ry" type="button" disabled>초기화 실행</button></div></dialog>
 <div id="toast" hidden></div>
 <script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=f4005cd5"></script><script src="lux_bridge.js?v=0a3d10fb"></script>
-<script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_cmp.js?v=03158599"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_merge.js?v=84a8de28"></script><script src="lux_srv.js?v=513ca12b"></script><script src="lux_tuner.js?v=8fdfb63a"></script><script>LuxTuner.boot()</script>
+<script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_cmp.js?v=03158599"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_merge.js?v=84a8de28"></script><script src="lux_srv.js?v=acf663f1"></script><script src="lux_tuner.js?v=8fdfb63a"></script><script>LuxTuner.boot()</script>
 <script type="module" src="tools/replay.js?v=5ca726c5"></script><script type="module" src="tools/ab_trail.js?v=8bf8d4b8"></script><script type="module" src="tools/tuner.js?v=3abc4388"></script>
 <script>
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>Number(n).toLocaleString('ko-KR');
@@ -694,11 +694,10 @@ if(typeof LuxAuth!=='undefined'&&LuxAuth.session&&LuxAuth.session())LuxAuth.me()
 $('cmp-go').onclick=async()=>{if(cmpBusy)return;cmpBusy=true;$('cmp-sum').textContent='대조 중…';$('cmp-sum').style.color='';
  try{let fa=null;try{fa=JSON.parse(localStorage.getItem('lux_fauto')||'null')}catch{}
   const lg=LuxStore.login.get(),who=fa&&Number.isInteger(fa.who)?fa.who:(lg&&Number.isInteger(lg.id)?lg.id:1),since=Math.floor(Date.now()/1000)-2*86400;
-  const ctrl=new AbortController(),tid=setTimeout(()=>ctrl.abort(),10000);
-  const res=await fetch('https://bkhnpuymukgsdkbhtnlm.supabase.co/rest/v1/rpc/lux_cmp_data',{method:'POST',signal:ctrl.signal,headers:{'content-type':'application/json',apikey:'sb_publishable_mrUsmDx87fKoIe9NyhxZmA_kSwK3Cde'},body:JSON.stringify({p_since:since,p_member:String(who)})});
-  clearTimeout(tid);
-  if(res.status===404)throw new Error('서버에 대조 함수가 아직 없습니다(묶음 시간에 올릴 예정)');
-  const j=await res.json();if(!res.ok||!j||typeof j!=='object')throw new Error('응답 '+res.status);
+  /* 구글 관리자 토큰으로 부른다(토큰은 LuxSrv·LuxAuth 안에서만). 구글 세션이 없으면 서버를 부르지 않는다 */
+  if(typeof LuxSrv==='undefined'||!LuxSrv.cmpData)throw new Error('서버 대조 기능을 불러오지 못했습니다.');
+  if(typeof LuxAuth==='undefined'||!LuxAuth.session||!LuxAuth.session())throw new Error('구글 관리자 로그인이 필요합니다(로그인 화면의 [Google로 로그인]).');
+  const j=await LuxSrv.cmpData(since,who);
   const r=LuxCmp.compare({bDec:LuxFLog.rows(),sDec:j.dec,bSig:LuxSigLog.rows(),sSig:j.sig,Sig:LuxSig});
   const meta={who:Lux.code(who),runner:j.runner_last,at:Date.now()};cmpShow(r,meta);
   try{localStorage.setItem(CMPK,JSON.stringify({at:meta.at,who,rate:r.rate,n:r.n}))}catch{}

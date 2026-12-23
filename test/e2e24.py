@@ -365,6 +365,10 @@ def run():
         same=True
         for k in keys:
             la=[x for x in a if k in x];lb=[x for x in b if k in x]
+            if k=='lux_bridge.js':
+                # 같은 줄의 다른 파일 ?v= 표시(stamp)는 바뀔 수 있다 — lux_bridge.js 태그 자체만 비교
+                la=[m for x in la for m in re.findall(r'<script src="lux_bridge\.js[^"]*"></script>',x)]
+                lb=[m for x in lb for m in re.findall(r'<script src="lux_bridge\.js[^"]*"></script>',x)]
             if la!=lb:same=False;print('   달라짐:',k)
         ck(same,'gofoint·LuxBridge 줄이 백업(5c5c841)과 글자까지 같음')
         br.close()
