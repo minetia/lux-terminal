@@ -43,7 +43,7 @@ with sync_playwright() as p:
     A.fill('#fq','1.123456789');A.click('#ff button');A.wait_for_function("document.querySelector('#toast').innerText.includes('소수')");ok('소수 8자리' in txt(A,'#toast') or '소수' in txt(A,'#toast'),'소수 자리 초과 거부: '+txt(A,'#toast'))
     A.select_option('#cm','1');A.fill('#cn','1000');A.click('#cf button');A.wait_for_function("document.querySelector('#ml tr td:nth-child(4)').innerText.replace(/\\D/g,'')=='11000'")
     cb0=int(re.sub(r'\D','',txt(A,'#cb').split(' ')[0]))
-    B=pg();B.goto(U+'login.html');B.fill('#c','L001');B.fill('#p','0000');B.click('#go');B.wait_for_url('**/main.html');B.goto(U+'convert.html');B.wait_for_selector('#bal:not(:empty)')
+    B=pg();B.goto(U+'login.html');B.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");B.goto(U+'main.html');B.goto(U+'convert.html');B.wait_for_selector('#bal:not(:empty)')
     ok(txt(B,'#c-usdt').startswith('0.00')and txt(B,'#c-btc').startswith('0.00000000'),'시험 USDT·BTC 카드 0으로 시작: '+txt(B,'#c-usdt'))
     ok('시험' in txt(B,'.band'),'시험용 띠')
     ok(B.is_visible('#qf') and B.is_hidden('#sf') if B.query_selector('#sf') else B.is_visible('#qf'),'변환 페이지에는 보내기 폼이 없음')

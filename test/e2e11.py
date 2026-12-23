@@ -48,7 +48,7 @@ with sync_playwright() as p:
     A=cx.new_page();admhelp.enter(A,U);A.wait_for_selector('#ml tr')
     A.evaluate("app.run(s=>{Lux.setCfg(s,{dayMaxLux:0});Lux.botSwitch(s,true);Lux.credit(s,1,2000000,'시험')},'')");A.wait_for_timeout(300)
     M=cx.new_page();M.on('pageerror',lambda e:errs.append(str(e)));M.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
-    M.goto(U+'login.html');M.fill('#c','L001');M.fill('#p','0000');M.click('#go');M.wait_for_url('**/main.html')
+    M.goto(U+'login.html');M.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");M.goto(U+'main.html')
     M.goto(U+'convert.html');M.wait_for_selector('#bal:not(:empty)')
     M.evaluate("(async()=>{const t=Date.now();await app.run(s=>Lux.convert(s,1,Lux.quote(s,1,'LUX','tUSDT',2000000,{btc:null,now:t}),t+1),'')})()");M.wait_for_timeout(500)
     M.wait_for_timeout(500)

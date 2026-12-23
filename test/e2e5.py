@@ -29,7 +29,9 @@ def bybit(route):
     route.fulfill(status=200,content_type='application/json',headers={'access-control-allow-origin':'*'},body=json.dumps({'retCode':0,'result':{'list':[{'symbol':sym,'lastPrice':px,'price24hPcnt':'0.01','highPrice24h':'1','lowPrice24h':'1'}]}}))
 Q='?tick=1000&hb=1000&stale=4000'
 def login(P,c='L001'):
-    P.goto(U+'login.html');P.fill('#c',c);P.fill('#p','0000');P.click('#go');P.wait_for_url('**/main.html')
+    P.goto(U+'login.html')
+    if c.upper()=='L001':P.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");P.goto(U+'main.html')   # 관리자는 코드 로그인 거부(12-23) → 들어간 상태로
+    else:P.fill('#c',c);P.fill('#p','0000');P.click('#go');P.wait_for_url('**/main.html')
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     cx=b.new_context(viewport={'width':1280,'height':900},locale='ko-KR');cx.route('https://api.bybit.com/**',bybit)
@@ -88,9 +90,9 @@ with sync_playwright() as p:
         M.click('[data-tab=list]');M.click('#list .bot[data-st=off] [data-act=on]');M.wait_for_function(f"app.S.ex.bots.filter(b=>b.st==='off').length<{nm}",timeout=8000);ok(True,'저장과 겹쳐 눌러도 켜기가 반영됨(말없이 사라지지 않음)')
     # --- 탭 복제: 같은 window.name 으로 시작한 두 페이지는 서로 다른 표지를 갖는다
     ctx2=b.new_context(viewport={'width':1000,'height':800},locale='ko-KR');ctx2.route('https://api.bybit.com/**',bybit)
-    a1=ctx2.new_page();a1.add_init_script("window.name='luxbot-DUP'");a1.goto(U+'login.html');a1.fill('#c','L001');a1.fill('#p','0000');a1.click('#go');a1.wait_for_url('**/main.html')
+    a1=ctx2.new_page();a1.add_init_script("window.name='luxbot-DUP'");a1.goto(U+'login.html');a1.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");a1.goto(U+'main.html')
     a1.evaluate("1");a1.goto(U+'bot.html'+Q);a1.wait_for_timeout(1000)
-    a2=ctx2.new_page();a2.add_init_script("window.name='luxbot-DUP'");a2.goto(U+'login.html');a2.fill('#c','L001');a2.fill('#p','0000');a2.click('#go');a2.wait_for_url('**/main.html');a2.goto(U+'bot.html'+Q);a2.wait_for_function("typeof BotRun!=='undefined'");a2.wait_for_timeout(1500)
+    a2=ctx2.new_page();a2.add_init_script("window.name='luxbot-DUP'");a2.goto(U+'login.html');a2.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");a2.goto(U+'main.html');a2.goto(U+'bot.html'+Q);a2.wait_for_function("typeof BotRun!=='undefined'");a2.wait_for_timeout(1500)
     m1,m2=a1.evaluate("BotRun.me"),a2.evaluate("BotRun.me")
     ok(m1!=m2 and m1=='luxbot-DUP',f'탭을 복제(같은 window.name)해도 새 표지가 만들어짐: {m1} / {m2}')
     a1.wait_for_timeout(1500);h=[a1.evaluate("BotRun.holder"),a2.evaluate("BotRun.holder")];ok(h.count(True)<=1,f'잠금을 쥔 탭은 많아야 하나: {h}')

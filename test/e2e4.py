@@ -20,7 +20,9 @@ def bybit(route):
     route.fulfill(status=200,content_type='application/json',headers={'access-control-allow-origin':'*'},body=json.dumps({'retCode':0,'result':{'list':[{'symbol':sym,'lastPrice':px,'price24hPcnt':'0.01','highPrice24h':'1','lowPrice24h':'1'}]}}))
 Q='?tick=1000&hb=1000&stale=4000'
 def login(P,c='L001'):
-    P.goto(U+'login.html');P.fill('#c',c);P.fill('#p','0000');P.click('#go');P.wait_for_url('**/main.html')
+    P.goto(U+'login.html')
+    if c.upper()=='L001':P.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");P.goto(U+'main.html')   # 관리자는 코드 로그인 거부(12-23) → 들어간 상태로
+    else:P.fill('#c',c);P.fill('#p','0000');P.click('#go');P.wait_for_url('**/main.html')
 def fund(cx,P_admin,who=1,lux=2000000):
     """관리자 화면에서 LUX를 넣고, 회원 변환 화면에서 시험 USDT로 바꿔 놓는다"""
     P_admin.evaluate(f"app.run(s=>{{Lux.setCfg(s,{{dayMaxLux:0}});Lux.credit(s,{who},{lux},'시험');Lux.botSwitch(s,true)}},'')");P_admin.wait_for_timeout(500)

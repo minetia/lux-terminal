@@ -10,7 +10,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     for name,w,h in [('폰360',360,740),('폰390',390,844),('태블릿세로768',768,1024),('태블릿820',820,1180),('태블릿가로1024',1024,768),('데스크탑1280',1280,800),('데스크탑1920',1920,1080)]:
         cx=b.new_context(viewport={'width':w,'height':h});cx.route('https://api.bybit.com/**',bybit)
-        P=cx.new_page();P.goto(U+'login.html');P.fill('#c','L001');P.fill('#p','0000');P.click('#go');P.wait_for_url('**/main.html');P.wait_for_selector('#who:not(:empty)')
+        P=cx.new_page();P.goto(U+'login.html');P.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");P.goto(U+'main.html');P.wait_for_selector('#who:not(:empty)')
         r=[]
         for f in ['main','wallet','convert','transfer','history','bot','login']:
             if f=='login':

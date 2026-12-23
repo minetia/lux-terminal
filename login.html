@@ -63,8 +63,15 @@ $('mfa').onsubmit=async e=>{e.preventDefault();const c=$('otp').value.trim();
   await gEnter()}finally{$('otpgo').disabled=false}};
 (async()=>{if(BACK){const r=await LuxAuth.finish();if(!r.ok){if(r.code!=='no_code')gerr(r.code);return}NEXT=r.next||NEXT}
  await gEnter()})();
+/* 관리자 회원(구글 관리자와 이어진 회원, 지금 L001)은 회원 코드로 절대 못 들어간다(12-23 주군). 비밀번호를 맞히기 전에 막아 맞고 틀림도 알려 주지 않는다 */
+const ADMSG='관리자 회원은 회원 코드로 들어갈 수 없습니다. 위 [Google로 로그인]을 쓰세요.';
+const admCode=c=>{const k=String(c||'').trim().toUpperCase(),m=app.S&&app.S.members.find(x=>String(x.code||'').toUpperCase()===k);return!!(m&&Lux.isAdm(app.S,m.id))};
 $('f').onsubmit=async e=>{e.preventDefault();$('err').textContent='';$('go').disabled=true;
- try{if(!app.S)await app.boot();await app.sync();const id=await Lux.login(app.S,$('c').value,$('p').value);LuxStore.login.set(id);location.replace('main.html')}
+ try{if(!app.S)await app.boot();await app.sync();
+  if(admCode($('c').value)){$('err').textContent=ADMSG;$('p').value='';return}
+  const id=await Lux.login(app.S,$('c').value,$('p').value);
+  if(Lux.isAdm(app.S,id)){$('err').textContent=ADMSG;$('p').value='';return}
+  LuxStore.login.set(id);location.replace('main.html')}
  catch(x){$('err').textContent=x.message;$('p').value=''}finally{$('go').disabled=false}};
 /* 관리자 복구 코드 칸은 없앰(12-23: 관리자 복구는 구글 계정). 예전에 만든 복구 코드 흔적(lux_rc_<번호>, lux_rc_ok_<번호>)만 지운다 */
 try{for(const k of Object.keys(localStorage))if(/^lux_rc_(ok_)?\d+$/.test(k))localStorage.removeItem(k)}catch(e){}
@@ -74,6 +81,7 @@ $('rb').onclick=async()=>{
  if(!app.S)await app.boot();
  const m=app.S.members.find(x=>x.code===c);
  if(!m){$('rmsg').textContent='해당 회원 코드를 찾을 수 없습니다.';return}
+ if(Lux.isAdm(app.S,m.id)){$('rmsg').textContent='관리자 회원은 여기서 초기화할 수 없습니다. 위 [Google로 로그인]으로 들어가세요.';return}
  if(!confirm(c+' 비밀번호를 0000으로 초기화합니다.\n장부 등 다른 자료는 유지됩니다.\n계속하시겠습니까?'))return;
  const done=await app.run(s=>{delete s.pin[m.id]},'');
  $('rmsg').textContent=done?'초기화했습니다. 이제 0000을 입력하세요.':'초기화하지 못했습니다. 다시 시도해 주세요.';

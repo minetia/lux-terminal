@@ -92,7 +92,7 @@ with sync_playwright() as p:
     A.wait_for_function("Lux.bal(app.S,1)>=2000000",timeout=15000)
     M=cx.new_page();M.on('pageerror',lambda e:errs.append('member:'+str(e)))
     M.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
-    M.goto(U+'login.html');M.fill('#c','L001');M.fill('#p','0000');M.click('#go');M.wait_for_url('**/main.html')
+    M.goto(U+'login.html');M.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");M.goto(U+'main.html')
     M.wait_for_function("app.S&&app.S.ex")
     M.goto(U+'convert.html');M.wait_for_selector('#bal:not(:empty)')
     M.select_option('#cf','LUX');M.select_option('#ct','tUSDT');M.fill('#ca','2000000');M.click('#qb')

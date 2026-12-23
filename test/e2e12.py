@@ -85,7 +85,7 @@ with sync_playwright() as p:
     # ---------- 2. 꺼진 채로 회원 화면이 그대로인지 ----------
     M=cx.new_page();M.on('pageerror',lambda e:errs.append('member:'+str(e)))
     M.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
-    M.goto(U+'login.html');M.fill('#c','L001');M.fill('#p','0000');M.click('#go');M.wait_for_url('**/main.html')
+    M.goto(U+'login.html');M.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");M.goto(U+'main.html')
     M.wait_for_function("app.S&&app.S.ex")
     ok(M.evaluate("!document.querySelector('#futc,#fcf,#fon,#fmax,#ffee,#f-sw,#f-line')"),'메인 화면에 관리자 선물 칸이 끼어들지 않음')
     tx=M.inner_text('body');ok(all(s not in tx for s in ADMIN_ONLY),'메인 화면에 관리자 선물 글귀 없음')

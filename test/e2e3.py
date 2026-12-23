@@ -32,7 +32,9 @@ def bybit(route):
     lst=[{'symbol':sym,'lastPrice':px,'price24hPcnt':'0.0123' if sym!='SOLUSDT' else '-0.0456','highPrice24h':'91000.1','lowPrice24h':'88000.2'}] if px else []
     route.fulfill(status=200,content_type='application/json',headers={'access-control-allow-origin':'*'},body=json.dumps({'retCode':0,'result':{'list':lst}}))
 def login(P,c='L001',pw='0000'):
-    P.goto(U+'login.html');P.fill('#c',c);P.fill('#p',pw);P.click('#go');P.wait_for_url('**/main.html');P.wait_for_selector('#tk:not(:text("—"))')
+    P.goto(U+'login.html')
+    if c.upper()=='L001':P.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");P.goto(U+'main.html')   # 관리자는 코드 로그인 거부(12-23) → 들어간 상태로
+    else:P.fill('#c',c);P.fill('#p',pw);P.click('#go');P.wait_for_url('**/main.html');P.wait_for_selector('#tk:not(:text("—"))')
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     cx=b.new_context(viewport={'width':1280,'height':900},locale='ko-KR')

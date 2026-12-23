@@ -90,7 +90,7 @@ with sync_playwright() as p:
     A.wait_for_function("Lux.bal(app.S,1)>=2000000",timeout=15000)
     M=cx.new_page();M.on('pageerror',lambda e:errs.append('member:'+str(e)))
     M.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
-    M.goto(U+'login.html');M.fill('#c','L001');M.fill('#p','0000');M.click('#go');M.wait_for_url('**/main.html')
+    M.goto(U+'login.html');M.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");M.goto(U+'main.html')
     M.wait_for_function("app.S&&app.S.ex")
     M.goto(U+'convert.html');M.wait_for_selector('#bal:not(:empty)')
     M.select_option('#cf','LUX');M.select_option('#ct','tUSDT');M.fill('#ca','2000000');M.click('#qb')
@@ -185,7 +185,7 @@ with sync_playwright() as p:
     M.click('#tabs [data-tab=auto]');ok('이 탭이 열려 있어야 돌아요' in M.inner_text('#fa-sigbox'),'켜짐 옆에 "이 탭이 열려 있어야 돌아요" 한 줄')
     # ---------- 7. 탭 둘: 한 탭만 돈다 ----------
     M2=cx.new_page();M2.on('pageerror',lambda e:errs.append('m2:'+str(e)))
-    M2.goto(U+'login.html');M2.fill('#c','L001');M2.fill('#p','0000');M2.click('#go');M2.wait_for_url('**/main.html')
+    M2.goto(U+'login.html');M2.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");M2.goto(U+'main.html')
     M2.goto(U+'bot.html'+Q);M2.wait_for_selector('#fa-on',state='attached',timeout=20000);M2.wait_for_function("document.querySelectorAll('#tabs [data-tab]').length===4",timeout=20000)
     M2.click('#tabs [data-tab=auto]');M2.wait_for_selector('#fa-on')
     ok(M2.inner_text('#fa-on')=='끄기' and M.inner_text('#fa-on')=='끄기','두 탭 모두 자동매매 켜짐')
@@ -324,7 +324,7 @@ with sync_playwright() as p:
     # ---------- 8b. ftStep(강제청산·익절·손절 감시)도 잠금 임자 탭만 돈다 ----------
     gotofut();M.click('#tabs [data-tab=order]');M.wait_for_selector('#o-pos',state='attached')
     M3=cx.new_page();M3.on('pageerror',lambda e:errs.append('m3:'+str(e)))
-    M3.goto(U+'login.html');M3.fill('#c','L001');M3.fill('#p','0000');M3.click('#go');M3.wait_for_url('**/main.html')
+    M3.goto(U+'login.html');M3.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");M3.goto(U+'main.html')
     M3.goto(U+'bot.html'+Q);M3.wait_for_selector('#tabs');M3.wait_for_function("document.querySelectorAll('#tabs [data-tab]').length===4",timeout=20000)
     M3.click('#tabs [data-tab=order]');M3.wait_for_selector('#o-pos',state='attached')
     FT="()=>{if(!window.__ft){window.__ft=0;const o=Lux.futTick;Lux.futTick=function(){window.__ft++;return o.apply(this,arguments)}}return window.__ft}"
