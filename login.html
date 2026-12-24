@@ -5,12 +5,15 @@
 <div class="hd"><div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#f0b90b"/><path d="M9 7h4v14h10v4H9z" fill="#181a20"/></svg><span>LUX <b>Terminal</b></span></div></div>
 <main class="wrap" style="max-width:460px"><div class="stack">
 <section class="card" id="gcard" aria-label="구글 로그인"><h2 style="margin:0 0 6px">구글로 로그인</h2>
-<div class="mut" style="font-size:12px;margin-bottom:8px">서버 장부와 휴대폰은 구글 로그인을 씁니다. 관리자가 회원과 연결해 둔 계정만 들어갈 수 있습니다.</div>
+<div class="mut" style="font-size:12px;margin-bottom:8px">서버 장부와 휴대폰은 구글 로그인을 씁니다. 처음 구글로 들어오면 관리자 승인 신청이 자동으로 들어갑니다. 승인되면 다시 로그인해 주세요.</div>
 <button type="button" id="gg" class="full" style="display:flex;align-items:center;justify-content:center;gap:8px"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path fill="#4285f4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.7H9v3.3h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z"/><path fill="#34a853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.7H.9v2.3A9 9 0 0 0 9 18z"/><path fill="#fbbc05" d="M3.9 10.8a5.4 5.4 0 0 1 0-3.5V5H.9a9 9 0 0 0 0 8.1z"/><path fill="#ea4335" d="M9 3.6c1.3 0 2.5.5 3.5 1.4l2.6-2.6A9 9 0 0 0 .9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z"/></svg><span>Google로 로그인</span></button>
 <form id="mfa" hidden autocomplete="off" style="margin-top:10px"><label for="otp" style="margin-top:0">인증 앱 6자리 (관리자 2단계 확인)</label>
 <input id="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456" autocomplete="one-time-code" required>
 <button id="otpgo" class="full" style="margin-top:6px">확인</button></form>
 <p id="gmsg" role="status" style="min-height:1.2em;font-size:13px;margin:8px 0 0"></p>
+<div id="gwait" hidden role="status" style="margin-top:8px"><b>관리자 승인을 기다리는 중입니다</b>
+<div class="mut" id="gw-line" style="font-size:12px;margin-top:2px;overflow-wrap:anywhere"></div>
+<button type="button" id="gw-re" class="g" style="margin-top:6px">다시 확인</button></div>
 <button type="button" id="gout" class="g" hidden style="margin-top:4px">구글 로그아웃</button>
 </section>
 <div class="card warn"><h1>시험용 로그인: 보안이 없습니다</h1><div class="mut" style="margin-top:6px">이 화면은 시험 전용입니다. 실제 계정·비밀번호를 넣지 마세요. 시험 회원 코드(예: L003)와 시험용 비밀번호 4자리만 씁니다. 처음 비밀번호는 0000입니다.</div></div>
@@ -30,7 +33,7 @@
 </div>
 </details>
 </div></main><div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=7c703420"></script><script src="lux_auth.js?v=1451905e"></script><script src="lux_srv.js?v=f76d74d6"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=7c703420"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=58bab2af"></script>
 <script>
 const $=i=>document.getElementById(i);
 const app=LuxStore.app(()=>{},m=>{$('err').textContent=m});
@@ -44,14 +47,36 @@ const GERR={denied:'구글 로그인을 취소했거나 거절되었습니다.',
 const gmsg=(t,cls)=>{const m=$('gmsg');m.textContent=t||'';m.className=cls||''};
 const gerr=c=>gmsg((GERR[c]||'구글 로그인을 마치지 못했습니다.')+' (code: '+c+')','dn');
 $('gg').onclick=async()=>{$('gg').disabled=true;gmsg('구글로 이동합니다…');try{await LuxAuth.start({next:NEXT})}catch(e){$('gg').disabled=false;gerr('net')}};
-$('gout').onclick=async()=>{$('gout').disabled=true;await LuxAuth.signOut();$('gout').hidden=true;$('mfa').hidden=true;$('gout').disabled=false;gmsg('구글에서 로그아웃했습니다.')};
-async function gEnter(){const s=LuxAuth.session();if(!s)return;
+$('gout').onclick=async()=>{$('gout').disabled=true;stopWait();$('gwait').hidden=true;await LuxAuth.signOut();$('gout').hidden=true;$('mfa').hidden=true;$('gout').disabled=false;gmsg('구글에서 로그아웃했습니다.')};
+/* 연결 안 된 구글 사용자는 승인 신청(lux_join)이 자동으로 들어가고, 대기 화면을 보인다(60초마다·30분까지 다시 확인, [다시 확인] 단추). 서버 SQL 이 아직 없으면(404) 예전 문구 */
+let gwT=null,gwN=0,gwGo=false,gBusy=false;
+function stopWait(){if(gwT){clearInterval(gwT);gwT=null}}
+async function gJoin(){let j;
+ try{j=await LuxSrv.join()}catch(e){stopWait();$('gwait').hidden=true;
+  if(e.code==='404'){gmsg('아직 회원과 연결되지 않았습니다. 관리자에게 알려 주세요.','dn');return}
+  if(e.code==='full'){gmsg('지금은 승인 신청이 많아 받지 못했습니다. 잠시 뒤 다시 해 주세요.','dn');return}
+  if(e.code==='provider'){gmsg('구글 계정으로만 신청할 수 있습니다.','dn');return}
+  if(e.code==='auth'||e.code==='tok'){gerr('auth');return}
+  gerr(e.code||'http');return}
+ if(j.st==='linked'&&!gwGo){gwGo=true;stopWait();return gEnter0()}   // 그사이 승인됨(한 번만 다시 확인)
+ if(j.st==='off'){stopWait();$('gwait').hidden=true;gmsg('연결이 정지된 계정입니다. 관리자에게 알려 주세요.','dn');return}
+ if(j.st==='no'){stopWait();$('gwait').hidden=true;gmsg('관리자가 승인 신청을 받지 않았습니다. 관리자에게 알려 주세요.','dn');return}
+ if(j.st!=='wait'){stopWait();$('gwait').hidden=true;gmsg('아직 회원과 연결되지 않았습니다. 관리자에게 알려 주세요.','dn');return}
+ gmsg('');$('gwait').hidden=false;
+ let at='—';try{if(j.at)at=new Date(j.at).toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){}
+ $('gw-line').textContent='신청 '+at+(j.hint?' · '+String(j.hint).slice(0,60):'');   // 서버가 가린 꼴(lo…@gmail.com)만 준다
+ if(!gwT)gwT=setInterval(()=>{if(document.hidden)return;if(++gwN>30)return stopWait();gEnter()},60000)}
+$('gw-re').onclick=()=>{gwN=0;gEnter()};
+async function gEnter(){if(gBusy)return;gBusy=true;try{return await gEnter0()}finally{gBusy=false}}
+async function gEnter0(){const s=LuxAuth.session();if(!s)return;
  $('gout').hidden=false;gmsg('구글 계정을 확인하는 중…');
  const m=await LuxAuth.me(null,{force:true});
- if(!m.ok){gerr(m.code||'http');if(m.code==='auth')$('gout').hidden=true;return}
- if(!m.member){gmsg('아직 회원과 연결되지 않았습니다. 관리자에게 알려 주세요.','dn');return}
- if(m.needAal2){$('mfa').hidden=false;gmsg(m.member.code+' · 관리자 계정은 인증 앱 6자리를 한 번 더 확인합니다.');$('otp').focus();return}
- LuxStore.login.set(m.member.id);gmsg(m.member.code+' 로 들어갑니다…','up');
+ if(!m.ok){stopWait();$('gwait').hidden=true;gerr(m.code||'http');if(m.code==='auth')$('gout').hidden=true;return}
+ if(!m.member){await gJoin();return}
+ stopWait();$('gwait').hidden=true;
+ const no=m.member.no||m.member.code;
+ if(m.needAal2){$('mfa').hidden=false;gmsg(no+' · 관리자 계정은 인증 앱 6자리를 한 번 더 확인합니다.');$('otp').focus();return}
+ LuxStore.login.set(m.member.id);gmsg(no+' 로 들어갑니다…','up');
  /* 서버가 장부를 맡고 있는지 먼저 물어 사본(lux_srv_mode)을 받아 둔다 → 첫 화면이 처음부터 서버 장부를 읽는다(휴대폰 첫 방문). 최대 3초 */
  try{if(typeof LuxSrv!=='undefined'&&LuxSrv.pulse)await Promise.race([LuxSrv.pulse(),new Promise(r=>setTimeout(r,3000))])}catch(e){}
  location.replace(NEXT)}
@@ -67,12 +92,17 @@ $('mfa').onsubmit=async e=>{e.preventDefault();const c=$('otp').value.trim();
  await gEnter()})();
 /* 관리자 회원(구글 관리자와 이어진 회원, 지금 L001)은 회원 코드로 절대 못 들어간다(12-23 주군). 비밀번호를 맞히기 전에 막아 맞고 틀림도 알려 주지 않는다 */
 const ADMSG='관리자 회원은 회원 코드로 들어갈 수 없습니다. 위 [Google로 로그인]을 쓰세요.';
+/* 구글 승인 회원(L01~L99, 장부 안 번호 L1001~L1099)은 회원 코드로 못 들어간다 — 구글 로그인만. 장부에 없는 기기에서도 같다 */
+const GMSG='구글 계정 회원은 회원 코드로 들어갈 수 없습니다. 위 [Google로 로그인]을 쓰세요.';
+const gCode=c=>{const k=String(c||'').trim().toUpperCase();if(/^L(0[1-9]|[1-9][0-9]|10(0[1-9]|[1-9][0-9]))$/.test(k))return true;const m=app.S&&app.S.members.find(x=>String(x.code||'').toUpperCase()===k);return!!(m&&m.gno)};
 const admCode=c=>{const k=String(c||'').trim().toUpperCase(),m=app.S&&app.S.members.find(x=>String(x.code||'').toUpperCase()===k);return!!(m&&Lux.isAdm(app.S,m.id))};
 $('f').onsubmit=async e=>{e.preventDefault();$('err').textContent='';$('go').disabled=true;
  try{if(!app.S)await app.boot();await app.sync();
   if(admCode($('c').value)){$('err').textContent=ADMSG;$('p').value='';return}
+  if(gCode($('c').value)){$('err').textContent=GMSG;$('p').value='';return}
   const id=await Lux.login(app.S,$('c').value,$('p').value);
   if(Lux.isAdm(app.S,id)){$('err').textContent=ADMSG;$('p').value='';return}
+  {const gm=Lux.get(app.S,id);if(gm&&gm.gno){$('err').textContent=GMSG;$('p').value='';return}}
   LuxStore.login.set(id);location.replace('main.html')}
  catch(x){$('err').textContent=x.message;$('p').value=''}finally{$('go').disabled=false}};
 /* 관리자 복구 코드 칸은 없앰(12-23: 관리자 복구는 구글 계정). 예전에 만든 복구 코드 흔적(lux_rc_<번호>, lux_rc_ok_<번호>)만 지운다 */
@@ -80,9 +110,11 @@ try{for(const k of Object.keys(localStorage))if(/^lux_rc_(ok_)?\d+$/.test(k))loc
 $('rb').onclick=async()=>{
  const c=($('rc').value||$('c').value).trim().toUpperCase();$('rmsg').textContent='';
  if(!c){$('rmsg').textContent='회원 코드를 입력해 주세요.';return}
+ if(/^L(0[1-9]|[1-9][0-9]|10(0[1-9]|[1-9][0-9]))$/.test(c)){$('rmsg').textContent='구글 계정 회원은 여기서 초기화할 수 없습니다. 위 [Google로 로그인]으로 들어가세요.';return}
  if(!app.S)await app.boot();
  const m=app.S.members.find(x=>x.code===c);
  if(!m){$('rmsg').textContent='해당 회원 코드를 찾을 수 없습니다.';return}
+ if(m.gno){$('rmsg').textContent='구글 계정 회원은 여기서 초기화할 수 없습니다. 위 [Google로 로그인]으로 들어가세요.';return}
  if(Lux.isAdm(app.S,m.id)){$('rmsg').textContent='관리자 회원은 여기서 초기화할 수 없습니다. 위 [Google로 로그인]으로 들어가세요.';return}
  if(!confirm(c+' 비밀번호를 0000으로 초기화합니다.\n장부 등 다른 자료는 유지됩니다.\n계속하시겠습니까?'))return;
  const done=await app.run(s=>{delete s.pin[m.id]},'');

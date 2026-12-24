@@ -126,4 +126,20 @@ const fails=(r,code,m)=>T(r&&r.ok===false&&r.code===code&&typeof r.why==='string
  const r=LuxMerge.merge(base,cp(base),sv,{Lux,seq:3,at:'2099-01-02 00:00'});
  T(r.ok&&r.rep.audit===1&&r.S.audit[1].what==='서버 메모'&&r.S.audit.length===base.audit.length+2,'서버 audit 한 줄이 붙음');}
 
+/* ---- W: 서버가 장부 전체를 맡던 때(스위치 켬, 12-23~). 서버에서 현물 이체·봇 체결·봇 상태가 바뀌고 로컬은 그대로 ---- */
+{const sv=cp(server);Lux.xfer(sv,1,'f2s',100*U);
+ for(const [i,px] of[[0,P0],[1,89000*U]]){Lux.botTick(sv,tk(9000+i*15*60000,px))}
+ T(Lux.check(sv)&&sv.ex.bt.length===2,'W 준비: 서버에 현물 이체·봇 체결 2건');
+ const svj=J(sv),lo=cp(base);lo.saved=12345;const loj=J(lo);
+ const r=LuxMerge.merge(base,lo,sv,{Lux,seq:9,at:'2026-12-24 03:00'});
+ T(r.ok===true,'W-1 로컬이 base 그대로면 합치기 성공 '+(r.ok?'':r.code+' '+r.why));
+ if(r.ok){T(r.rep.whole===true,'W-1 서버 장부 통째로 받음 표시');
+  T(J({...r.S,audit:r.S.audit.slice(1)})===J(sv),'W-1 결과 = 서버 장부(합침 한 줄만 더함) — 현물 이체·봇 체결·봇 상태 잃지 않음');
+  T(/서버 장부 합침 seq 9/.test(r.S.audit[0].what),'W-1 합침 한 줄');T(Lux.check(r.S),'W-1 check 통과')}
+ T(J(sv)===svj&&J(lo)===loj,'W-1 입력 그대로');
+ const lo2=cp(local);const r2=LuxMerge.merge(base,lo2,sv,{Lux});
+ fails(r2,'srv_spot','W-2 로컬도 바뀌었으면 막음');T(/이 브라우저 장부도/.test(r2.why||''),'W-2 까닭에 로컬도 바뀐 것을 적음');
+ const sv3=cp(base);sv3.members[0].name='서버에서 바꾼 이름';const r3=LuxMerge.merge(base,cp(base),sv3,{Lux,seq:2});
+ T(r3.ok&&r3.rep.whole===true&&r3.S.members[0].name==='서버에서 바꾼 이름','W-3 서버에서 바뀐 회원 정보도 받음(로컬 그대로일 때)');}
+
 console.log(`merge 시험 ${n}개: `+(bad?`실패 ${bad}건`:'전체 통과'));process.exit(bad?1:0);

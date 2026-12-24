@@ -45,7 +45,7 @@ return{KEY:'lux_srv_mode',POLL_MS:120000,OFF_WAIT_MS:90000,
  err(c){return '서버 장부를 불러오지 못했습니다.('+c+')'}}})();"""
 
 FAKE_MERGE="""const LuxMerge=(()=>{const F=()=>window.__F;
-return{merge(b,l,s,o){F().calls.push(['merge',typeof(o&&o.Lux)]);F().calls.push(['mergeSrv',JSON.stringify(s)]);const r=F().mergeRes;if(!r.ok)return JSON.parse(JSON.stringify(r));const S=JSON.parse(JSON.stringify(l));S.members[0].name=S.members[0].name+'*합침';return{ok:true,S,rep:{srvPos:2,srvLed:3,renum:[[1,5]],audit:1}}},
+return{merge(b,l,s,o){F().calls.push(['merge',typeof(o&&o.Lux)]);F().calls.push(['mergeSrv',JSON.stringify(s)]);const r=F().mergeRes;if(!r.ok)return JSON.parse(JSON.stringify(r));const S=JSON.parse(JSON.stringify(l));S.members[0].name=S.members[0].name+'*합침';return{ok:true,S,rep:{srvPos:2,srvLed:3,renum:[[1,5]],audit:1,whole:r.whole===true}}},
  diff(b,x){return{posNew:1,posClosed:2,ledNew:3,ledFut:2,ledSpot:1}}}})();"""
 
 def base_state():
@@ -262,6 +262,14 @@ def run():
         ck(P.is_hidden('#mg-pv') and P.evaluate("JSON.stringify(app.S)")==snap0,'취소하면 그대로')
         ck(P.evaluate("localStorage.getItem('lux_merge_bak')") is None,'취소하면 백업도 없음')
         ck(not any(c[0]=='arcUndoAll' for c in calls(P)) and ['mergeSrv','{"s":1}'] in calls(P),'이력 줄(hist)이 없으면 서버 장부를 그대로 합침')
+        # 서버가 장부 전체를 맡던 때: 통째로 받음(rep.whole)을 미리보기에 알림
+        ck('통째로' not in P.inner_text('#mg-pt'),'보통 합치기 미리보기에는 "통째로" 없음')
+        P.evaluate("window.__F.mergeRes={ok:true,whole:true}")
+        P.click('#mg-b');P.wait_for_selector('#mg-pv:not([hidden])')
+        ck('서버 장부를 통째로 받습니다' in P.inner_text('#mg-pt'),'rep.whole 이면 미리보기에 "서버 장부를 통째로 받습니다"')
+        shot(P,'d_admin_merge_whole_pc.png')
+        P.click('#mg-no')
+        P.evaluate("window.__F.mergeRes={ok:true}")
         # lux_30: 러너가 이력 표로 옮긴 줄(hist)이 있으면 되붙인 서버 장부로 합친다
         P.evaluate("window.__F.calls=[];window.__F.mergeGetRes={ok:true,seq:2,base:{b:1},server:{s:1},srv_ver:9,hist:[{arc:1,part:'plan',item:{}},{arc:1,part:'led',item:{id:3}}]}")
         P.click('#mg-b');P.wait_for_selector('#mg-pv:not([hidden])')

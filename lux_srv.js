@@ -42,7 +42,9 @@ const ERR={net:'서버에 닿지 못했습니다 — 인터넷을 확인해 주�
  not_ready:'아직 켤 수 없습니다. 장부 올리기·합치기를 먼저 끝내 주세요.',merge:'합치기가 끝나지 않았습니다. 관리자 화면에서 합치기를 먼저 해 주세요.',
  no_push:'끈 뒤에 장부 올리기를 하지 않아 켤 수 없습니다. 먼저 장부를 올려 주세요.',same:'이미 그 상태입니다.',on:'스위치가 켜져 있어 지금은 할 수 없습니다. 먼저 끄세요.',wait:'끈 직후라 잠시 뒤에 할 수 있습니다.',
  none:'합칠 서버 장부가 없습니다.',no_base:'합치기 기준 장부가 없습니다.',seq:'합치기 차례가 맞지 않습니다. 새로 고침 뒤 다시 해 주세요.',ver:'그 사이 서버 장부가 바뀌었습니다. 새로 고침 뒤 다시 해 주세요.',
- linked:'이 계정은 이미 다른 회원에 연결되어 있습니다.',taken:'그 회원은 이미 다른 계정에 연결되어 있습니다.',adm_row:'관리자 연결은 이 화면에서 바꿀 수 없습니다.',no_member:'그런 회원이 없습니다.'};
+ linked:'이 계정은 이미 다른 회원에 연결되어 있습니다.',taken:'그 회원은 이미 다른 계정에 연결되어 있습니다.',adm_row:'관리자 연결은 이 화면에서 바꿀 수 없습니다.',no_member:'그런 회원이 없습니다.',
+ bad_no:'새 회원 번호는 L01~L99(L+두 자리)만 씁니다.',no_full:'새 회원 번호(L01~L99)를 다 썼습니다. 관리자에게 알려 주세요.',no_req:'그 승인 신청을 찾지 못했습니다. 새로 고침해 주세요.',done:'이미 승인된 신청입니다.',
+ id_used:'그 회원 번호가 서버 장부에 이미 있습니다. 새로 고침 뒤 다시 해 주세요.',full:'승인 대기 줄이 가득 찼습니다.',provider:'구글 계정으로만 신청할 수 있습니다.'};
 const WHY={wait3:'대기 중인 명령이 3개입니다. 처리된 뒤에 다시 해 주세요.',min10:'10분에 보낼 수 있는 명령(20개)을 넘었습니다. 잠시 뒤 다시 해 주세요.'};
 /* 서버 오류 글. j 가 있으면 grace(left ms)·limit(why) 를 더 자세히 */
 const err=(c,j)=>{if(j&&c==='limit'&&WHY[j.why])return WHY[j.why];if(j&&c==='grace'&&Number.isFinite(Number(j.left)))return ERR.grace.replace('잠시 뒤에',Math.ceil(Number(j.left)/1000)+'초 뒤에');
@@ -178,6 +180,20 @@ const mergeGet=F=>rpc('lux_merge_get',{},F,true);
 const mergeDone=(seq,ver,F)=>rpc('lux_merge_done',{p_seq:Number(seq),p_srv_ver:Number(ver)},F,true);
 /* 서버·화면 대조(읽기만). lux_25 뒤에는 구글 관리자만 — 공개 키만으로는 부르지 않는다 */
 const cmpData=(since,who,F)=>rpc('lux_cmp_data',{p_since:Number(since),p_member:String(who)},F,true);
+/* ---- 구글 승인 대기 (lux_27, 계획서 plan-google-approve §6). 모두 구글 토큰. 서버 SQL 이 아직 없으면 code '404' ---- */
+const join=F=>rpc('lux_join',{},F,true);                                     // → {ok,st:'wait'|'no'|'linked'|'off',at,hint,new}
+const admJoinList=(all,F)=>rpc('lux_adm_join_list',{p_all:!!all},F,true);   // → {ok,rows,linked,next_gno,log}
+/* member: 새 번호(isNew)면 두 자리 번호 nn(1~99), 연결이면 장부 id */
+const admJoinOk=(uid,member,isNew,name,F)=>rpc('lux_adm_join_ok',{p_user:String(uid),p_member:Number(member),p_new:!!isNew,p_name:isNew?String(name||''):null},F,true);
+const admJoinNo=(uid,F)=>rpc('lux_adm_join_no',{p_user:String(uid)},F,true);
+/* ---- 보이는 회원 번호 (§4-2). 장부 안 번호(id)는 1000+nn, 장부 code 는 엔진 규칙(L1001) 그대로, 보이는 번호는 회원 칸 gno(L01~L99).
+   엔진은 건드리지 않는다. 구글 승인 회원은 gno, 나머지는 엔진 code. 숫자로 바꿔 비교하지 않는다(L01 ≠ L001) ---- */
+const GNO=/^L(0[1-9]|[1-9][0-9])$/;
+const no=m=>m&&typeof m.gno==='string'&&GNO.test(m.gno)&&m.id===1000+Number(m.gno.slice(1))?m.gno:(m&&m.code)||'';
+const noOf=(S,id)=>no(S&&Array.isArray(S.members)?S.members.find(x=>x.id===id):null)||('L'+String(id).padStart(3,'0'));
+/* 장부에 넣을 회원 한 줄(엔진 check 모양). 화면이 app.run 안에서 push 한다 — 엔진 함수 없이. code 는 엔진 규칙 'L'+세 자리 이상(L1001) */
+const memberRow=(nn,name)=>{if(typeof nn!=='number'||!Number.isInteger(nn)||nn<1||nn>99)throw mkErr('bad_no');const id=1000+nn,g='L'+String(nn).padStart(2,'0');
+ return{id,code:'L'+String(id).padStart(3,'0'),gno:g,name:String(name||'').trim().slice(0,20)||g,off:false,adm:false,joined:new Date().toISOString().slice(0,10)}};
 /* ---- 화면 글 ---- */
 /* 서버 값 몇 초 전에 받았나(got=받은 때 ms)·러너가 마지막으로 돈 때(초) */
 function ages(j,got,now){now=now||Date.now();const ran=Date.parse(j&&j.ran);
@@ -203,6 +219,6 @@ function html2(j,o){o=o||{};const{E,U}=o,P=o.P||U,now=o.now||Date.now(),a=ages(j
     (now-(c.at||now)>180000?'<span class="dn">아직 처리되지 않았습니다</span>':'서버로 보냄 · 다음 판에 처리(최대 약 1분)');
    return `<div class="ord-note" data-req="${E(c.req)}"><b>${nm}</b> · ${tx}</div>`}).join('')+'</div>'}
  return head+er+pd}
-return{KEY,PEND,POLL_MS:PULSE_MS,PULSE_MS,VIEW_MS,STALE_MS,RESYNC_MS,OLD_MS,OFF_WAIT_MS,GRACE_MS,mode,on,spotOn,full,sGet,arcUndoAll,act,stale,pulse,sync:pulse,legacy:()=>dead.lux_pulse===true,reset:()=>{for(const k of Object.keys(dead))delete dead[k];HC.seq=null;HC.max=0;HC.rows=[]},LEGACY_MS,pulseLoop,judgeOk,view,rows,shadowS,cmd,pendGet,pendSet,ages,html2,err,admMode,admPush,admGet,mergeGet,mergeDone,cmpData};
+return{KEY,PEND,POLL_MS:PULSE_MS,PULSE_MS,VIEW_MS,STALE_MS,RESYNC_MS,OLD_MS,OFF_WAIT_MS,GRACE_MS,mode,on,spotOn,full,sGet,arcUndoAll,act,stale,pulse,sync:pulse,legacy:()=>dead.lux_pulse===true,reset:()=>{for(const k of Object.keys(dead))delete dead[k];HC.seq=null;HC.max=0;HC.rows=[]},LEGACY_MS,pulseLoop,judgeOk,view,rows,shadowS,cmd,pendGet,pendSet,ages,html2,err,admMode,admPush,admGet,mergeGet,mergeDone,cmpData,join,admJoinList,admJoinOk,admJoinNo,GNO,no,noOf,memberRow};
 })();
 if(typeof module!=='undefined')module.exports=LuxSrv;

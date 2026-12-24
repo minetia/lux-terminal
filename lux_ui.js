@@ -7,7 +7,11 @@ let tt,quiet=0;const toast=m=>{const t=$('toast');if(!t||quiet||!m)return;t.text
 let SRVAPP=null;
 const login=()=>SRVAPP?(SRVAPP.me>0?{id:SRVAPP.me,at:0}:null):LuxStore.login.get();
 const NM={LUX:'LUX',tUSDT:'시험 USDT',tBTC:'시험 BTC'},fa=(a,v)=>Lux.fmt(a,v)+' '+NM[a],plain=(a,v)=>Lux.fmt(a,v).replace(/,/g,'');
-const party=(S,x)=>x===null?'외부':x===Lux.CORP?'회사 지갑':`${Lux.code(x)} ${E(Lux.get(S,x)?.name||'')}`;
+/* 보이는 회원 번호: 구글 승인 회원은 L01 꼴(gno), 나머지는 엔진 code (lux_srv.js 의 no·noOf). lux_srv.js 가 없는 화면은 엔진 code 그대로 */
+const hasNo=()=>typeof LuxSrv!=='undefined'&&LuxSrv&&typeof LuxSrv.no==='function';
+const noM=m=>hasNo()?LuxSrv.no(m):(m&&m.code)||'';
+const noOf=(S,id)=>hasNo()?LuxSrv.noOf(S,id):Lux.code(id);
+const party=(S,x)=>x===null?'외부':x===Lux.CORP?'회사 지갑':`${noOf(S,x)} ${E(Lux.get(S,x)?.name||'')}`;
 /* ---- Bybit 공개 시세 (BTCUSDT 현재가). 30초 넘게 못 받으면 "가격 없음" ---- */
 const BYBIT='https://api.bybit.com/v5/market/tickers?category=spot&symbol=BTCUSDT';
 const usd6=v=>{const m=/^(\d+)(?:\.(\d+))?$/.exec(String(v??'').trim());if(!m)return 0;const n=Number(m[1]+(m[2]||'').slice(0,6).padEnd(6,'0'));return Number.isSafeInteger(n)?n:0};
@@ -93,8 +97,18 @@ async function srvAct(app,btns,fn,args,okMsg){const pe=()=>$('srvpend'),say=(t,c
  finally{btns.forEach((b,i)=>b.disabled=was[i])}}
 function bootSrv(o){mount(o.title);let app;
  app=LuxStore.app(()=>{srvPaint(app);const S=app.S;if(!S||!app.me)return;const id=app.me,m=Lux.get(S,id)||{code:Lux.code(id),name:'',off:false};
-  admMenu(S,id);const w=$('who');if(w)w.innerHTML=`${E(m.code)}<small>${E(m.name)}${m.off?' · 정지':''}</small>`;document.body.hidden=false;o.draw(S,id,m)},toast);
+  admMenu(S,id);const w=$('who');if(w)w.innerHTML=`${E(noM(m))}<small>${E(m.name)}${m.off?' · 정지':''}</small>`;document.body.hidden=false;o.draw(S,id,m)},toast);
  SRVAPP=app;document.body.hidden=false;srvBar();srvPaint(app);app.boot();setInterval(()=>app.sync(),o.sync||5000);setInterval(()=>srvPaint(app),5000);return app}
+/* 구글 회원인데 이 기기 장부에 그 번호가 없을 때만(로컬 모드 전용 — 서버 장부 모드는 서버 장부에 회원이 있다): 서버(lux_me)가 확인한 번호·코드가 같으면
+   회원 한 줄을 덧붙인다(잔액 0, 다른 자료 그대로). 엔진 함수 없이 app.run 안에서 push — run 이 Lux.check 를 한다. 구글 세션이 없거나 서버와 다르면 false(지금처럼 나감) */
+let fix=0;/* 0 안 함 · 1 하는 중(그동안 다시 그려져도 나가지 않음) · 2 끝 */
+async function fixMe(app,id){const A=GA();if(!A||!A.session())return false;
+ let me;try{me=await A.me()}catch(e){return false}
+ if(!me||!me.ok||!me.member||me.member.id!==id||me.member.code!==Lux.code(id))return false;
+ const nn=id-1000,two=hasNo()&&LuxSrv.GNO.test(me.member.no||'')&&id>1000&&me.member.no==='L'+String(nn).padStart(2,'0');
+ const name=String(me.member.name||'').trim().slice(0,20)||(two?me.member.no:Lux.code(id));
+ const r=two?LuxSrv.memberRow(nn,name):{id,code:Lux.code(id),name,off:false,adm:false};
+ return app.run(s=>{if(!Lux.get(s,id))s.members.push(r)},'이 기기 장부에 회원 번호 '+(two?me.member.no:me.member.code)+' 한 줄을 넣었습니다.')}
 /* 페이지 시작: 로그인 확인(PIN 세션 또는 구글 회원) → 머리글 → 저장 불러오기 → 그리기. draw(S,id,member)
    서버 장부 모드(LuxSrv.full() + 구글 세션)면 PIN 로그인 없이 서버 장부를 읽는다. */
 function boot(o){if(srvOn())return bootSrv(o);
@@ -102,8 +116,8 @@ function boot(o){if(srvOn())return bootSrv(o);
  /* 서버가 장부를 맡게 됐는데 사본이 옛것이면: 구글 세션이 있을 때만 한 번 물어보고, 맡았으면 서버 모드로 다시 연다 */
  try{if(GA()&&GA().session()&&typeof LuxSrv!=='undefined'&&LuxSrv.pulse)setTimeout(()=>{if(LuxSrv.legacy())return;const m=LuxSrv.mode();if(m.seen&&Date.now()-m.chk<LuxSrv.RESYNC_MS){if(m.on&&m.sp)reloadOnce();return}LuxSrv.pulse().then(p=>{if(p&&p.ok&&p.on===true&&p.sp===true)reloadOnce()}).catch(()=>{})},2500)}catch(e){}
  mount(o.title);addEventListener('pageshow',()=>{if(!login())toLogin()});
- let app;app=LuxStore.app(()=>{const S=app.S,l=login();if(!S||!l)return;const m=Lux.get(S,l.id);if(!m){leave();return}
-  admMenu(S,l.id);const w=$('who');if(w)w.innerHTML=`${E(m.code)}<small>${E(m.name)}${m.off?' · 정지':''}</small>`;document.body.hidden=false;o.draw(S,l.id,m)},toast);
+ let app;app=LuxStore.app(()=>{const S=app.S,l=login();if(!S||!l)return;const m=Lux.get(S,l.id);if(!m){if(fix===0){fix=1;fixMe(app,l.id).then(ok=>{fix=2;if(!ok)leave()})}else if(fix===2)leave();return}
+  admMenu(S,l.id);const w=$('who');if(w)w.innerHTML=`${E(noM(m))}<small>${E(m.name)}${m.off?' · 정지':''}</small>`;document.body.hidden=false;o.draw(S,l.id,m)},toast);
  app.boot();setInterval(()=>app.sync(),o.sync||5000);return app}
 const silent=async f=>{quiet++;try{return await f()}finally{quiet--}};
 return{silent,$,E,N,toast,login,NM,fa,plain,party,fetchBybit,price,priceAge,priceInfo,ticker,COINS,fetchCoins,coin,coinNone,fmtP,btcForQuote,value,history,rowOf,recHtml,mount,leave,boot,usd6,srvAct,srvOn}})();

@@ -83,7 +83,7 @@ async function me(F,o){const s=session();if(!s)return NO('auth');
  let r;try{r=await call(F,'/rest/v1/rpc/lux_me',{method:'POST',headers:Object.assign({'content-type':'application/json'},h),body:'{}'})}catch(e){return NO('net',s.aal)}
  if(r.status===401)return NO('auth',s.aal);
  const j=await jget(r);if(!r.ok||!j||j.ok!==true)return NO('http',s.aal);
- const m=j.member&&Number.isInteger(Number(j.member.id))&&Number(j.member.id)>0?{id:Number(j.member.id),code:String(j.member.code||''),name:String(j.member.name||'')}:null;
+ const m=j.member&&Number.isInteger(Number(j.member.id))&&Number(j.member.id)>0?{id:Number(j.member.id),code:String(j.member.code||''),no:String(j.member.no||j.member.code||''),name:String(j.member.name||'')}:null;
  const v={ok:true,member:m,adm:j.adm===true&&!!m,aal:j.aal==='aal2'?'aal2':(s.aal||'aal1'),needAal2:j.need_aal2===true};
  meC={uid:s.uid,aal:s.aal,t:Date.now(),v};return v}
 /* ---- MFA (TOTP) ---- */

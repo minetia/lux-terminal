@@ -7,6 +7,8 @@
    - ex.led 새 줄 — 로컬 쪽: acct 'fut'이거나 fut 칸이 있으면 fut_local
    - members·pin·lux·saved·ex.cfg·ex.conv·ex.bots·ex.bt·ex.botRunAt: 로컬 그대로
    - audit: 서버·로컬 새 항목을 at 내림차순(최근이 앞)으로 base 앞에 두고, 맨 앞에 "서버 장부 합침 seq N" 한 줄
+   - 서버가 장부 전체를 맡던 때(12-23~ 스위치): 서버에 선물 밖의 바뀜(현물 줄·봇·회원 등)이 있고 로컬이 base 그대로('saved' 빼고)면
+     서버 장부를 통째로 받는다(rep.whole). 로컬도 바뀌었으면 srv_spot 으로 막는다
    - 그 밖의 알 수 없는 칸: base와 다르면 shape(fail-closed)
    - 끝으로 Lux.check가 거짓이면 check */
 const LuxMerge=(()=>{
@@ -17,6 +19,10 @@ const isObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const okShape=X=>isObj(X)&&isObj(X.ex)&&Array.isArray(X.ex.led)&&Array.isArray(X.audit);
 const posOf=X=>X.ex.pos===undefined?[]:X.ex.pos;
 const maxId=a=>a.reduce((m,x)=>Math.max(m,x.id),0);
+/* 서버 쪽에서 선물 밖의 것이 base와 달라졌는지: 첫 바뀜을 글로, 없으면 null */
+function spotDiff(base,server,nb){const f=server.ex.led.slice(nb).find(e=>e.fut===undefined);if(f)return `장부 줄 id ${f.id}`;
+ for(const k of ['bots','bt','conv','cfg','botRunAt'])if(J(server.ex[k])!==J(base.ex[k]))return 'ex.'+k;
+ for(const k of ['members','pin','lux'])if(J(server[k])!==J(base[k]))return k;return null}
 function getLux(o){if(o&&o.Lux)return o.Lux;if(typeof Lux!=='undefined')return Lux;if(typeof globalThis!=='undefined'&&globalThis.Lux)return globalThis.Lux;return null}
 /* 알 수 없는 칸: 셋 가운데 하나라도 base와 다르면 shape */
 function unknownDiff(b,l,s,known){const ks=new Set([...Object.keys(b),...Object.keys(l),...Object.keys(s)]);
@@ -36,6 +42,15 @@ function merge(base,local,server,o){o=o||{};const L=getLux(o);
  const na=base.audit.length,ba=J(base.audit);
  if(local.audit.length<na||J(local.audit.slice(local.audit.length-na))!==ba)return no('base','로컬 기록(audit)의 뒷부분이 base와 다릅니다.');
  if(server.audit.length<na||J(server.audit.slice(server.audit.length-na))!==ba)return no('base','서버 기록(audit)의 뒷부분이 base와 다릅니다.');
+ /* 서버가 장부 전체를 맡던 때(스위치 켬): 서버에 선물 밖의 바뀜이 있으면, 로컬이 base 그대로일 때만 서버 장부를 통째로 받는다.
+    로컬도 바뀌었으면 어느 쪽도 버리지 않도록 막는다(srv_spot). 'saved'(저장 시각)는 비교에서 뺀다 */
+ const at0=()=>o.at!==undefined?String(o.at):L.now(),noSaved=X=>J(Object.assign({},X,{saved:undefined}));
+ const sd=spotDiff(base,server,nb);
+ if(sd){if(noSaved(local)!==noSaved(base))return no('srv_spot',`서버 장부에 선물이 아닌 바뀜(${sd})이 있고, 이 브라우저 장부도 base 뒤에 바뀌었습니다.`);
+  const W=cp(server),sa=server.audit.length-na;
+  W.audit=[{at:at0(),what:`서버 장부 합침 seq ${o.seq===undefined?'?':o.seq}`}].concat(cp(server.audit));
+  if(!L.check(W))return no('check','합친 장부가 검사(Lux.check)를 통과하지 못했습니다. 로컬은 그대로 둡니다.');
+  return{ok:true,S:W,rep:{whole:true,srvPos:posOf(server).filter(p=>!posOf(base).some(q=>q.id===p.id)).length,srvLed:server.ex.led.length-nb,renum:[],audit:sa}}}
  /* 로컬은 선물을 건드리지 않았어야 한다 */
  if(J(posOf(local))!==J(posOf(base)))return no('fut_local','서버가 선물을 맡는 동안 로컬 포지션이 바뀌었습니다.');
  const locNew=local.ex.led.slice(nb),srvNew=server.ex.led.slice(nb);
