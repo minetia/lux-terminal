@@ -16,6 +16,7 @@ def run():
         # 진짜 Supabase 는 부르지 않는다(반영 묶음 밖). 서버 응답은 "꺼짐"으로 가짜 처리.
         cx.route('**/*.supabase.co/**',lambda r: r.fulfill(status=200,content_type='application/json',
             body='{"ok":true,"on":false,"c":0,"s":0,"q":0,"mq":0,"at":null,"log":[]}'))
+        cx._lux_sb=True   # 서버 흉내를 스스로 함 → admhelp 가 덮지 않음
         P=cx.new_page()
         errs=[]
         P.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)

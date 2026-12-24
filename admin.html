@@ -57,13 +57,14 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 .srow .mut{font-size:12px;white-space:pre-wrap}.sdo{border-top:1px dashed #e3e7ef;margin-top:6px;padding-top:6px}.sdo b{font-size:13px}.sdo .wstk{display:inline;color:#f6465d;font-size:12px}.sold{opacity:.5}.stg{font-size:12px;margin-top:6px}.stgf{color:#f6465d;font-weight:700}
 .wmore{width:100%;font-size:13px;padding:6px;background:#fff;color:#2f4fd8;border:1px dashed #2f4fd8;border-radius:8px}
 #wbox.lb #wold{display:none}#wbox:not(.lb) .wnew{display:none}
+#jqc .jqa{display:flex;flex-direction:column;gap:6px;min-width:200px}#jqc .jqa .jr{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#jqc .jqa input,#jqc .jqa select{flex:1;min-width:90px;max-width:100%;margin:0}#jqc .jqa button{margin:0;padding:5px 10px;font-size:13px}#jqc table{min-width:620px}#jqc td,#jqc th{vertical-align:top}#jqc h2 button{margin:0}#jqc button[disabled]{opacity:.5}
 </style><link rel="stylesheet" href="lux_board.css?v=7dad4b97"></head>
 <body class="lock">
 <div id="pg" hidden><div class="card"><h2>비밀번호를 먼저 바꾸세요</h2><div class="mut">관리자 비밀번호가 처음 값(0000)이라 그대로는 관리자 화면에 들어갈 수 없습니다. 0000이 아닌 숫자 4자리로 바꾸면 들어갑니다.</div><form id="pgf" autocomplete="off" style="margin-top:10px"><label for="pgp">새 비밀번호 (숫자 4자리)</label><input id="pgp" type="password" inputmode="numeric" maxlength="4" required><div id="pge" class="mi" role="alert" style="min-height:1.4em"></div><button>바꾸고 들어가기</button></form></div></div>
 <div class="shell" id="shell">
 <aside class="side" id="side" aria-label="관리자 메뉴">
 <nav class="admenu" id="admenu">
-<button data-sec="member">회원·지갑</button>
+<button data-sec="member">회원·지갑 <span id="jq-badge" class="ab" hidden></span></button>
 <button data-sec="lux">LUX 이동</button>
 <button data-sec="ex">변환</button>
 <button data-sec="bot">현물 봇</button>
@@ -78,11 +79,18 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 <div class="top"><button type="button" id="sbtn" class="g" aria-controls="side" aria-expanded="true" title="메뉴 접기/펴기">☰ 메뉴</button><h1>관리자</h1><a class="toplink" href="main.html" style="font:inherit;font-size:14px;padding:8px 12px;border:1px solid #2f4fd8;border-radius:8px;color:#2f4fd8;text-decoration:none;white-space:nowrap">LUX 터미널 →</a></div>
 <div id="srv-note" class="mut" hidden style="margin:6px 12px;font-size:13px" role="status"></div>
 <div class="msec" data-sec="member">
+<div class="card" id="jqc"><h2>구글 로그인 승인 대기 <span class="mut" id="jq-n"></span> <button type="button" class="g" id="jq-re" style="font-size:13px;padding:4px 10px;margin-left:6px">새로 고침</button></h2>
+<div class="mut" id="jq-msg">구글 관리자 로그인이 필요합니다(login.html).</div>
+<div class="tw"><table><thead><tr><th>구글 메일</th><th>이름</th><th>신청 시각</th><th>처리</th></tr></thead><tbody id="jq-tb"></tbody></table></div>
+<div id="jq-miss" class="mut" hidden></div>
+<details id="jq-logd" style="margin-top:8px"><summary class="mut">처리 기록 (최근 30) · 지난 30일 처리한 신청</summary>
+<div class="tw"><table><thead><tr><th>시각</th><th>처리</th><th>회원</th><th>계정(가림)</th><th>누가</th></tr></thead><tbody id="jq-log"></tbody></table></div>
+<div class="tw"><table><thead><tr><th>구글 메일</th><th>상태</th><th>처리 시각</th><th>처리</th></tr></thead><tbody id="jq-done"></tbody></table></div></details></div>
 <div class="card"><h2>회사 지갑</h2><div class="mut">LUX를 받는 지갑 (발행량 <span id="sup"></span> LUX)</div><div class="big" id="cb"></div>
 <div class="addr" id="ca" style="margin-top:8px"></div><div class="row" style="margin-top:8px"><button class="g" id="cca">주소 복사</button></div>
 <div class="mut" id="sumline" style="margin-top:8px"></div>
 <form id="cf" autocomplete="off" class="row" style="margin-top:12px;align-items:end"><div style="flex:2;min-width:150px"><label for="cm">회원에게 LUX 보내기</label><select id="cm"></select></div><div style="flex:1;min-width:110px"><label for="cn">LUX</label><input id="cn" inputmode="numeric" required></div><button>보내기</button></form></div>
-<div class="card"><h2>시험 회원</h2><div class="tw"><table><thead><tr><th>코드</th><th>이름</th><th>주소</th><th class="num">LUX</th><th class="num">시험 USDT (현물/선물)</th><th class="num">시험 BTC</th><th></th></tr></thead><tbody id="ml"></tbody></table></div>
+<div class="card"><h2>시험 회원</h2><div class="tw"><table style="min-width:760px"><thead><tr><th>코드</th><th>이름</th><th>주소</th><th class="num">LUX</th><th class="num">시험 USDT (현물/선물)</th><th class="num">시험 BTC</th><th></th></tr></thead><tbody id="ml"></tbody></table></div>
 <form id="af" class="row" style="margin-top:10px"><input id="an" placeholder="새 시험 회원 이름" maxlength="20" style="flex:1"><button>회원 추가</button></form>
 <form id="pf" class="row" style="margin-top:10px;align-items:end"><div style="flex:2;min-width:150px"><label for="pm">시험 비밀번호 정하기</label><select id="pm"></select></div><div style="flex:1;min-width:110px"><label for="pp">숫자 4자리</label><input id="pp" type="password" inputmode="numeric" maxlength="4" required></div><button>저장</button></form>
 <div class="row" style="margin-top:8px;gap:8px;align-items:center"><div class="mut" style="flex:1;font-size:13px">위에서 선택한 회원의 비밀번호를 0000으로 초기화합니다. 장부·잔액은 그대로입니다.</div><button type="button" id="prinitb" class="r" style="white-space:nowrap">PIN 초기화 (0000)</button></div></div>
@@ -202,7 +210,7 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="g" id="rn" type="button">취소</button><button class="r" id="ry" type="button" disabled>초기화 실행</button></div></dialog>
 <div id="toast" hidden></div>
 <script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=7c703420"></script><script src="lux_bridge.js?v=0a3d10fb"></script>
-<script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_cmp.js?v=03158599"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_merge.js?v=4dcc01b2"></script><script src="lux_srv.js?v=58bab2af"></script><script src="lux_tuner.js?v=8fdfb63a"></script><script>LuxTuner.boot()</script><script src="lux_board.js?v=de6cba01"></script>
+<script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_cmp.js?v=03158599"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_merge.js?v=4dcc01b2"></script><script src="lux_srv.js?v=7a54a152"></script><script src="lux_tuner.js?v=8fdfb63a"></script><script>LuxTuner.boot()</script><script src="lux_board.js?v=de6cba01"></script>
 <script type="module" src="tools/replay.js?v=5ca726c5"></script><script type="module" src="tools/ab_trail.js?v=8bf8d4b8"></script><script type="module" src="tools/tuner.js?v=3abc4388"></script>
 <script>
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>Number(n).toLocaleString('ko-KR');
@@ -211,11 +219,16 @@ let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTim
 let OK=0,chk0=false;const go=u=>{OK=-1;location.replace(u)};
 /* 구글 관리자 확인(서버 카드 전용): 화면 입장은 로컬 PIN 관리자(Lux.isAdm)만으로 열린다. 구글 adm(+6자리)이 없으면 서버 카드만 잠근다. 토큰·비밀은 어디에도 남기지 않는다 */
 let GF=null,GOK=false;
+/* 구글 로그인 승인 대기 상태(plan-google-approve §5-2): rows·linked·next(서버 next_gno)·log, ok=서버에 함수가 있음, gm=잠금 안내 글 */
+/* 보이는 회원 번호(lux_srv.js). 시험용 가짜 LuxSrv 에 없으면 장부 code 그대로 */
+const LN=m=>typeof LuxSrv.no==='function'?LuxSrv.no(m):(m&&m.code)||'',LNO=(S,id)=>typeof LuxSrv.noOf==='function'?LuxSrv.noOf(S,id):((S&&S.members&&S.members.find(x=>x.id===id))||{}).code||'L'+String(id).padStart(3,'0');
+const JQ={rows:[],linked:[],next:1,log:[],ok:false,msg:'',gm:'',busy:false,at:0,k:''};
 const GLOCK=['sw-b','r1-b','mg-b','ga-enroll','ga-ev','srv-fa','srv-start'];
 function gUi(msg,form){for(const i of GLOCK){const e=$(i);if(e)e.disabled=!GOK?true:e.disabled&&false}
  const lb=document.querySelector('#lk-f button');if(lb)lb.disabled=!GOK;
  document.querySelectorAll('.gbn').forEach(b=>{b.hidden=GOK;const m=b.querySelector('.gm');if(m)m.textContent=msg||''});
- $('gaf').hidden=!(form&&!GOK);$('gae').textContent='';if(GOK)drawSw();if(form&&!GOK)$('gac').focus()}
+ $('gaf').hidden=!(form&&!GOK);$('gae').textContent='';if(GOK)drawSw();if(form&&!GOK)$('gac').focus();
+ JQ.gm=msg||'';if(GOK)jqLoad();else{JQ.rows=[];JQ.linked=[];JQ.log=[];JQ.ok=false;JQ.k='';jqDraw()}}
 async function gCheck(){GOK=false;const L='구글 관리자 로그인이 필요합니다(login.html).';
  if(typeof LuxAuth==='undefined'||!LuxAuth.session||!LuxAuth.session())return gUi(L);
  let me;try{me=await LuxAuth.me()}catch(e){me=null}
@@ -253,20 +266,20 @@ $('pgf').onsubmit=async e=>{e.preventDefault();if(blk())return;const l=LuxStore.
  if(!/^\d{4}$/.test(p)){$('pge').textContent='비밀번호는 숫자 4자리입니다.';return}
  if(p==='0000'){$('pge').textContent='0000은 쓸 수 없습니다. 다른 숫자 4자리로 바꾸세요.';return}
  $('pge').textContent='';const h=await Lux.hashPin(l.id,p);if(await app.run(s=>Lux.setPin(s,l.id,h),'비밀번호를 바꿨습니다.')){$('pgp').value='';chk0=false;gate()}};
-const party=(S,x)=>x===null?'외부':x===Lux.CORP?'회사 지갑':`${Lux.code(x)} ${E(Lux.get(S,x)?.name||'')}`;
+const party=(S,x)=>x===null?'외부':x===Lux.CORP?'회사 지갑':`${E(LNO(S,x))} ${E(Lux.get(S,x)?.name||'')}`;
 const sh=a=>E(a.slice(0,8)+'…'+a.slice(-6));
 const copy=async a=>{try{await navigator.clipboard.writeText(a);toast('주소를 복사했습니다.')}catch{toast('복사하지 못했습니다. 주소를 직접 선택해 복사하세요.')}};
 function draw(){const S=app.S;if(!S)return;
  $('sup').textContent=N(Lux.SUPPLY);$('cb').textContent=N(Lux.corpBal(S))+' LUX';$('ca').textContent=Lux.corpAddr;
  const mem=Lux.sum(S.members.map(m=>Lux.bal(S,m.id))),out=Lux.sum(S.lux.tx.filter(t=>t.kind==='out'&&t.st!=='no').map(t=>t.amt));
  $('sumline').textContent=`회원 지갑 합계 ${N(mem)} LUX · 외부로 나갔거나 승인 대기 ${N(out)} LUX · 합계 ${N(Lux.corpBal(S)+mem+out)} LUX`;
- const sel=m=>S.members.map(x=>`<option value="${x.id}">${x.code} ${E(x.name)}</option>`).join('');const k1=$('cm').value,k2=$('pm').value;$('cm').innerHTML=sel();$('pm').innerHTML=sel();if(k1)$('cm').value=k1;if(k2)$('pm').value=k2;{const k3=$('lk-m').value;$('lk-m').innerHTML=sel();if(k3)$('lk-m').value=k3}
- $('ml').innerHTML=S.members.map(m=>`<tr><td>${m.code}</td><td>${E(m.name)}${m.off?' <span class="mi">(정지)</span>':''}${Lux.isAdm(S,m.id)?' <span class="ab" data-isadm="1">관리자</span>':''}</td><td><span class="mut">${sh(Lux.addr(m.id))}</span> <button class="g" data-cp="${m.id}" style="padding:3px 8px">복사</button></td><td class="num">${N(Lux.bal(S,m.id))}</td><td class="num">${Lux.fmt('tUSDT',Lux.exBal(S,m.id,'spot','tUSDT'))} / ${Lux.fmt('tUSDT',Lux.exBal(S,m.id,'fut','tUSDT'))}</td><td class="num">${Lux.fmt('tBTC',Lux.exBal(S,m.id,'spot','tBTC'))}</td><td><button class="g" data-off="${m.id}" style="padding:3px 8px">${m.off?'재개':'정지'}</button> ${Lux.isAdm(S,m.id)?`<button class="g" data-adm="${m.id}" data-on="0" style="padding:3px 8px${Lux.admIds(S).length<=1?';opacity:.45':''}">관리자 내리기</button>`:`<button class="g" data-adm="${m.id}" data-on="1" style="padding:3px 8px">관리자 올리기</button>`}</td></tr>`).join('');
+ const sel=m=>S.members.map(x=>`<option value="${x.id}">${E(LN(x))} ${E(x.name)}</option>`).join('');const k1=$('cm').value,k2=$('pm').value;$('cm').innerHTML=sel();$('pm').innerHTML=sel();if(k1)$('cm').value=k1;if(k2)$('pm').value=k2;{const k3=$('lk-m').value;$('lk-m').innerHTML=sel();if(k3)$('lk-m').value=k3}
+ $('ml').innerHTML=S.members.map(m=>`<tr><td>${E(LN(m))}</td><td>${E(m.name)}${m.off?' <span class="mi">(정지)</span>':''}${Lux.isAdm(S,m.id)?' <span class="ab" data-isadm="1">관리자</span>':''}${GOK?`<div class="mut" data-jg style="font-size:11px">${jqGoogle(m)}</div>`:''}</td><td><span class="mut">${sh(Lux.addr(m.id))}</span> <button class="g" data-cp="${m.id}" style="padding:3px 8px">복사</button></td><td class="num">${N(Lux.bal(S,m.id))}</td><td class="num">${Lux.fmt('tUSDT',Lux.exBal(S,m.id,'spot','tUSDT'))} / ${Lux.fmt('tUSDT',Lux.exBal(S,m.id,'fut','tUSDT'))}</td><td class="num">${Lux.fmt('tBTC',Lux.exBal(S,m.id,'spot','tBTC'))}</td><td><button class="g" data-off="${m.id}" style="padding:3px 8px">${m.off?'재개':'정지'}</button> ${Lux.isAdm(S,m.id)?`<button class="g" data-adm="${m.id}" data-on="0" style="padding:3px 8px${Lux.admIds(S).length<=1?';opacity:.45':''}">관리자 내리기</button>`:`<button class="g" data-adm="${m.id}" data-on="1" style="padding:3px 8px">관리자 올리기</button>`}</td></tr>`).join('');
  const w=S.lux.tx.filter(t=>t.kind==='out'&&t.st==='wait');$('wn').hidden=w.length>0;
  $('wl').innerHTML=w.map(t=>`<tr><td>${E(t.at)}</td><td>${party(S,t.from)}</td><td class="mut">${sh(t.addr)}</td><td class="num">${N(t.amt)}</td><td><button data-ok="${t.id}" style="padding:3px 8px">승인</button> <button class="r" data-no="${t.id}" style="padding:3px 8px">거절</button></td></tr>`).join('');
  const rows=S.lux.tx.slice().sort((a,b)=>b.id-a.id),lim=100;$('hn').textContent=rows.length>lim?`최근 ${lim}건만 보입니다 (전체 ${rows.length}건).`:`전체 ${rows.length}건`;
  const kn={in:'넣기',move:'이동',out:'외부 출금',swap:'변환'},sn={done:'완료',wait:'승인 대기',no:'거절'};
- $('hl').innerHTML=rows.slice(0,lim).map(t=>`<tr><td>${E(t.at)}</td><td>${kn[t.kind]}</td><td>${party(S,t.from)}</td><td>${t.kind==='out'?'<span class="mut">'+sh(t.addr)+'</span>':party(S,t.to)}</td><td class="num">${N(t.amt)}</td><td>${sn[t.st]}${t.memo?' · '+E(t.memo):''}</td></tr>`).join('')}
+ $('hl').innerHTML=rows.slice(0,lim).map(t=>`<tr><td>${E(t.at)}</td><td>${kn[t.kind]}</td><td>${party(S,t.from)}</td><td>${t.kind==='out'?'<span class="mut">'+sh(t.addr)+'</span>':party(S,t.to)}</td><td class="num">${N(t.amt)}</td><td>${sn[t.st]}${t.memo?' · '+E(t.memo):''}</td></tr>`).join('');jqDraw()}
 $('cca').onclick=()=>copy(Lux.corpAddr);
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.cp)copy(Lux.addr(+d.cp));
@@ -279,7 +292,7 @@ $('af').onsubmit=async e=>{e.preventDefault();if(await wr('addMember',[$('an').v
 $('pf').onsubmit=async e=>{e.preventDefault();if(blk())return;const id=+$('pm').value,p=$('pp').value;if(!/^\d{4}$/.test(p))return toast('비밀번호는 숫자 4자리입니다.');const h=await Lux.hashPin(id,p);
  if(await app.run(s=>Lux.setPin(s,id,h),'시험 비밀번호를 저장했습니다.')){$('pp').value='';
   }};   /* 관리자 복구 코드는 더 만들지 않음(12-23: 관리자 복구는 구글 계정) */
-$('prinitb').onclick=async()=>{if(blk())return;const id=+$('pm').value,m=app.S&&app.S.members.find(x=>x.id===id);if(!m)return;if(!confirm(m.code+' ('+m.name+') 비밀번호를 0000으로 초기화합니다.\n장부·잔액은 그대로입니다.\n계속하시겠습니까?'))return;if(await app.run(s=>{delete s.pin[id]},'PIN을 초기화했습니다. 로그인하면 0000으로 들어갈 수 있습니다.')){}};
+$('prinitb').onclick=async()=>{if(blk())return;const id=+$('pm').value,m=app.S&&app.S.members.find(x=>x.id===id);if(!m)return;if(!confirm(LN(m)+' ('+m.name+') 비밀번호를 0000으로 초기화합니다.\n장부·잔액은 그대로입니다.\n계속하시겠습니까?'))return;if(await app.run(s=>{delete s.pin[id]},'PIN을 초기화했습니다. 로그인하면 0000으로 들어갈 수 있습니다.')){}};
 const backup=()=>{const S=app.S,a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='lux-terminal-backup-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 $('bk').onclick=backup;
 let bdone=false;const chk=()=>{$('ry').disabled=!(bdone&&$('rt').value.trim()==='초기화')};
@@ -485,6 +498,71 @@ async function admRpc(fn,body){let h;try{h=await LuxAuth.headers()}catch(e){retu
   if(!r.ok||!j||typeof j!=='object')return{ok:false,code:(j&&(j.err||j.code))||'http'};
   return j.ok===false?{ok:false,code:j.err||j.code||'http'}:j}
  catch(e){return{ok:false,code:e&&e.name==='AbortError'?'timeout':'net'}}finally{clearTimeout(t)}}
+/* ---- 구글 로그인 승인 대기 (plan-google-approve §5-2·§4-5). 서버 답: rows·linked·next_gno·log. 구글 관리자(GOK)일 때만 서버를 부른다 ----
+   서버 장부 모드(SRV())면 회원 한 줄은 서버 장부에 이미 들어가므로 이 브라우저 장부에는 더하지 않는다. 로컬 모드에서만 [넣기]·G7 막기가 뜻이 있다 */
+const JN='서버에 승인 기능이 아직 없습니다.';
+const jqErr=e=>{const c=cd(e);return c==='404'?JN:aerr(c)};
+const jqTf=t=>{const d=t?new Date(t):null;return d&&!isNaN(d)?d.toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'—'};
+const jqNoOf=id=>{const m=app.S&&app.S.members&&app.S.members.find(x=>x.id===id);return LN(m)||(id>1000&&id<1100?'L'+String(id-1000).padStart(2,'0'):'L'+String(id).padStart(3,'0'))};
+function jqGoogle(m){if(!GOK)return'';const l=JQ.linked.find(x=>x.id===m.id);return l&&l.email?E(l.email):'—'}
+/* 회원표의 구글 메일은 따로 칸을 두지 않고 이름 칸 안 작은 줄(data-jg) — 칸 수를 그대로 둬서 기존 표 읽기(4번째 칸 = LUX)가 안 바뀜 */
+/* (가) 제안 번호 nn = 서버 next_gno 와 이 장부의 규칙 맞는 gno 숫자+1 중 큰 것. 99 를 넘으면 더 주지 않는다 */
+function jqNn(){let mx=0;for(const m of(app.S&&app.S.members)||[])if(m.gno&&LN(m)===m.gno)mx=Math.max(mx,Number(m.gno.slice(1)));return Math.max(Number(JQ.next)||1,mx+1)}
+function jqOpts(){const S=app.S;if(!S)return'';const used=new Set(JQ.linked.map(l=>l.id));
+ return S.members.filter(m=>!Lux.isAdm(S,m.id)&&!used.has(m.id)&&m.off!==true).map(m=>`<option value="${m.id}">${E(LN(m))} ${E(m.name)}</option>`).join('')}
+function jqAct(r,nn,sel){const u=E(r.uid),full=nn>99;
+ return `<div class="jqa"><div class="jr"><input data-jname="${u}" maxlength="20" value="${E(String(r.name||'').slice(0,20))}" aria-label="새 회원 이름"><button type="button" data-jnew="${u}"${full?' disabled':''}>${full?'새 번호 없음':'새 번호 L'+String(nn).padStart(2,'0')+' 로 승인'}</button></div>`
+ +`<div class="jr"><select data-jsel="${u}" aria-label="연결할 회원">${sel||'<option value="">연결할 회원 없음</option>'}</select><button type="button" data-jlink="${u}"${sel?'':' disabled'}>이 회원에 연결해 승인</button></div>`
+ +(r.st==='wait'?`<div class="jr"><button type="button" class="r" data-jno="${u}">거절</button></div>`:'')+'</div>'}
+function jqDraw(){const on=GOK&&JQ.ok,S=app.S,wait=on?JQ.rows.filter(r=>r.st==='wait'):[],done=on?JQ.rows.filter(r=>r.st!=='wait'):[];
+ const nn=jqNn(),miss=on&&!SRV()&&S?JQ.linked.filter(l=>!l.adm&&!S.members.some(m=>m.id===l.id)):[];
+ const bd=$('jq-badge');if(bd){bd.hidden=!wait.length;bd.textContent=String(wait.length)}
+ $('jq-n').textContent=on?'('+wait.length+'건)':'';
+ $('jq-msg').textContent=!GOK?(JQ.gm||'구글 관리자 로그인이 필요합니다(login.html).'):(JQ.msg||(on&&nn>99&&wait.length?'새 회원 번호(L01~L99)를 다 썼습니다. 관리자에게 알려 주세요.':on&&!wait.length?'대기 중인 신청이 없습니다.':''));
+ const k=JSON.stringify([GOK,on,JQ.rows,JQ.linked,JQ.next,JQ.log,S&&S.members.map(m=>[m.id,m.gno,m.name,m.off]),SRV()]);if(k===JQ.k)return;JQ.k=k;
+ const kp={};document.querySelectorAll('#jqc [data-jname],#jqc [data-jsel]').forEach(e=>{kp[(e.dataset.jname!=null?'n':'s')+(e.dataset.jname!=null?e.dataset.jname:e.dataset.jsel)]=e.value});
+ const sel=jqOpts();
+ $('jq-tb').innerHTML=wait.map(r=>`<tr><td>${E(r.email)}</td><td>${E(r.name)}</td><td>${jqTf(r.at)}</td><td>${jqAct(r,nn,sel)}</td></tr>`).join('');
+ $('jq-done').innerHTML=done.map(r=>`<tr><td>${E(r.email)}</td><td>${r.st==='ok'?'승인 '+E(jqNoOf(r.member))+(r.how==='new'?' (새 번호)':' (연결)'):'거절'}</td><td>${jqTf(r.done_at)}</td><td>${r.st==='no'?jqAct(r,nn,sel):''}</td></tr>`).join('');
+ const AL={ok_new:'새 번호로 승인',ok_link:'기존 회원에 연결해 승인',no:'거절'};
+ $('jq-log').innerHTML=(on?JQ.log:[]).map(l=>`<tr><td>${jqTf(l.at)}</td><td>${E(AL[l.act]||l.act)}</td><td>${l.member?E(jqNoOf(l.member)):'—'}</td><td>${E(l.hint||'')}</td><td>${E(l.by||'')}</td></tr>`).join('');
+ document.querySelectorAll('#jqc [data-jname],#jqc [data-jsel]').forEach(e=>{const v=kp[(e.dataset.jname!=null?'n':'s')+(e.dataset.jname!=null?e.dataset.jname:e.dataset.jsel)];if(v!=null&&(e.dataset.jname!=null||[...e.options].some(o=>o.value===v)))e.value=v});
+ const mb=$('jq-miss');mb.hidden=!miss.length;
+ mb.innerHTML=miss.map(l=>{const id=l.id,g=l.no||jqNoOf(id),ok=id>1000&&id<1100;
+  return `<div>서버엔 연결됐지만 이 브라우저 장부에 없는 회원: <b>${E(g)}</b> ${E(l.name||'')} (${E(l.email||'')}) `+(ok?`<button type="button" class="g" data-jmiss="${id}" style="padding:3px 8px;font-size:13px">넣기</button>`:'— 옛 번호입니다. 장부를 가진 브라우저를 확인하세요.')+'</div>'}).join('')}
+async function jqLoad(){if(!GOK||JQ.busy)return;JQ.busy=true;
+ try{if(typeof LuxSrv.admJoinList!=='function')throw{code:'404'};const j=await LuxSrv.admJoinList(true);JQ.rows=Array.isArray(j.rows)?j.rows:[];JQ.linked=Array.isArray(j.linked)?j.linked:[];JQ.next=Number(j.next_gno)||1;JQ.log=Array.isArray(j.log)?j.log:[];JQ.msg='';JQ.ok=true}
+ catch(e){if(cd(e)==='404'){JQ.rows=[];JQ.linked=[];JQ.log=[];JQ.ok=false;JQ.msg=JN}else JQ.msg=jqErr(e)}
+ finally{JQ.busy=false;JQ.at=Date.now()}
+ jqDraw();if(app.S)draw()}
+/* 각 단추는 확인 창 한 번. 서버가 거절하면 글로 안내하고, 장부에는 서버가 승인한 뒤에만 넣는다 */
+let jqAct1=false;
+$('jqc').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.disabled||jqAct1||!GOK)return;const d=b.dataset;
+ if(b.id==='jq-re'){jqLoad();return}
+ const box=b.closest('.jqa'),r=d.jnew||d.jlink||d.jno?JQ.rows.find(x=>x.uid===(d.jnew||d.jlink||d.jno)):null;
+ const push=async(nn,name,ok,amt)=>{try{const row=LuxSrv.memberRow(nn,name);return await runK(s=>{if(!s.members.some(x=>x.id===row.id||x.gno===row.gno))s.members.push(row);
+  /* 서버가 기본 코인을 줬으면(답 lux) 이 브라우저 장부에도 엔진 credit 으로 같은 한 줄. 이미 있으면 다시 넣지 않음 */
+  if(amt>0&&!s.lux.tx.some(t=>t.to===row.id&&t.kind==='in'&&t.memo==='시험용 지급'))Lux.credit(s,row.id,amt,'시험용 지급')},ok)}catch(x){return false}};
+ jqAct1=true;
+ try{
+  if(d.jnew&&r){const nn=jqNn();if(nn>99)return;const g='L'+String(nn).padStart(2,'0'),name=String(box.querySelector('[data-jname]').value||'').trim().slice(0,20);
+   if(!confirm(`${r.email}\n새 회원 번호 ${g} (${name||g}) 로 승인합니다.\n`+(SRV()?'서버 장부에 회원 한 줄을 더합니다(다른 자료는 그대로).':'서버 장부와 이 브라우저 장부에 회원 한 줄을 더합니다(다른 자료는 그대로).')+'\n기본 코인 10,000 LUX 를 한 번 받습니다(같은 구글 계정이 다시 승인돼도 또 받지 않음).\n옛 번호 L001~ 과는 다른 회원입니다.\n계속하시겠습니까?'))return;
+   let j=null;try{j=await LuxSrv.admJoinOk(r.uid,nn,true,name)}catch(x){toast(jqErr(x))}
+   if(j){const nm=(j.name&&String(j.name))||name,amt=Number(j.lux)||0,lx=j.lux==null?'':amt>0?' 기본 코인 '+amt.toLocaleString()+' LUX 지급.':' (이 구글 계정은 기본 코인을 이미 받아 이번엔 0)';
+    if(SRV()){toast(g+' 로 승인했습니다. 서버 장부에 이미 들어갔습니다.'+lx);try{if(app.refresh)app.refresh(true)}catch(x){}}
+    else if(!await push(nn,nm,g+' 를 승인했습니다.'+lx,amt))toast('서버에는 '+g+' 로 승인했지만 이 브라우저 장부에 넣지 못했습니다. 아래 [넣기]를 눌러 주세요.')}}
+  else if(d.jlink&&r){const mid=Number(box.querySelector('[data-jsel]').value),m=app.S&&app.S.members.find(x=>x.id===mid);if(!m){toast('연결할 회원을 고르세요.');return}
+   if(!confirm(`${r.email}\n기존 회원 ${LN(m)} ${m.name} 에 연결해 승인합니다.\n장부는 바꾸지 않습니다.\n계속하시겠습니까?`))return;
+   try{await LuxSrv.admJoinOk(r.uid,mid,false,null);toast(LN(m)+' 에 연결해 승인했습니다.')}catch(x){toast(jqErr(x))}}
+  else if(d.jno&&r){if(!confirm(`${r.email}\n승인 신청을 거절합니다.\n나중에 처리 기록에서 다시 승인할 수 있습니다.\n계속하시겠습니까?`))return;
+   try{await LuxSrv.admJoinNo(r.uid);toast('거절했습니다.')}catch(x){toast(jqErr(x))}}
+  else if(d.jmiss&&!SRV()){const l=JQ.linked.find(x=>x.id===Number(d.jmiss)),nn=l?l.id-1000:0;if(!l||nn<1||nn>99)return;const g='L'+String(nn).padStart(2,'0');
+   if(!confirm(`${l.email||''}\n서버에 연결된 회원 ${g} (${l.name||g}) 을 이 브라우저 장부에 넣습니다.\n다른 자료는 그대로입니다.\n계속하시겠습니까?`))return;
+   if(await push(nn,l.name||'',g+' 를 이 브라우저 장부에 넣었습니다.')){}else toast('이 브라우저 장부에 넣지 못했습니다.')}
+  else return;
+ }finally{jqAct1=false}
+ JQ.busy=false;await jqLoad()});
+setInterval(()=>{if(GOK&&!document.hidden&&!$('jqc').closest('.msec').hidden)jqLoad()},60000);
 /* 자동매매 설정 다시 보내기: rpc lux_adm_fauto */
 $('srv-fa').onclick=async()=>{if(!GOK)return;
  let fa=null;try{fa=JSON.parse(localStorage.getItem('lux_fauto')||'null')}catch{}
@@ -492,7 +570,7 @@ $('srv-fa').onclick=async()=>{if(!GOK)return;
  toast('자동매매 설정 보내는 중…');
  const j=await admRpc('lux_adm_fauto',{p_rows:[fa]});
  if(j.ok===false)toast(aerr(j.code));
- else toast('자동매매 설정을 서버에 적었습니다 ('+Lux.code(fa.who)+' · '+fa.p+' · '+(fa.on?'켜짐':'꺼짐')+').')};
+ else toast('자동매매 설정을 서버에 적었습니다 ('+LNO(app.S,fa.who)+' · '+fa.p+' · '+(fa.on?'켜짐':'꺼짐')+').')};
 $('srv-start').onclick=async()=>{if(!GOK)return;
  const S=app.S;if(!S)return toast('이 브라우저 장부를 아직 읽지 못했습니다.');
  toast('섀도 시작 중…');
@@ -661,7 +739,7 @@ $('swy').onclick=async()=>{if(swBusy)return;swBusy=true;$('swy').disabled=true;c
 /* ---- 올리기 건수표: 회원별 LUX·현물·선물 잔액·봇 수와 장부 줄 수. 값만 비교하고 비밀은 다루지 않는다 ---- */
 const CNTC=[['lux','LUX'],['su','현물 USDT'],['sb','현물 BTC'],['fu','선물 USDT'],['bo','봇(운영)'],['ba','봇(전체)']],CNTT=[['mem','회원'],['led','ex.led'],['bt','ex.bt'],['pos','ex.pos'],['conv','ex.conv'],['tx','lux.tx']];
 function cntOf(S){const ex=S.ex||{},A=ex.bots||[],mem={};
- for(const m of S.members||[]){const bs=A.filter(b=>b.who===m.id);mem[m.id]={code:m.code,lux:Lux.bal(S,m.id),su:Lux.exBal(S,m.id,'spot','tUSDT'),sb:Lux.exBal(S,m.id,'spot','tBTC'),fu:Lux.exBal(S,m.id,'fut','tUSDT'),bo:bs.filter(b=>b.st!=='closed').length,ba:bs.length}}
+ for(const m of S.members||[]){const bs=A.filter(b=>b.who===m.id);mem[m.id]={code:LN(m),lux:Lux.bal(S,m.id),su:Lux.exBal(S,m.id,'spot','tUSDT'),sb:Lux.exBal(S,m.id,'spot','tBTC'),fu:Lux.exBal(S,m.id,'fut','tUSDT'),bo:bs.filter(b=>b.st!=='closed').length,ba:bs.length}}
  return{mem,T:{mem:(S.members||[]).length,led:(ex.led||[]).length,bt:(ex.bt||[]).length,pos:(ex.pos||[]).length,conv:(ex.conv||[]).length,tx:((S.lux||{}).tx||[]).length}}}
 const cntV=(k,v)=>v==null?'—':k==='su'||k==='fu'?Lux.fmt('tUSDT',v):k==='sb'?Lux.fmt('tBTC',v):N(v);
 function cntText(c){return '건수 확인(이 브라우저 장부)\n'+CNTT.map(([k,l])=>l+' '+c.T[k]).join(' · ')+'\n'+Object.values(c.mem).map(m=>m.code+' · '+CNTC.map(([k,l])=>l+' '+cntV(k,m[k])).join(' · ')).join('\n')}
@@ -678,6 +756,9 @@ function cntShow(a,b,why){const r=cntCmp(a,b),el=$('r1-cnt');let res,col;
  el.hidden=false;el.innerHTML=`<div id="r1-cnt-res" style="font-weight:700;color:${col}">${E(res)}</div>`+r.html;return r1Cnt}
 $('r1-b').onclick=async()=>{if(r1Busy||!GOK)return;if(SRV())return toast(BLK);if(LuxSrv.mode().on)return toast('스위치가 켜져 있으면 올릴 수 없습니다. 먼저 끄세요.');
  const S=app.S;if(!S)return toast('이 브라우저 장부를 아직 읽지 못했습니다.');
+ /* G7: 구글로 연결된 회원이 이 브라우저 장부에 없으면 올리지 않는다(서버 장부에서 그 회원이 사라진다). 목록 함수가 없거나 못 읽으면 지금처럼 진행 */
+ try{const q=await LuxSrv.admJoinList(false);const ms=(q&&Array.isArray(q.linked)?q.linked:[]).filter(l=>!l.adm&&!S.members.some(m=>m.id===l.id));
+  if(ms.length)return toast('구글로 연결된 '+ms.map(l=>l.no||jqNoOf(l.id)).join(', ')+' 이 이 브라우저 장부에 없습니다. [회원·지갑] → 승인 대기 칸의 [넣기]를 먼저 하세요.')}catch(x){}
  r1Busy=true;drawSw();
  try{const cur=await LuxSrv.admGet(false);if(!cur||cur.ok===false)throw cur||{code:'http'};
   const kb=Math.round(JSON.stringify(S).length/1024),np=((S.ex&&S.ex.pos)||[]).filter(p=>p.st==='open').length;let force=false,ver=null;const c0=cntOf(S);r1Cnt=null;
@@ -744,7 +825,7 @@ $('lk-f').onsubmit=async e=>{e.preventDefault();if(!GOK)return;const em=String($
  if(!em||!Number.isInteger(mid)||mid<=0)return toast('메일과 회원을 고르세요.');
  $('lk-msg').textContent='연결 중…';const j=await admRpc('lux_adm_link',{p_email:em,p_member:mid});
  if(j.ok===false)$('lk-msg').textContent=({no_user:'그 메일로 구글 로그인한 기록이 없습니다. 회원이 먼저 한 번 로그인해야 합니다.',member:'없는 회원 번호입니다.'})[j.code]||aerr(j.code);
- else{$('lk-msg').textContent='연결했습니다 ('+Lux.code(mid)+').';$('lk-e').value=''}};
+ else{$('lk-msg').textContent='연결했습니다 ('+LNO(app.S,mid)+').';$('lk-e').value=''}};
 drawSw();swRead();setInterval(()=>{if(!document.hidden)swRead()},10000);setInterval(()=>{if(!document.hidden){const m=LuxSrv.mode();if(!m.on&&Math.max(ms(m.okAt),offUntil)>Date.now())drawSw()}},1000);
 if(typeof LuxAuth!=='undefined'&&LuxAuth.session&&LuxAuth.session())LuxAuth.me().then(gaStat).catch(()=>gaStat(null));else gaStat(null);
 $('cmp-go').onclick=async()=>{if(cmpBusy)return;cmpBusy=true;$('cmp-sum').textContent='대조 중…';$('cmp-sum').style.color='';
@@ -755,7 +836,7 @@ $('cmp-go').onclick=async()=>{if(cmpBusy)return;cmpBusy=true;$('cmp-sum').textCo
   if(typeof LuxAuth==='undefined'||!LuxAuth.session||!LuxAuth.session())throw new Error('구글 관리자 로그인이 필요합니다(로그인 화면의 [Google로 로그인]).');
   const j=await LuxSrv.cmpData(since,who);
   const r=LuxCmp.compare({bDec:LuxFLog.rows(),sDec:j.dec,bSig:LuxSigLog.rows(),sSig:j.sig,Sig:LuxSig});
-  const meta={who:Lux.code(who),runner:j.runner_last,at:Date.now()};cmpShow(r,meta);
+  const meta={who:LNO(app.S,who),runner:j.runner_last,at:Date.now()};cmpShow(r,meta);
   try{localStorage.setItem(CMPK,JSON.stringify({at:meta.at,who,rate:r.rate,n:r.n}))}catch{}
  }catch(e){$('cmp-sum').textContent='대조하지 못했습니다';$('cmp-sum').style.color='#f6465d';$('cmp-line').textContent=e.name==='AbortError'?'시간 초과':e.message}
  finally{cmpBusy=false}};
@@ -794,6 +875,7 @@ setInterval(()=>{if(!document.hidden&&!document.querySelector('.msec[data-sec="s
   var sec=SECS.indexOf(h)>=0?h:'member';
   if(sec==='work'&&!WS.busy&&Date.now()-WS.at>5000)wsLoad();
   if(sec==='server'&&!hlBusy&&Date.now()-hlAt>5000)hlLoad();
+  if(sec==='member'&&GOK&&Date.now()-JQ.at>5000)jqLoad();
   document.querySelectorAll('.msec').forEach(function(el){el.hidden=el.dataset.sec!==sec});
   document.querySelectorAll('#admenu button').forEach(function(b){var on=b.dataset.sec===sec;b.classList.toggle('act',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  }

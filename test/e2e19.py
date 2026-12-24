@@ -76,6 +76,9 @@ def atr14(C):
     for i,d in enumerate(C):
         pc=C[i-1]['close'] if i else d['open'];tr=max(d['high']-d['low'],abs(d['high']-pc),abs(d['low']-pc));a=tr if a is None else (a*13+tr)/14;o.append(a)
     return o
+def fa_off(M):   # [끄기]: 포지션이 열려 있으면 [끄기만]/[끄고 청산]을 묻는다(12-24) → [끄기만]
+    M.click('#fa-on');M.wait_for_timeout(300)
+    if M.is_visible('#fa-offask'):M.click('#fa-off1')
 with sync_playwright() as p:
     HEADLESS=os.environ.get('HEADED')!='1'
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'],headless=HEADLESS)
@@ -91,7 +94,7 @@ with sync_playwright() as p:
     admhelp.enter(A,U);A.wait_for_selector('#ml tr');A.wait_for_function("document.querySelector('#fmax').value!==''")
     A.evaluate("app.run(s=>{Lux.setCfg(s,{dayMaxLux:0});Lux.botSwitch(s,true);Lux.credit(s,1,2000000,'시험')},'')")
     A.wait_for_function("app.S.ex.cfg.botOn===true&&Lux.bal(app.S,1)>=2000000")
-    M=cx.new_page();M.on('pageerror',lambda e:errs.append('member:'+str(e)))
+    M=cx.new_page();M.on('pageerror',lambda e:errs.append('member:'+str(e)));M.on('dialog',lambda d:d.accept())   # [청산] 확인 창(12-24)은 확인
     M.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
     M.goto(U+'login.html');M.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");M.goto(U+'main.html')
     M.wait_for_function("app.S&&app.S.ex")
@@ -348,7 +351,7 @@ with sync_playwright() as p:
     M.click('[data-tab=auto]');M.fill('#fa-mg','100');M.fill('#fa-lev','10');M.click('#fa-on');M.wait_for_function("JSON.parse(localStorage.getItem('lux_fauto')).on===true",timeout=10000)
     M.click('[data-tab=semi]');M.wait_for_function("document.querySelector('#sm-go').disabled&&document.querySelector('#sm-why').innerText.includes('자동매매가 켜져')",timeout=10000)
     ok(True,'자동매매가 켜져 있으면 흐림 · 까닭: '+M.inner_text('#sm-why'))
-    M.click('[data-tab=auto]');M.click('#fa-on');M.wait_for_function("JSON.parse(localStorage.getItem('lux_fauto')).on===false",timeout=10000)
+    M.click('[data-tab=auto]');fa_off(M);M.wait_for_function("JSON.parse(localStorage.getItem('lux_fauto')).on===false",timeout=10000)
     M.wait_for_function("(app.S.ex.pos||[]).filter(p=>p.st==='open').length>=0")
     if M.evaluate("(app.S.ex.pos||[]).some(p=>p.st==='open')"):
         M.click('[data-tab=order]');M.wait_for_selector('#o-close');M.click('#o-close');M.wait_for_function("(app.S.ex.pos||[]).filter(p=>p.st==='open').length===0",timeout=15000)

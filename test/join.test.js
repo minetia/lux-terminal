@@ -66,7 +66,7 @@ const UID='11111111-2222-3333-4444-555555555555';
  await T('404',async()=>{S.reset();const f=REC(404,{message:'x'});const e=await THROWS(S.join(f),'404');ok(!!e&&/아직 반영/.test(e.message),'404 → code "404" + 문구');
   const e2=await THROWS(S.join(f),'404');ok(!!e2&&f.n===1,'같은 페이지에서 404 뒤에는 다시 부르지 않음(요청 '+f.n+'번)');
   const g=REC(404,{});ok(!!(await THROWS(S.admJoinList(false,g),'404')),'admJoinList 404 도 code 404');ok(!!(await THROWS(S.admJoinOk(UID,1,true,'x',REC(404,{})),'404')),'admJoinOk 404');ok(!!(await THROWS(S.admJoinNo(UID,REC(404,{})),'404')),'admJoinNo 404');S.reset()});
- const MSG={id_used:/이미 있습니다/,done:/이미 승인/,no_req:/찾지 못/,no_ledger:/장부/,full:/가득/,provider:/구글 계정으로만/,bad_no:/L01~L99/,no_full:/다 썼습니다/,taken:/이미 다른 계정/,linked:/이미 다른 회원/,adm_row:/관리자 연결/,no_member:/그런 회원이 없/};
+ const MSG={id_used:/이미 있습니다/,done:/이미 승인/,no_req:/찾지 못/,no_ledger:/장부/,full:/가득/,provider:/구글 계정으로만/,bad_no:/L01~L99/,no_full:/다 썼습니다/,taken:/이미 다른 계정/,linked:/이미 다른 회원/,adm_row:/관리자 연결/,no_member:/그런 회원이 없/,corp_low:/회사 지갑 LUX가 모자라/,member_off:/정지된 회원에는/};
  for(const[c,re] of Object.entries(MSG))await T('오류 '+c,async()=>{S.reset();const f=REC(200,{ok:false,err:c});const e=await THROWS(S.admJoinOk(UID,1,true,'x',f),c);ok(!!e&&re.test(e.message)&&re.test(S.err(c)),'ok:false err='+c+' → code 그대로 + 문구 '+(e&&e.message))});
  await T('http 오류',async()=>{S.reset();const e=await THROWS(S.join(REC(500,{})),'http');ok(!!e,'500 → code http');
   const e2=await THROWS(S.join(async()=>{throw new TypeError('Failed to fetch')}),'net');ok(!!e2,'끊김 → code net')});

@@ -90,7 +90,7 @@ with sync_playwright() as p:
     A.wait_for_function("app.S.ex.cfg.botOn===true",timeout=15000)
     admhelp.runk_def(A);A.evaluate("runK(s=>Lux.credit(s,1,2000000,'시험'),'')")   # 단추 없음: 회원에게 LUX 넣기
     A.wait_for_function("Lux.bal(app.S,1)>=2000000",timeout=15000)
-    M=cx.new_page();M.on('pageerror',lambda e:errs.append('member:'+str(e)))
+    M=cx.new_page();M.on('pageerror',lambda e:errs.append('member:'+str(e)));M.on('dialog',lambda d:d.accept())   # [청산] 확인 창(12-24)은 확인
     M.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
     M.goto(U+'login.html');M.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");M.goto(U+'main.html')
     M.wait_for_function("app.S&&app.S.ex")
@@ -206,7 +206,8 @@ with sync_playwright() as p:
     ok(M.evaluate("app.S.ex.pos.filter(p=>p.st==='open'&&p.id==%d).length"%mid)==1,'3c: 켠 채 신호가 돌아도 손으로 연 포지션이 그대로 열려 있다')
     ok('손으로 연 포지션이 있어 자동매매가 건드리지 않아요' in M.inner_text('#fa-sigtx') and '직접 청산하시면 다음 신호부터' in M.inner_text('#fa-sigtx'),'3c: 마지막 신호 칸: '+M.inner_text('#fa-sigtx').strip().replace('\n',' / '))
     ok('신호 반전으로 닫힐 수' not in M.inner_text('#pane-fauto'),'3c: "손으로 연 포지션도 신호 반전으로 닫힐 수" 안내가 없다')
-    M.click('#fa-on');M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'");SIGBARS['on']=False
+    M.click('#fa-on');M.wait_for_selector('#fa-offask',state='visible');M.click('#fa-off1')   # 포지션이 열려 있으면 [끄기만]/[끄고 청산]을 묻는다(12-24)
+    M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'");SIGBARS['on']=False
     M.click('#tabs [data-tab=order]');M.click('#o-close');M.wait_for_function("(app.S.ex.pos||[]).filter(p=>p.st==='open').length===0",timeout=15000)
     # ---------- 4. 자동 상세: 거래 이력 · 프리셋 설정값 ----------
     admhelp.runk_def(M)   # 단추 없음: 자동 롱·숏 한 쌍(신호 반전 기록)

@@ -104,7 +104,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(**EXT);errs=[]
     F=Fake();F.on=True;F.pos=[]
     cx=b.new_context(viewport={'width':1280,'height':900},locale='ko-KR');install(cx,F)
-    M=enter(cx,errs)
+    M=enter(cx,errs);M.on('dialog',lambda d:d.accept())   # [청산] 확인 창(12-24)은 확인
     M.wait_for_selector('#sv-band #sv-bal',timeout=20000)
     ok(M.inner_text('#o-nopos')=='열린 포지션이 없습니다.' and M.is_visible('#o-in'),'서버에 열린 포지션이 없으면 입력 칸이 보임')
     # ---- 1. 롱 진입 → 명령 ----

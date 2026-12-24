@@ -57,7 +57,12 @@ const filt = (S0, mid) => { const o = cp(S0); o.pin = { [mid]: true }; o.members
   o.ex.bots = (S0.ex.bots || []).filter(b => b.who === mid); o.ex.bt = []; o.ex.led = S0.ex.led.filter(e => e.who === mid);
   o.ex.pos = (S0.ex.pos || []).filter(p => p.who === mid); o.ex.conv = (S0.ex.conv || []).filter(x => x.who === mid); return o };
 const E = filt(S, 1001); const NOM = cp(E); NOM.members = [];
-console.log(JSON.stringify({ FULL: S, SRV: E, SRVNO: NOM, seedLed: cp(L.seed().ex.led) }));
+// 12-24: 승인 SQL 이 하는 그대로(회원 한 줄 + 회사→회원 10,000 LUX 시험용 지급) 만든 서버 장부
+const S2 = L.seed(); S2.members.push(mr(1, '새 회원')); L.credit(S2, 1001, 10000, '시험용 지급');
+if (!L.check(S2)) throw new Error('지급 장부 check 실패');
+const B0 = L.seed().members.map(m => L.bal(L.seed(), m.id)), B2 = S2.members.filter(m => m.id < 1000).map(m => L.bal(S2, m.id));
+if (JSON.stringify(B0) !== JSON.stringify(B2)) throw new Error('기존 회원 잔액이 바뀜');
+console.log(JSON.stringify({ FULL: S, SRV: E, SRVNO: NOM, GRANT: filt(S2, 1001), seedLed: cp(L.seed().ex.led) }));
 """ % {'root': json.dumps(ROOT.replace('\\', '/'))}
 G = json.loads(subprocess.run(['node', '-'], input=GEN, capture_output=True, text=True, encoding='utf-8', check=True).stdout)
 
@@ -125,7 +130,7 @@ def handler(route):
         sig = 'sig-' + ST.get('srv', 'x')
         if body.get('p_sig') == sig:
             return J({'ok': True, 'same': True, 'sig': sig, 'ver': 3, 'at': now_iso()})
-        return J({'ok': True, 'same': False, 'sig': sig, 'ver': 3, 'at': now_iso(), 'member': 1001, 'adm': False, 's': G['SRV'] if ST['srv'] == 'full' else G['SRVNO']})
+        return J({'ok': True, 'same': False, 'sig': sig, 'ver': 3, 'at': now_iso(), 'member': 1001, 'adm': False, 's': G['SRV'] if ST['srv'] == 'full' else G['GRANT'] if ST['srv'] == 'grant' else G['SRVNO']})
     return J({'message': 'fake'}, 404)
 
 
@@ -342,6 +347,14 @@ with sync_playwright() as p:
             ck(not went and '맞지 않습니다' in err, '코드 로그인: L002 틀린 비밀번호는 그대로 거부 (%s): %s' % (tag, err))
             went, err = code_try(P, 'L002', '0000')
             ck(went, '코드 로그인: L002 + 0000 은 그대로 들어감 (%s)' % tag)
+            # 꺼진 회원(off:true)은 코드로 못 들어감 (12-24 주군: L002~L005 끄기)
+            P.evaluate("()=>{const S=JSON.parse(localStorage.getItem('lux_terminal_v1'));S.members.find(m=>m.id===3).off=true;localStorage.setItem('lux_terminal_v1',JSON.stringify(S))}")
+            went, err = code_try(P, 'L003', '0000')
+            ck(not went and '정지' in err and P.evaluate("()=>sessionStorage.getItem('lux_login')") is None, '코드 로그인: 꺼진 L003 은 거부 (%s): %s' % (tag, err))
+            went, err = code_try(P, 'L003', '1111')
+            ck(not went and '정지' in err, '코드 로그인: 꺼진 L003 은 틀린 비밀번호여도 같은 "정지" 안내 (%s): %s' % (tag, err))
+            went, err = code_try(P, 'L002', '0000')
+            ck(went, '코드 로그인: 꺼지지 않은 L002 는 그대로 들어감 (%s)' % tag)
             # 0000 초기화
             P.evaluate("()=>sessionStorage.removeItem('lux_login')")
             P.goto(U + 'login.html')
@@ -380,6 +393,27 @@ with sync_playwright() as p:
         w = P.inner_text('#who') if P.query_selector('#who') else ''
         print('  (조사) 서버 장부 모드 + 서버 장부에 자기 번호가 없을 때: 주소=%s · 머리글=%r · 화면 오류=%s' % (P.url.rsplit('/', 1)[-1], w, P.errs[:1]), flush=True)
         ck(P.evaluate("()=>location.pathname.endsWith('main.html')") and w.startswith('L1001'), '서버 장부 모드: 장부에 자기 번호가 없으면 지금 동작 그대로(내부 번호 L1001 로 보이고 나가지 않음)')
+        cx.close()
+        # 승인 직후 새 회원(L01) 화면: 서버 장부의 기본 코인 10,000 LUX 가 보임
+        ST['srv'] = 'grant'
+        cx, P = ctx(b, me='m1001', srvmode=True)
+        P.goto(U + 'wallet.html')
+        P.wait_for_function("()=>{const w=document.getElementById('who');return !!w&&w.textContent.trim().length>0}", timeout=10000)
+        P.wait_for_timeout(800)
+        bal = P.evaluate("()=>Lux.bal(app.S,1001)")
+        body = P.inner_text('body')
+        ck(bal == 10000 and '10,000' in body and P.inner_text('#who').startswith('L01'), '지급 뒤 새 회원 L01 지갑 화면: 10,000 LUX 보임 (bal=%s)' % bal)
+        ck(P.evaluate("()=>localStorage.getItem('lux_terminal_v1')") is None, '지급 뒤 화면: 브라우저 장부에 쓰지 않음(서버 장부 모드)')
+        ck(not P.errs, '지급 뒤 화면 오류 없음 %s' % P.errs)
+        P.screenshot(path=os.path.join(SHOTS, 'join_grant_wallet_pc.png'), full_page=True)
+        cx.close()
+        cx, P = ctx(b, 390, 844, me='m1001', srvmode=True)
+        P.goto(U + 'wallet.html')
+        P.wait_for_function("()=>{const w=document.getElementById('who');return !!w&&w.textContent.trim().length>0}", timeout=10000)
+        P.wait_for_timeout(800)
+        ck('10,000' in P.inner_text('body') and P.evaluate("()=>document.documentElement.scrollWidth<=innerWidth+1"), '지급 뒤 휴대폰 지갑: 10,000 LUX 보임, 가로 넘침 없음')
+        P.screenshot(path=os.path.join(SHOTS, 'join_grant_wallet_phone.png'), full_page=True)
+        ALLERR += P.errs
         ST.pop('srv', None)
         cx.close()
     except Exception as e:

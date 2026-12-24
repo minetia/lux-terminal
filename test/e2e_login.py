@@ -1,4 +1,4 @@
-import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import luxskip
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import luxskip;import admhelp
 """로그인 e2e (12-23): 관리자 회원(L001)은 회원 코드로 절대 못 들어감(비밀번호가 맞아도, 소문자도) · 0000 초기화 칸도 관리자는 거부
    · 일반 회원(L002~)은 그대로 코드 로그인·초기화 · 관리자 복구 코드 칸·발급 없음 · 옛 복구 코드 흔적 지움"""
 from playwright.sync_api import sync_playwright
@@ -26,6 +26,7 @@ pin=lambda P,i:P.evaluate("i=>{const S=JSON.parse(localStorage.getItem('lux_term
 with sync_playwright() as p:
     b=launch(p)
     cx=b.new_context(viewport={'width':1000,'height':800},locale='ko-KR')
+    admhelp.no_server(cx)   # 진짜 Supabase 대신 '스위치 꺼짐' 가짜 답(실제 서버 상태에 따라 시험이 갈리지 않게)
     P=cx.new_page()
 
     # 1. 관리자 L001: 처음 상태(0000)라도 코드로 못 들어감, 소문자도

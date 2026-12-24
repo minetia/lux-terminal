@@ -31,7 +31,7 @@
 </aside></div></main>
 <dialog id="dlg"><p id="dm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="dn" type="button">취소</button><button id="dy" type="button">확인</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=7c703420"></script><script src="lux_ui.js?v=16c2fc33"></script><script src="lux_bot_run.js?v=444030a8"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=58bab2af"></script><script src="lux_merge.js?v=4dcc01b2"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=d0746e54"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=7c703420"></script><script src="lux_ui.js?v=16c2fc33"></script><script src="lux_bot_run.js?v=444030a8"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=7a54a152"></script><script src="lux_merge.js?v=4dcc01b2"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=d0746e54"></script>
 <script>
 const{$,E,N,toast}=LuxUI;
 /* 차트 위 선물 표시: lux_chart.js 는 현물 체결 ▲▼와 봇 선만 그린다. 선물 표시는 lux_chart.js 가 내주는 공개 길(LuxChart.futPane · LuxChart.futMarks)로
@@ -289,6 +289,10 @@ async function ordEnter(side){let o;try{o=ordSpec()}catch(x){return toast(x.mess
  if(srvM){if(!Number.isInteger(o.lev)||o.lev<1)return toast('레버리지는 1 이상의 정수로 입력하세요.');await svSend('open',{side,margin:o.margin,lev:o.lev,tpPct:o.tpPct,slPct:o.slPct,feeBp:o.feeBp==null?null:o.feeBp});return}
  if(!(await judge()))return toast(judgeMsg());const tk=tkNow(),me=cur[1];
  await app.run(s=>Lux.futOpen(s,me,side,o,tk),(side>0?'롱':'숏')+' 포지션을 열었습니다.');render()}
+/* 청산 직전 확인: 방향·진입가·지금 가격·예상 손익. 자동매매가 켜져 있으면 다시 들어갈 수 있음을 알린다 */
+function closeAsk(){const v=Lux.futView(FS(),cur[1],pxNow()),q=v.pos;if(!q){toast('열린 포지션이 없습니다.');return false}
+ const px=pxNow();return confirm(`지금 포지션을 청산할까요?\n\n방향: ${q.side>0?'롱':'숏'} ${q.lev}배\n진입가: ${Lux.fmt('tUSDT',q.ep)}\n지금 가격: ${px>0?Lux.fmt('tUSDT',px):'시세 없음'}\n예상 손익: ${v.hasPx?SG2(v.up):'시세 없음'} (수수료 전 · 체결 때 달라질 수 있어요)`+(faOn()?'\n\n자동매매가 켜져 있어요. 다음 신호에 다시 들어갈 수 있어요.':''))}
+async function closeGo(){if(srvM&&svWaiting('close'))return toast('이미 보낸 명령이 처리되기를 기다리는 중입니다.');if(!closeAsk())return;await ordClose()}
 async function ordClose(){if(srvM){await svSend('close',{});return}
  if(!(await judge()))return toast(judgeMsg());const tk=tkNow(),me=cur[1];await app.run(s=>Lux.futClose(s,me,'수동 청산',tk&&tk.px,tk),'청산했습니다.');render()}
 /* ---- [선물] [자동매매] · [자동 상세]: btc-pon식 신호 자동매매(모의). 프리셋은 LuxSig.PRESETS, 판정은 Lux.futSig ---- */
@@ -340,6 +344,8 @@ function faHtml(){
  <div class="dn ord-note" id="fa-levnote" hidden></div>
  <div class="mut ord-note" id="fa-desc"></div><div class="mut ord-note" id="fa-predesc" style="margin-top:4px;border-left:3px solid #c5ccd8;padding-left:8px"></div><div class="dn ord-note" id="fa-err" hidden></div>
  <div class="row ord-b"><button type="button" id="fa-on" class="full">켜기</button></div>
+ <div class="mut ord-note" id="fa-offnote" hidden>끄기는 새 진입만 멈춰요. 열린 포지션은 남고, 신호 청산도 멈춰요. 강제청산·익절·손절은 계속 봐요.</div>
+ <div class="ord-pos" id="fa-offask" hidden><div class="ord-ph"><b>열린 포지션이 있어요</b></div><div class="mut ord-note">끄기만 하면 포지션은 그대로 남아요.</div><div class="row ord-b"><button type="button" id="fa-off1" class="full">끄기만</button><button type="button" id="fa-off2" class="full r">끄고 청산</button></div><div class="row ord-b"><button type="button" id="fa-off0" class="full g">취소</button></div></div>
  <div id="fa-pos"></div><div id="fa-sig"></div>
  ${failRows?`<details class="mut" style="margin-top:8px"><summary style="cursor:pointer;font-size:13px;color:var(--mu)">시험 기록 (불통·미시험 프리셋, ${failKeys.length}개)</summary><div style="margin-top:6px;font-size:13px">${failRows}</div></details>`:''}
  <div class="mut ord-lim">${FLIM} 자동매매는 자기가 연 포지션만 청산·관리합니다. 손으로 연 포지션이 있으면 건드리지 않고 새로 열지도 않습니다. 직접 청산하면 다음 신호부터 자동으로 들어갑니다. 손으로 연 포지션의 강제청산·익절·손절은 자동매매와 상관없이 계속 판정합니다.</div>`}
@@ -351,7 +357,7 @@ function renderFa(){if(!fa)return;const S=FS(),id=cur[1],px=pxNow(),p=LuxSig.pre
  $('fa-max').textContent=faMax();{const sl=$('fa-pre');if(sl&&![...sl.options].some(o=>o.value===fa.p)){const pi=PRESET_INFO[fa.p]||{},o=document.createElement('option');o.value=fa.p;o.textContent='지금: '+(pi.name||fa.p)+' · 12개월 시험 '+(/불통/.test(pi.test||'')?'불통':'미시험');sl.prepend(o)}}const f=(i,val)=>{const e=$(i);if(e.value!==val&&document.activeElement!==e)e.value=val;e.disabled=i==='fa-pre'&&!!q};f('fa-pre',fa.p);f('fa-mg',fa.mg);f('fa-lev',fa.lev);f('fa-tp',fa.tp);f('fa-sl',fa.sl);$('fa-slwarn').hidden=!LuxSig.slWarn(faEff(fa.lev),fa.sl);faLevNote();
  /* 선물 잔고 0 경고 */
  {const bw=$('fa-balwarn');if(bw){const zb=v.bal<=0&&!q;bw.hidden=!zb}}
- const bt=$('fa-on');bt.textContent=faOn()?'끄기':'켜기';bt.className='full'+(faOn()?' g':'');
+ const bt=$('fa-on');bt.textContent=faOn()?'끄기':'켜기';bt.className='full'+(faOn()?' g':'');$('fa-offnote').hidden=!faOn();if(!faOn()||!q)$('fa-offask').hidden=true;
  {const sb=$('fa-save');if(srvM){if(!sb){const b=document.createElement('button');b.type='button';b.id='fa-save';b.className='full g';b.textContent='서버에 설정 저장';bt.parentNode.appendChild(b)}else sb.disabled=svWaiting('fauto');bt.disabled=svWaiting('fauto')}else{if(sb)sb.remove();if(bt.disabled)bt.disabled=false}}
  $('fa-desc').textContent=faDesc(p)+(q?' · 포지션이 열려 있는 동안 프리셋은 그대로 둡니다(닫히면 바꿀 수 있어요). 증거금·배율·익절·손절은 지금 바꿔도 다음 진입부터 적용되고, 열린 포지션은 그대로입니다.':faOn()?' · 켜진 채로 바꿀 수 있어요. 바꾼 값은 다음 진입부터 적용됩니다.':'');
  {const pi=PRESET_INFO[fa.p]||{};const bad=pi.test&&pi.test.includes('불통'),ok=pi.test&&pi.test.includes('통과');
@@ -360,7 +366,8 @@ function renderFa(){if(!fa)return;const S=FS(),id=cur[1],px=pxNow(),p=LuxSig.pre
   /* 불통 프리셋 켜짐 경고 */
   const pw=$('fa-ponwarn');if(pw){const warn=!ok&&faOn();pw.hidden=!warn;if(warn)pw.textContent='⚠️ '+(bad?'불통':'미시험')+' 방식으로 도는 중: '+(pi.name||fa.p)+' ('+fa.p+'). btc-pon 12개월 시험을 '+(bad?'통과하지 못한':'아직 받지 않은')+' 전략입니다. 결과를 믿기 전에 확인이 필요합니다.';}}
  setHtml($('fa-pos'),`<div class="ord-pos"><div class="ord-ph"><b>지금 포지션</b><span class="mut">${q?(q.auto?'자동매매':q.semi?'반자동':'수동')+' 진입':''}</span></div>`+(q?`<div class="ord-pg"><div><small>방향</small><b id="fa-side" class="${q.side>0?'up':'dn'}">${q.side>0?'롱':'숏'} ${q.lev}배</b></div><div><small>진입가</small><b id="fa-ep">${Lux.fmt('tUSDT',q.ep)}</b></div>
-  <div><small>미실현손익</small><b id="fa-up" class="${v.hasPx?cls(v.up):''}">${v.hasPx?SG2(v.up):'시세 없음'}</b></div><div><small>청산가</small><b id="fa-liq">${Lux.fmt('tUSDT',q.liq)}</b></div></div>`:'<div class="mut" id="fa-nopos">열린 포지션이 없습니다.</div>')+'</div>');
+  <div><small>미실현손익</small><b id="fa-up" class="${v.hasPx?cls(v.up):''}">${v.hasPx?SG2(v.up):'시세 없음'}</b></div><div><small>청산가</small><b id="fa-liq">${Lux.fmt('tUSDT',q.liq)}</b></div></div>
+  <button type="button" class="full r" id="fa-close"${srvM&&svWaiting('close')?' disabled':''}>청산</button>`:'<div class="mut" id="fa-nopos">열린 포지션이 없습니다.</div>')+'</div>');
  setHtml($('fa-sig'),faSigHtml())}
 function faSigHtml(){const L=faLast,F=FLOG().latestSig(fa.p);let b;
  if(F)b=`${tzf(F.at,tz)} · <b>${ACT[F.act]||E(F.act)}</b>${F.side?` (${F.side>0?'롱':'숏'} 신호${F.age!=null?` · ${F.age}봉 전`:''})`:''} · 신호 봉 ${tzf(F.bar*1000,tz)}<br>${E(F.why||'')}${F.note?` <span class="mut">(${E(F.note)})</span>`:''}`
@@ -561,8 +568,11 @@ document.addEventListener('click',e=>{if(!mode)return;const t=e.target;
  const sb=t.closest('[data-seg]');if(sb){seg=sb.dataset.seg;svk(SG_KEY,seg);applyView();render();return}
  if(t.closest('#fa-save')){if(fa)faSrv(faOn());return}
  if(t.closest('#sm-go')){semiEnter();return}
- if(t.closest('#o-long'))ordEnter(1);else if(t.closest('#o-short'))ordEnter(-1);else if(t.closest('#o-close'))ordClose();
- else if(t.closest('#fa-on')){if(!fa)return;if(srvM){faSrv(!faOn());return}$('fa-err').hidden=true;if(!fa.on){try{faCfg()}catch(x){$('fa-err').textContent=x.message;$('fa-err').hidden=false;return}}
+ if(t.closest('#o-long'))ordEnter(1);else if(t.closest('#o-short'))ordEnter(-1);else if(t.closest('#o-close')||t.closest('#fa-close'))closeGo();
+ else if(t.closest('#fa-off0')){$('fa-offask').hidden=true}
+ else if(t.closest('#fa-off1')){$('fa-offask').hidden=true;faOff(false)}
+ else if(t.closest('#fa-off2')){if(!closeAsk())return;$('fa-offask').hidden=true;faOff(true)}
+ else if(t.closest('#fa-on')){if(!fa)return;if(faOn()&&Lux.futView(FS(),cur[1],pxNow()).pos){$('fa-offask').hidden=false;return}if(srvM){faSrv(!faOn());return}$('fa-err').hidden=true;if(!fa.on){try{faCfg()}catch(x){$('fa-err').textContent=x.message;$('fa-err').hidden=false;return}}
   fa.on=!fa.on;fst={};faLast=null;faSave();if(fa.on)faStep().then(()=>cur&&render());render()}});
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='o-fee')e.target.dataset.t='1';if(mode&&(i==='o-lev'||i==='o-sl'))renderHint();
  if(mode&&fa&&(i==='fa-mg'||i==='fa-lev'||i==='fa-tp'||i==='fa-sl')){$('fa-err').hidden=true;fa[i.slice(3)]=e.target.value.trim();faSave();$('fa-slwarn').hidden=!LuxSig.slWarn(faEff(fa.lev),fa.sl);faLevNote()}});
@@ -625,11 +635,15 @@ function renderBand(){const el=$('sv-band');if(!el)return;const show=srvM&&inFut
  setHtml(el,h)}
 document.addEventListener('click',e=>{if(!e.target.closest('#sv-re'))return;if(Date.now()-sv.reAt<5000)return;sv.reAt=Date.now();svLoad(true);renderBand()});
 setInterval(()=>{if(srvM&&inFut()&&!document.hidden)renderBand()},1000);
+/* 읽기 실패(시간 초과·연결 끊김) 뒤 pulse 값이 그대로면 다시 읽을 계기가 없었다(휴대폰 '마지막 성공 606초 전'). 보이는 동안 retryAt 이 지나면 다시 읽는다 */
+setInterval(()=>{if(srvM&&!document.hidden&&!sv.busy&&sv.err&&sv.err.code!=='off'&&Date.now()>=sv.err.retryAt)svLoad(false)},1000);
 let svLoop=null;
 function loopOn(){if(svLoop)return;svLoop=LuxSrv.pulseLoop(p=>{if(!cur)return;if(p.ok){if(LuxSrv.on()!==srvM)render();else if(srvM)svLoad(true)}else if(srvM){sv.err={code:p.code,okAt:sv.okAt,retryAt:Date.now()+LuxSrv.PULSE_MS};renderBand()}})}
 function loopOff(){if(svLoop){svLoop.stop();svLoop=null}}
+async function faOff(andClose){if(srvM){const ok=await faSrv(false);if(andClose&&ok)await ordClose();return}
+ fa.on=false;fst={};faLast=null;faSave();render();if(andClose)await ordClose()}
 async function faSrv(on){$('fa-err').hidden=true;if(on){try{faCfg()}catch(x){$('fa-err').textContent=x.message;$('fa-err').hidden=false;return}}
- await svSend('fauto',{preset:fa.p,mg:fa.mg,lev:fa.lev,tp:fa.tp,sl:fa.sl,on})}
+ return svSend('fauto',{preset:fa.p,mg:fa.mg,lev:fa.lev,tp:fa.tp,sl:fa.sl,on})}
 function choose(id,toDetail){sel=id;if(toDetail){setTab('detail');try{history.replaceState(null,'','#b'+id)}catch(e){}}render()}
 function route(){const m=/^#b(\d+)$/.exec(location.hash);if(m){sel=+m[1];if(mode&&seg!=='spot'){seg='spot';applyView()}setTab('detail')}else setTab(inFut()?rtab:tab)}
 addEventListener('hashchange',()=>{route();if(cur)render()});
@@ -689,7 +703,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
  if(document.visibilityState!=='visible')return;
  const gone=hidAt&&Date.now()-hidAt>=2000;
  /* 보이게 된 탭이 잠금을 가져온다(지금 임자는 하던 한 걸음을 끝낸 뒤 넘긴다) */
- const cl=BotRun.claim(),sy=LuxSrv.sync();
+ const cl=BotRun.claim(),sy=LuxSrv.sync();if(srvM)svLoad(true);
  if(!mode||!fa||!fa.on){sy.then(()=>cur&&render());return}
  if(gone)faLate=true;hidAt=0;fc.at=0;Promise.all([cl,sy]).then(()=>faStep()).then(()=>cur&&render())});
 if(app){BotRun.start(app);const poll=async()=>{await LuxUI.fetchBybit();await BotRun.step();await srvFirst;if(srvM&&!sv.j)svLoad(false);await ftStep();await faStep();await sgStep();await sigLogStep();render()};poll();setInterval(poll,BotRun.TICK);setInterval(renderBar,1000);route()}

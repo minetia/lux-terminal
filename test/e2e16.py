@@ -90,7 +90,7 @@ with sync_playwright() as p:
     A.wait_for_function("app.S.ex.cfg.botOn===true",timeout=15000)
     admhelp.runk_def(A);A.evaluate("runK(s=>Lux.credit(s,1,2000000,'시험'),'')")   # 단추 없음: 회원에게 LUX 넣기
     A.wait_for_function("Lux.bal(app.S,1)>=2000000",timeout=15000)
-    M=cx.new_page();M.on('pageerror',lambda e:errs.append('member:'+str(e)))
+    M=cx.new_page();M.on('pageerror',lambda e:errs.append('member:'+str(e)));M.on('dialog',lambda d:d.accept())   # [청산] 확인 창(12-24)은 확인
     M.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
     M.goto(U+'login.html');M.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");M.goto(U+'main.html')
     M.wait_for_function("app.S&&app.S.ex")

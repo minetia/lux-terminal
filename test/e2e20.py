@@ -71,6 +71,9 @@ SEGS="[...document.querySelectorAll('#seg [data-seg]')].map(b=>b.innerText.trim(
 VISBOTS="[...document.querySelectorAll('.tright .bot[data-bid]')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0}).length"
 def run(pg,sel):
     pg.click(sel)
+def fa_off(M):   # [끄기]: 포지션이 열려 있으면 [끄기만]/[끄고 청산]을 묻는다(12-24) → [끄기만]
+    M.click('#fa-on');M.wait_for_timeout(300)
+    if M.is_visible('#fa-offask'):M.click('#fa-off1')
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     cx=b.new_context(viewport={'width':1280,'height':900},locale='ko-KR')
@@ -88,7 +91,7 @@ with sync_playwright() as p:
     A.wait_for_function("app.S.ex.cfg.botOn===true",timeout=15000)
     admhelp.runk_def(A);A.evaluate("runK(s=>Lux.credit(s,1,2000000,'시험'),'')")   # 단추 없음: 회원에게 LUX 넣기
     A.wait_for_function("Lux.bal(app.S,1)>=2000000",timeout=15000)
-    M=cx.new_page();M.on('pageerror',lambda e:errs.append('member:'+str(e)))
+    M=cx.new_page();M.on('pageerror',lambda e:errs.append('member:'+str(e)));M.on('dialog',lambda d:d.accept())   # [청산] 확인 창(12-24)은 확인
     M.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
     M.goto(U+'login.html');M.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");M.goto(U+'main.html')
     M.wait_for_function("app.S&&app.S.ex")
@@ -147,7 +150,7 @@ with sync_playwright() as p:
     M.fill('#fa-sl','');M.fill('#fa-lev','9');ok(not M.is_visible('#fa-slwarn'),'배율 9면 경고 없음');M.fill('#fa-lev','10')
     M.click('#fa-on');M.wait_for_function("document.querySelector('#fa-on').innerText==='끄기'")
     ok(LS('lux_fauto')['on']==True and M.is_visible('#fa-slwarn'),'경고가 떠 있어도 켜기는 눌려 켜진다')
-    M.click('#fa-on');M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
+    fa_off(M);M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
     # ---------- 4. 프리셋을 바꿔도 회원 값은 그대로 ----------
     M.fill('#fa-lev','7');M.fill('#fa-tp','5');M.fill('#fa-sl','2');M.fill('#fa-mg','123')
     for pr in ['srv_stk','t1h_tr','t1h']:
@@ -170,7 +173,7 @@ with sync_playwright() as p:
     M.reload();M.wait_for_selector('#ftabs [data-ft=flog]');M.click('#ftabs [data-ft=flog]');M.wait_for_selector('#fd-log')
     ok(M.evaluate("LuxFLog.count()")==1 and M.evaluate("document.querySelectorAll('#fd-log tbody tr:not(.none)').length")==1,'새로고침 뒤에도 판단 기록이 남는다 (저장 키 lux_fsig)')
     M.click('#tabs [data-tab=auto]');ok(rs[0]['why'][:6] in M.inner_text('#fa-sigtx') and '진입하지 않음' in M.inner_text('#fa-sigtx'),'마지막 신호 칸이 그 신호의 첫 판단(건너뜀)을 보여 준다: '+M.inner_text('#fa-sigtx').replace(chr(10),' / '))
-    M.click('#fa-on');M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
+    fa_off(M);M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
     M.click('#tabs [data-tab=order]');M.click('#o-close');M.wait_for_function("(app.S.ex.pos||[]).filter(p=>p.st==='open').length===0",timeout=15000)
     # ---------- 6. 진입 한 줄 ----------
     M.evaluate("LuxFLog.clear()");M.reload();M.wait_for_selector('#tabs');M.click('#tabs [data-tab=auto]');M.wait_for_selector('#fa-on')
@@ -293,7 +296,7 @@ with sync_playwright() as p:
     M2.close()
     M.wait_for_function("(()=>{const l=BotRun.lockInfo();return l.mine||l.stale||l.id==null})()",timeout=15000)   # 닫힌 탭의 잠금이 풀리거나 오래될 때까지(다음 구역은 확인 주기가 60초라 한 번 놓치면 오래 걸린다)
     # ---------- 8. 숨김 → 보임: 바로 판정 + "늦게 봄" ----------
-    M.click('#fa-on');M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
+    fa_off(M);M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
     M.click('#tabs [data-tab=order]');M.click('#o-close')   # 청산 단추
     M.wait_for_function("app.S.ex.pos.filter(p=>p.st==='open').length===0",timeout=15000)
     M.evaluate("LuxFLog.clear()");SIGBARS['on']=False
@@ -320,7 +323,7 @@ with sync_playwright() as p:
     M.click('#tabs [data-tab=auto]');time.sleep(.4);chk(M,'폰 [자동매매]')
     ok(M.evaluate("document.documentElement.scrollWidth<=innerWidth"),'폰 폭: 가로 넘침 없음')
     M.set_viewport_size({'width':1280,'height':900})
-    M.click('#fa-on');M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
+    fa_off(M);M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
     # ---------- 8b. ftStep(강제청산·익절·손절 감시)도 잠금 임자 탭만 돈다 ----------
     gotofut();M.click('#tabs [data-tab=order]');M.wait_for_selector('#o-pos',state='attached')
     M3=cx.new_page();M3.on('pageerror',lambda e:errs.append('m3:'+str(e)))
@@ -438,7 +441,7 @@ with sync_playwright() as p:
     M.click('#tabs [data-tab=auto]');M.click('#fa-on');M.wait_for_function("app.S.ex.pos.some(p=>p.st==='open'&&p.auto)",timeout=25000)
     ok(M.evaluate("app.S.ex.pos.filter(p=>p.st==='open'&&p.auto)[0].lev")==10 and LS('lux_fauto')['lev']=='25' and LS('lux_fauto')['on']==True,'한도를 넘는 값이어도 켜기가 눌리고, 자동 진입 배율은 10배, 저장은 25 그대로')
     ok('10배' in M.inner_text('#fa-side'),'지금 포지션 칸에 10배: '+M.inner_text('#fa-side'))
-    M.click('#fa-on');M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
+    fa_off(M);M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
     M.click('#tabs [data-tab=order]');M.click('#o-close');M.wait_for_function("(app.S.ex.pos||[]).filter(p=>p.st==='open').length===0",timeout=15000)
     # 반자동: [주문] 탭 배율 20 · 한도 10 → 확인 문구 10x, 열린 포지션 10배
     M.fill('#o-margin','100');M.fill('#o-lev','20');M.fill('#o-sl','0')
@@ -464,7 +467,7 @@ with sync_playwright() as p:
     ok(LS('lux_fauto')['lev']=='20' and M.input_value('#fa-lev')=='20' and not M.is_visible('#fa-levnote'),'한도를 20으로 올리니 저장 20 그대로 살아 있고 한 줄은 사라짐: 저장 %s 칸 %s'%(LS('lux_fauto')['lev'],M.input_value('#fa-lev')))
     M.click('#fa-on');M.wait_for_function("app.S.ex.pos.some(p=>p.st==='open'&&p.auto)",timeout=25000)
     ok(M.evaluate("app.S.ex.pos.filter(p=>p.st==='open'&&p.auto)[0].lev")==20,'한도 20이 되자 자동 진입은 20배')
-    M.click('#fa-on');M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
+    fa_off(M);M.wait_for_function("document.querySelector('#fa-on').innerText==='켜기'")
     M.click('#tabs [data-tab=order]');M.click('#o-close');M.wait_for_function("(app.S.ex.pos||[]).filter(p=>p.st==='open').length===0",timeout=15000)
     # 캡처: 한도에 걸린 상태
     setmax(10);openauto();ok(M.is_visible('#fa-levnote'),'캡처용: 한도 10 · 저장 20 → 한 줄 보임')

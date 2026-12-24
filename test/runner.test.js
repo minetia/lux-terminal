@@ -18,7 +18,7 @@
      - 엔진·`step.ts`·`lux_load.ts`를 고치지 않는다.
      - 실패하면 종료코드 1. */
 'use strict';
-const path = require('path'), { pathToFileURL } = require('url');
+const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url');
 const ROOT = path.join(__dirname, '..');
 const Lux = require('../lux_engine.js'), Sig = require('../lux_sig.js');
 
@@ -252,9 +252,17 @@ async function runWith(RN, MK, db, o) {
 }
 
 (async () => {
-  const u = p => pathToFileURL(path.join(ROOT, 'server', 'functions', 'lux-runner', p)).href;
+  /* 배포와 같은 꼴로 불러온다(12-24): runner.ts 는 './_shared/…' 를 부른다(12-22 2316ad9 부터, 배포본 v26 도 그 꼴 —
+     배포 폴더는 lux-runner/_shared/ 에 server/functions/_shared 를 복사해 넣는다). 저장소에는 _shared 가 한 단계 위라서
+     그대로 부르면 못 찾는다 → 임시 폴더에 lux-runner/*.ts + lux-runner/_shared/*.ts 를 복사해 그것을 부른다(파일은 고치지 않고 복사만). */
+  const DEP = fs.mkdtempSync(path.join(require('os').tmpdir(), 'lux-runner-'));
+  fs.mkdirSync(path.join(DEP, 'lux-runner', '_shared'), { recursive: true });
+  for (const [from, to] of [[['server', 'functions', 'lux-runner'], ['lux-runner']], [['server', 'functions', '_shared'], ['lux-runner', '_shared']]])
+    for (const f of fs.readdirSync(path.join(ROOT, ...from))) if (f.endsWith('.ts')) fs.copyFileSync(path.join(ROOT, ...from, f), path.join(DEP, ...to, f));
+  process.on('exit', () => { try { fs.rmSync(DEP, { recursive: true, force: true }) } catch (e) {} });
+  const u = p => pathToFileURL(path.join(DEP, 'lux-runner', p)).href;
   let RN, MK, ST;
-  try { RN = await import(u('runner.ts')); MK = await import(u('bybit.ts')); ST = await import(pathToFileURL(path.join(ROOT, 'server', 'functions', '_shared', 'step.ts')).href); await ST.ready() }
+  try { RN = await import(u('runner.ts')); MK = await import(u('bybit.ts')); ST = await import(u('_shared/step.ts')); await ST.ready() }
   catch (e) { T(false, '러너를 불러오지 못했습니다: ' + (e && e.stack || e)); return done() }
 
   /* ---- 0. 작은 함수들 ---- */
@@ -804,7 +812,7 @@ async function runWith(RN, MK, db, o) {
 
   /* ---- A. 2단계 서버 이력(v23): LUX_ARC·한 시간에 한 번·경쟁 쓰기·실패 시 원상 ---- */
   {
-    const AR = await import(pathToFileURL(path.join(ROOT, 'server', 'functions', '_shared', 'arc.ts')).href);
+    const AR = await import(u('_shared/arc.ts'));   /* 러너가 쓰는 것과 같은 모듈 */
     /* 오래된 기록이 있는 장부: 현물끼리 변환 2·이체 짝·닫힌 포지션 2. 모든 줄 시각을 오래전으로 */
     const arcWorld = () => {
       const S = quietWorld(); let t = T_NOW - 3600_000;

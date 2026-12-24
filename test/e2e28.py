@@ -33,7 +33,7 @@ WAIT="document.getElementById('cmp-sum').textContent!=='대조 중…'&&document
 with sync_playwright() as p:
     b=p.chromium.launch()
     cx=b.new_context(viewport={'width':1280,'height':900},locale='ko-KR')
-    cx.route('https://bkhnpuymukgsdkbhtnlm.supabase.co/rest/v1/rpc/*',rpc)
+    cx.route('https://bkhnpuymukgsdkbhtnlm.supabase.co/rest/v1/rpc/*',rpc);cx._lux_sb=True   # 서버 흉내를 스스로 함 → admhelp 가 덮지 않음
     cx.route('**/lux_auth.js*',lambda r:r.fulfill(status=200,content_type='application/javascript',body=AUTH_JS))
     cx.route('https://api.bybit.com/v5/market/tickers*',tick);cx.route('https://api.bybit.com/v5/market/kline*',kline)
     errs=[];A=cx.new_page();A.on('pageerror',lambda e:errs.append(str(e)))

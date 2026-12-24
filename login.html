@@ -33,7 +33,7 @@
 </div>
 </details>
 </div></main><div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=7c703420"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=58bab2af"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=7c703420"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=7a54a152"></script>
 <script>
 const $=i=>document.getElementById(i);
 const app=LuxStore.app(()=>{},m=>{$('err').textContent=m});
@@ -96,10 +96,14 @@ const ADMSG='관리자 회원은 회원 코드로 들어갈 수 없습니다. �
 const GMSG='구글 계정 회원은 회원 코드로 들어갈 수 없습니다. 위 [Google로 로그인]을 쓰세요.';
 const gCode=c=>{const k=String(c||'').trim().toUpperCase();if(/^L(0[1-9]|[1-9][0-9]|10(0[1-9]|[1-9][0-9]))$/.test(k))return true;const m=app.S&&app.S.members.find(x=>String(x.code||'').toUpperCase()===k);return!!(m&&m.gno)};
 const admCode=c=>{const k=String(c||'').trim().toUpperCase(),m=app.S&&app.S.members.find(x=>String(x.code||'').toUpperCase()===k);return!!(m&&Lux.isAdm(app.S,m.id))};
+/* 꺼진 회원(off:true, 12-24 주군: L002~L005 끄기)은 회원 코드로 못 들어간다. 장부는 지우지 않으므로 다시 켜면 그대로 들어온다 */
+const OFFMSG='정지된 회원입니다. 관리자에게 문의하세요.';
+const offCode=c=>{const k=String(c||'').trim().toUpperCase(),m=app.S&&app.S.members.find(x=>String(x.code||'').toUpperCase()===k);return!!(m&&m.off===true)};
 $('f').onsubmit=async e=>{e.preventDefault();$('err').textContent='';$('go').disabled=true;
  try{if(!app.S)await app.boot();await app.sync();
   if(admCode($('c').value)){$('err').textContent=ADMSG;$('p').value='';return}
   if(gCode($('c').value)){$('err').textContent=GMSG;$('p').value='';return}
+  if(offCode($('c').value)){$('err').textContent=OFFMSG;$('p').value='';return}
   const id=await Lux.login(app.S,$('c').value,$('p').value);
   if(Lux.isAdm(app.S,id)){$('err').textContent=ADMSG;$('p').value='';return}
   {const gm=Lux.get(app.S,id);if(gm&&gm.gno){$('err').textContent=GMSG;$('p').value='';return}}

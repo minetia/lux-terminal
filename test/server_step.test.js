@@ -35,10 +35,16 @@ const SHA = {
   /* 판단 기록 줄을 본떴으므로 이것도 같이 묶어 둔다(바뀌면 step.ts의 rowOf를 다시 맞춰야 한다) */
   'lux_flog.js': '31f928c79711d7aa943c809b73df442a75d3b985ef7ff5165d0729b0a942ef93',
 };
-const NOW_SHA = {};
+/* 적어 둔 값은 git 안의 꼴(줄 끝 LF)로 잰 것이다. 윈도 PC는 git 이 꺼낼 때 줄 끝을 CRLF 로 바꾸므로(core.autocrlf)
+   비교는 줄 끝 CRLF→LF 만 맞춘 뒤 한다. 그 밖의 글자가 하나라도 다르면 그대로 실패한다(12-24 확인: CR 개수 = 줄 수).
+   RAW_SHA 는 디스크 바이트 그대로의 값 — 서버 러너가 내장해 쓰는 원문과 견줄 때 쓴다. */
+const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+const lfOnly = b => Buffer.from(b.toString('latin1').replace(/\r\n/g, '\n'), 'latin1');
+const NOW_SHA = {}, RAW_SHA = {};
 for (const f of Object.keys(SHA)) {
-  NOW_SHA[f] = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, f))).digest('hex');
-  T(NOW_SHA[f] === SHA[f], `${f} 가 바뀌었습니다 — 적어 둔 sha256 ${SHA[f].slice(0, 12)}… , 지금 ${NOW_SHA[f].slice(0, 12)}… (엔진을 고쳤다면 멈추고 보고해야 합니다)`);
+  const b = fs.readFileSync(path.join(ROOT, f));
+  RAW_SHA[f] = sha(b); NOW_SHA[f] = sha(lfOnly(b));
+  T(NOW_SHA[f] === SHA[f], `${f} 가 바뀌었습니다 — 적어 둔 sha256(줄 끝 LF) ${SHA[f].slice(0, 12)}… , 지금 ${NOW_SHA[f].slice(0, 12)}… (엔진을 고쳤다면 멈추고 보고해야 합니다)`);
 }
 
 /* ===================== 봉·시세 만들기 (고정 난수, 바깥 주소 없음) ===================== */
@@ -215,8 +221,9 @@ function serverRun(ST, S0, faRows, ticks, chunk) {
   catch (e) { T(false, 'step.ts·lux_load.ts를 불러오지 못했습니다: ' + (e && e.message)); done(); return }
 
   /* ---- 2. 불러오기(lux_load.ts)가 원본 그대로인지 ---- */
-  T(E.sha.sig === SHA['lux_sig.js'] && E.sha.engine === SHA['lux_engine.js'], 'lux_load.ts가 읽은 두 파일의 sha256이 적어 둔 값과 같다');
-  T(E.eng === SHA['lux_sig.js'] + ':' + SHA['lux_engine.js'], 'eng 값 = "sig sha256:engine sha256"');
+  /* lux_load.ts 는 _src.ts 에 내장한 원문의 바이트 그대로 sha256 을 낸다. 그 원문 = 이 PC 파일 바이트 그대로여야 하고(위에서 그 파일의 LF 꼴 = 적어 둔 값) */
+  T(E.sha.sig === RAW_SHA['lux_sig.js'] && E.sha.engine === RAW_SHA['lux_engine.js'], 'lux_load.ts가 읽은 두 원문의 sha256 = 이 PC 파일 바이트 그대로의 값(내용은 적어 둔 값과 같음)');
+  T(E.eng === RAW_SHA['lux_sig.js'] + ':' + RAW_SHA['lux_engine.js'], 'eng 값 = "sig sha256:engine sha256"');
   T(typeof E.Lux.futSig === 'function' && typeof E.LuxSig.build === 'function', '불러온 엔진에 futSig·build가 있다');
   T(globalThis.LuxSig === E.LuxSig && E.LuxSig !== Sig && E.Lux !== Lux, '두 경로가 서로 **다른** 엔진 알맹이를 쓴다(견주는 뜻이 있다)');
   T(J(E.LuxSig.preset('srv')) === J(Sig.preset('srv')) && J(E.LuxSig.PRESETS) === J(Sig.PRESETS), '불러온 LuxSig의 프리셋이 require로 읽은 것과 같다');

@@ -1,6 +1,16 @@
 # 시험 보조: 관리자 화면은 이제 관리자 로그인이 있어야 열린다. 시험 준비용으로 L001 로그인 표시를 넣고 들어간다.
 # 비밀번호가 0000이면 바꾸게 하므로 7777로 바꿔 들어간 뒤, 다른 시험이 쓰도록 L001을 0000으로 되돌린다.
+# 진짜 Supabase 와 떼어 놓기(12-24): 실제 서버의 전환 스위치가 켜져 있으면 관리자 화면이 장부 쓰기를 막아 시험이 서버 상태에 따라 갈린다.
+# 시험 창은 서버 대신 "스위치 꺼짐" 가짜 답(e2e21 과 같은 꼴)을 받는다. 스스로 서버를 흉내 내는 시험은 cx._lux_sb=True 로 표시해 두면 건드리지 않는다.
+SB_OFF='{"ok":true,"on":false,"c":0,"s":0,"q":0,"mq":0,"at":null,"log":[]}'
+def no_server(cx):
+    if getattr(cx,'_lux_sb',False):
+        return
+    cx._lux_sb=True
+    cx.route('https://bkhnpuymukgsdkbhtnlm.supabase.co/**',lambda r:r.fulfill(status=200,content_type='application/json',body=SB_OFF))
+
 def enter(P,U,who=1):
+    no_server(P.context)
     P.goto(U+'login.html')
     # 가짜 구글 세션이면 로그인 화면이 곧바로 다른 주소로 넘어가 evaluate 가 끊길 수 있다(시간 경쟁). 넘어간 뒤 같은 주소(origin)에서 한 번 더
     for k in range(3):
@@ -19,6 +29,7 @@ def enter(P,U,who=1):
     P.evaluate("async id=>{const h=await Lux.hashPin(id,'0000');await app.run(s=>Lux.setPin(s,id,h),'')}",who)
 
 def reload(P,U,who=1):
+    no_server(P.context)
     P.reload()
     P.wait_for_function("document.querySelector('#ml tr')||!document.getElementById('pg').hidden||location.pathname.endsWith('login.html')")
     if P.is_visible('#pg'):
