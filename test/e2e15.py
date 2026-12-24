@@ -204,8 +204,8 @@ with sync_playwright() as p:
     for nm,ft,sel in [('hist','hist','#f-hist'),('fills','fills','#f-fills')]:
         M.click('#ftabs [data-ft=%s]'%ft);M.wait_for_selector(sel,state='visible');M.locator('#fillbox').scroll_into_view_if_needed();M.wait_for_timeout(200)
         ok(not M.evaluate("document.documentElement.scrollWidth>innerWidth"),'휴대폰 [%s] 문서 가로 넘침 없음'%nm)
-        ok(M.evaluate("(w=>(%s||w.scrollWidth>w.clientWidth)&&(w.scrollWidth<=w.clientWidth||getComputedStyle(w).overflowX==='auto'))(document.querySelector('%s').parentNode)"%('true' if sel=='#f-hist' else 'false',sel)),'휴대폰 [%s] 표는 넘치면 가로 스크롤 (감싼 칸이 스크롤)'%nm)   # 거래 이력 표는 폭 0 허용(줄바꿈으로 칸에 맞춤)이라 안 넘치면 스크롤 불필요, 넘치면 스크롤
-        ok(M.evaluate("getComputedStyle(document.querySelector('%s tbody tr')).display"%sel)==('grid' if sel=='#f-hist' else 'table-row'),'휴대폰 [%s] 표가 자기 모양대로 나옴 (거래 이력은 줄마다 카드 격자, 체결은 표 줄)'%nm)
+        ok(M.evaluate("(w=>w.scrollWidth<=w.clientWidth+1)(document.querySelector('%s').parentNode)"%sel),'휴대폰 [%s] 표가 칸 폭 안에 들어감 (12-24부터 두 줄 목록이라 가로 스크롤 없음)'%nm)
+        ok(M.evaluate("getComputedStyle(document.querySelector('%s tbody tr')).display"%sel)=='flex' and M.evaluate("document.querySelector('%s').classList.contains('mob')"%sel),'휴대폰 [%s] 표가 두 줄 목록 모양 (12-24: 한 건 두 줄, 누르면 펼침)'%nm)
         M.screenshot(path='/tmp/shots/e4_phone_%s.png'%nm)
     M.set_viewport_size({'width':1280,'height':900});M.wait_for_function("innerWidth===1280")
     # [현물 봇]으로 바꾸면 현물 이력만

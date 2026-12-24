@@ -103,7 +103,7 @@ with sync_playwright() as p:
     ok('분할 3매수' in t,'제목이 선택한 봇 기준')
     # 휴대폰: 두 열 카드
     M.set_viewport_size({'width':390,'height':844});M.wait_for_timeout(500)
-    ok(not M.is_visible('#d-hist thead') and M.evaluate("getComputedStyle(document.querySelector('#d-hist tbody tr')).display")=='grid' and not M.evaluate("document.documentElement.scrollWidth>innerWidth"),'휴대폰: 표 머리줄 없이 카드, 가로 넘침 없음')
+    ok(not M.is_visible('#d-hist thead') and M.evaluate("getComputedStyle(document.querySelector('#d-hist tbody tr')).display")=='flex' and M.evaluate("document.querySelector('#d-hist').classList.contains('mob')") and not M.evaluate("document.documentElement.scrollWidth>innerWidth"),'휴대폰: 표 머리줄 없이 카드, 가로 넘침 없음')
     M.locator('#fillbox').screenshot(path='/tmp/shots/tab_hist_phone.png')
     M.click('#ftabs [data-ft=fills]');M.wait_for_selector('#fp-fills',state='visible');ok(M.is_visible('#fp-fills'),'휴대폰에서도 탭 전환');M.locator('#fillbox').screenshot(path='/tmp/shots/tab_fills_phone.png')
     b.close()

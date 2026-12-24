@@ -260,3 +260,36 @@ button,.tile,select,input{min-height:44px}
  .ftabs button{white-space:nowrap;padding-left:6px;padding-right:6px;font-size:13px}
  #fd-slsum td:last-child{grid-column:1/-1}
 }
+
+/* 휴대폰 목록(12-24): 차트 아래 기록 표를 한 건 두 줄로 · 누르면 펼침(xo, 선물 거래 이력은 fxon) · 10건 + [더 보기] · 설명은 [설명] 안.
+   900px 넘으면 아래 규칙은 쓰지 않아 PC 표는 그대로다. 옛 휴대폰 카드 규칙(.fillbox #d-hist 등)보다 앞서도록 #fillbox 로 시작한다 */
+.mobmore,.mobexb{display:none}.ts{display:none}
+@media(max-width:900px){
+ #fillbox table.mob{display:block;width:100%;min-width:0!important}
+ #fillbox table.mob thead{display:none}
+ #fillbox table.mob .tl{display:none}#fillbox table.mob .ts{display:inline}
+ #fillbox table.mob tbody{display:block}
+ #fillbox table.mob tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:7px 2px;border-bottom:1px solid var(--bd);background:none}
+ #fillbox table.mob tr:not(.none):not(.fx){cursor:pointer;-webkit-tap-highlight-color:rgba(240,185,11,.15)}
+ #fillbox table.mob tr::after{content:'';order:2;flex-basis:100%;height:0}
+ #fillbox table.mob tr.mh{display:none}
+ #fillbox table.mob td{display:none;border:0;padding:0;text-align:left!important;white-space:normal;min-width:0;font-size:13px;line-height:1.45;grid-column:auto}
+ #fillbox table.mob td::before{content:none}
+ #fillbox table.mob td[data-m="1"]{display:inline;order:1}
+ #fillbox table.mob td[data-m="r"]{display:inline;order:1;margin-left:auto;font-weight:600;white-space:nowrap}
+ #fillbox table.mob td[data-m="2"]{display:inline;order:3;font-size:12px}
+ #fillbox table.mob td[data-m="2"]::before{content:attr(data-l) ' ';color:var(--mu);font-size:11px}
+ #fillbox table.mob:not(#f-hist) tr:not(.none):not(.fx)>td:first-child::before{content:'▸ ';color:var(--mu);font-size:10px}
+ #fillbox table.mob:not(#f-hist) tr.xo>td:first-child::before{content:'▾ '}
+ #fillbox table.mob tr.xo,#fillbox table.mob tr.fxon{background:rgba(240,185,11,.06)}
+ #fillbox table.mob tr.xo td:not([data-m]),#fillbox table.mob tr.fxon td:not([data-m]){display:flex;justify-content:space-between;gap:8px;order:4;flex-basis:100%;font-size:12px;text-align:right!important}
+ #fillbox table.mob tr.xo td:not([data-m])::before,#fillbox table.mob tr.fxon td:not([data-m])::before{content:attr(data-l);color:var(--mu);flex:none;text-align:left}
+ #fillbox table.mob tr.none td{display:block;flex-basis:100%}
+ #fillbox table.mob tr.fx{display:block;padding:0 0 8px}#fillbox table.mob tr.fx td{display:block;padding:8px}
+ #fillbox .tw{overflow-x:visible}
+ .mobmore{display:block;width:100%;margin:8px 0 0;min-height:40px}.mobmore[hidden]{display:none}
+ .mobexb{display:inline-block;margin-top:8px;min-height:32px;padding:4px 12px;font-size:12px}
+ #fillbox table.mob tr:not(.xo) td[data-m] small{display:none}
+ #fillbox #d-fills.mob tr:not(.xo) td:nth-child(7)::before,#fillbox #d-hist.mob tr:not(.xo) td:nth-child(7)::before{content:none}
+ .mobexw .mobexd{display:none}.mobexw.on .mobexd{display:block}
+}
