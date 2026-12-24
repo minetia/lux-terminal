@@ -238,7 +238,7 @@ with sync_playwright() as p:
     M.wait_for_selector('#bot-%d'%bid);ok(M.evaluate(VISBOTS)==1,'[내 봇]에 만들어 둔 현물 봇이 보인다')
     ok(M.evaluate("!document.querySelector('#pane-order:not([hidden]),#pane-fauto:not([hidden]),#pane-fadetail:not([hidden]),#pane-semi:not([hidden])')"),'선물 칸은 모두 닫혀 있다')
     M.wait_for_function("LuxChart.state==='ok'",timeout=20000)
-    M.wait_for_selector('#fillbox:not([hidden])');ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].filter(b=>!b.hidden).map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력','차트 아래 두 탭 그대로')
+    M.wait_for_selector('#fillbox:not([hidden])');ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].filter(b=>!b.hidden).map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력,판단 기록,체결 뒤','차트 아래 두 탭 그대로')
     chk(M,'PC 켜짐 [현물 봇·내 봇]')
     M.click('#seg [data-seg=spot]')
     M.click('[data-tab=new]');M.wait_for_selector('#nb-go')

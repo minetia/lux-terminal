@@ -104,7 +104,7 @@ with sync_playwright() as p:
     M.click('[data-tab=list]')
     M.wait_for_function("LuxChart.state==='ok'",timeout=20000);ok(True,'차트 LuxChart.state=ok')
     M.wait_for_selector('#fillbox:not([hidden])')
-    ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].filter(b=>!b.hidden).map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력','차트 아래 두 탭 그대로')
+    ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].filter(b=>!b.hidden).map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력,판단 기록,체결 뒤','차트 아래 탭 넷(12-24 현물 판단 기록·체결 뒤 더함)')
     M.click('[data-ft=hist]');M.wait_for_function("!document.querySelector('#fp-hist').hidden");M.click('[data-ft=fills]');M.wait_for_function("!document.querySelector('#fp-fills').hidden");ok(True,'체결 내역·거래 이력 전환이 된다')
     ok(M.evaluate("localStorage.getItem('lux_right_tab')")is None,'꺼짐에서는 lux_right_tab 을 만들지 않는다')
     ok(M.evaluate("Object.keys(localStorage).filter(k=>!k.startsWith('lux_'))")==[],'lux_ 아닌 저장 키 없음')

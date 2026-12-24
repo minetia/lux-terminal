@@ -109,7 +109,7 @@ with sync_playwright() as p:
     ok(M.evaluate("app.S.ex.bt.length")>=1,'선물이 꺼진 상태에서 봇 켜기·체결 됨 (체결 %d건)'%M.evaluate("app.S.ex.bt.length"))
     M.wait_for_function("LuxChart.state==='ok'",timeout=20000);ok(True,'차트가 평소대로 그려짐 (LuxChart.state=ok)')
     M.wait_for_selector('#fillbox:not([hidden])')
-    ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].filter(b=>!b.hidden).map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력','차트 아래 두 탭 그대로: 체결 내역·거래 이력')
+    ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].filter(b=>!b.hidden).map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력,판단 기록,체결 뒤','차트 아래 탭 넷(12-24 현물 판단 기록·체결 뒤 더함): 체결 내역·거래 이력')
     M.click('[data-ft=hist]');M.wait_for_function("!document.querySelector('#fp-hist').hidden")
     ok(M.evaluate("document.querySelector('#fp-fills').hidden&&!document.querySelector('#fp-hist').hidden"),'[거래 이력] 탭 전환이 그대로 됨')
     M.click('[data-ft=fills]');M.wait_for_function("!document.querySelector('#fp-fills').hidden")

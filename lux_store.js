@@ -57,15 +57,15 @@ function app(draw,toast){if(srvWanted())return srvApp(draw,toast);
  async function boot(){const{best,raw}=await newest();S=best||Lux.seed();last=age(best);
   if(raw&&!best){try{localStorage.setItem(KEY+'_unreadable',raw)}catch{}toast('저장된 내용을 읽지 못해 처음 상태로 열었습니다. 원본은 브라우저에 따로 보관했습니다.')}
   if(!best)await store();draw();return S}
- async function stale(){const{best}=await newest();if(age(best)<=last)return false;S=best;last=age(best);draw();toast('다른 창에서 바뀐 더 새로운 내용을 불러왔습니다. 확인한 뒤 다시 해 주세요.');return true}
+ async function stale(T=toast){const{best}=await newest();if(age(best)<=last)return false;S=best;last=age(best);draw();T('다른 창에서 바뀐 더 새로운 내용을 불러왔습니다. 확인한 뒤 다시 해 주세요.');return true}
  /* 복사본에서 실행하고 성공했을 때만 반영한다 */
  /* 다른 저장이 끝나기를 잠깐 기다린다(자동매매 실행기가 저장 중일 때 누른 클릭이 말없이 사라지지 않게). 끝내 못 기다리면 알린다 */
  /* 쓰기 바로 앞에 저장소를 한 번 더 본다(동기): 읽은 뒤에 다른 창(관리자 창 등)이 저장했으면 옛 복사본으로 덮어쓰지 않고 물러난다 */
  const disk=()=>{try{const r=localStorage.getItem(KEY);return r?(JSON.parse(r).saved||0):0}catch{return 0}};
  async function idle(){for(let i=0;i<80&&busy;i++)await new Promise(r=>setTimeout(r,50));return !busy}
- async function run(f,ok='저장했습니다.'){if(pinLock()){toast(SRV_PIN);return false}if(busy&&!(await idle())){toast('저장 중이라 반영하지 못했습니다. 다시 눌러 주세요.');return false}busy=true;try{if(await stale())return false;let c;for(let i=0;;i++){c=structuredClone(S);try{f(c)}catch(e){toast(e.message);return false}if(!Lux.check(c)){toast('자료 검사에 걸려 반영하지 않았습니다.');return false}
+ async function run(f,ok='저장했습니다.',o){const T=o&&o.quiet?()=>{}:toast;if(pinLock()){T(SRV_PIN);return false}if(busy&&!(await idle())){T('저장 중이라 반영하지 못했습니다. 다시 눌러 주세요.');return false}busy=true;try{if(await stale(T))return false;let c;for(let i=0;;i++){c=structuredClone(S);try{f(c)}catch(e){T(e.message);return false}if(!Lux.check(c)){T('자료 검사에 걸려 반영하지 않았습니다.');return false}
   /* 그사이 다른 창이 저장했으면: 그 내용을 불러와 같은 동작을 다시 적용한다(최대 3번). 옛 복사본으로 덮어쓰지 않는다 */
-  if(disk()<=last)break;if(i>=3){await stale();return false}const{best}=await newest();if(age(best)>last){S=best;last=age(best);draw()}}S=c;const done=await store();draw();toast(done?ok:'반영했지만 브라우저에 저장하지 못했습니다. 백업 파일을 받아 두세요.');return true}finally{busy=false}}
+  if(disk()<=last)break;if(i>=3){await stale(T);return false}const{best}=await newest();if(age(best)>last){S=best;last=age(best);draw()}}S=c;const done=await store();draw();T(done?ok:'반영했지만 브라우저에 저장하지 못했습니다. 백업 파일을 받아 두세요.');return true}finally{busy=false}}
  /* 시험 장부 초기화: lux_ 키를 지우고 처음 자료를 새로 저장한다(다른 창은 더 새로운 저장으로 보고 불러온다) */
  async function reset(){if(pinLock()){toast(SRV_PIN);return false}if(busy&&!(await idle())){toast('저장 중이라 반영하지 못했습니다. 다시 눌러 주세요.');return false}busy=true;try{await wipe();S=Lux.seed();last=0;const ok=await store();draw();return ok}finally{busy=false}}
  const sync=async()=>{if(busy||!S)return;const{best}=await newest();if(age(best)>last){S=best;last=age(best);draw()}};

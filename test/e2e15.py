@@ -211,7 +211,7 @@ with sync_playwright() as p:
     # [현물 봇]으로 바꾸면 현물 이력만
     M.click('#seg [data-seg=spot]');M.wait_for_function("document.querySelector('#seg .on').dataset.seg==='spot'")
     M.wait_for_function("!!document.querySelector('#d-fills')&&document.querySelector('#f-hist').getBoundingClientRect().width===0",timeout=10000)
-    ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].filter(b=>!b.hidden).map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력','[현물 봇]: 탭 이름 체결 내역,거래 이력')
+    ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].filter(b=>!b.hidden).map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력,판단 기록,체결 뒤','[현물 봇]: 탭 이름 체결 내역,거래 이력')
     ok(M.evaluate("['#f-hist','#f-fills'].every(q=>document.querySelector(q).getBoundingClientRect().width===0)"),'[현물 봇]: 선물 표는 안 보인다')
     M.click('#ftabs [data-ft=hist]');M.wait_for_selector('#d-hist',state='visible')
     ok(M.evaluate("document.querySelectorAll('#d-hist tbody tr:not(.none)').length")>=1 and 'F#' not in M.inner_text('#fp-hist'),'[현물 봇] 거래 이력: 현물 봇 거래만 (%d줄), 선물 거래 없음'%M.evaluate("document.querySelectorAll('#d-hist tbody tr:not(.none)').length"))
@@ -222,7 +222,7 @@ with sync_playwright() as p:
     A.click('#f-swb');A.wait_for_function("app.S.ex.cfg.futOn===false",timeout=15000)   # 선물 설정 저장 단추(끔)
     M.reload();M.wait_for_selector('#ftabs',timeout=20000);M.wait_for_function("!document.querySelector('#seg')",timeout=20000)
     M.wait_for_function("!!document.querySelector('#d-fills')",timeout=20000)
-    ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].filter(b=>!b.hidden).map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력' and M.evaluate("!document.querySelector('#f-hist')&&!document.querySelector('#f-fills')"),'선물 꺼짐: 지금과 똑같음 (탭 이름 그대로, 선물 표 없음)')
+    ok(M.evaluate("[...document.querySelectorAll('#ftabs [data-ft]')].filter(b=>!b.hidden).map(b=>b.innerText.trim()).join()")=='체결 내역,거래 이력,판단 기록,체결 뒤' and M.evaluate("!document.querySelector('#f-hist')&&!document.querySelector('#f-fills')"),'선물 꺼짐: 지금과 똑같음 (탭 이름 그대로, 선물 표 없음)')
     M.click('#ftabs [data-ft=hist]');M.wait_for_selector('#d-hist',state='visible')
     ok(M.evaluate("[...document.querySelectorAll('#d-hist thead th')].map(x=>x.innerText).join('|')")=='진입 → 청산 시각|진입가|청산가|수수료 (USDT 환산)|순손익|진입 사유|청산 사유','선물 꺼짐: 현물 거래 이력 칸 7개 그대로')
     ok(M.evaluate("Object.keys(localStorage).filter(k=>!k.startsWith('lux_'))")==[],'lux_ 아닌 저장 키 없음')

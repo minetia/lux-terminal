@@ -73,7 +73,8 @@ async function step(){if(srvFull())return;await ready;if(!app||!app.S)return;if(
  if(p.px&&p.at&&now-p.at<=60000)tk={now,px:p.px,at:p.at};else if(now-(p.at||T0)>60000)tk={now,px:null,at:null};
  if(!tk)return;
  if(!(await lock())||srvSpot())return; /* 보내기 직전에 한 번 더: 다른 탭이 가져갔거나 서버가 맡았으면 하지 않는다 */
- busy++;try{await LuxUI.silent(async()=>{try{await app.run(c=>{Lux.botTick(c,tk)},'');runs++}catch(e){lastErr=String(e&&e.message||e)}})}finally{busy--;if(busy===0)yieldNow()}}
+ /* 봇 틱의 저장 알림만 조용히 한다({quiet:true}). 예전처럼 LuxUI.silent 로 감싸면 그동안 사용자가 누른 단추의 알림까지 삼켜졌다(12-24) */
+ busy++;try{try{await app.run(c=>{Lux.botTick(c,tk)},'',{quiet:true});runs++}catch(e){lastErr=String(e&&e.message||e)}}finally{busy--;if(busy===0)yieldNow()}}
 function start(a){app=a}
 /* ---- 잠금을 밖에서 물어보는 길 (선물 자동매매도 같이 쓴다) ----
    선물 faStep 은 이 잠금을 **따로 두지 않고 같이 쓴다** — 한 탭이 현물·선물을 다 맡는다(총괄 판단 2026-12-20).

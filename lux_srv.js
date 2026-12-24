@@ -97,10 +97,10 @@ async function view(prev,F){const j=await rpc('lux_view2',{p_sig:prev&&prev.sig|
  if(j.off)return Object.assign({},j);
  if(j.same&&prev){const o=Object.assign({},prev);for(const k of SAME)if(j[k]!==undefined)o[k]=j[k];o.same=true;return o}
  return Object.assign({},j,{same:false})}
-const KINDS_ROWS=['dec','sig','pos','exit'];
+const KINDS_ROWS=['dec','sig','pos','exit','spot']; /* spot: 현물 봇 판단 기록(lux_31). next 는 가장 큰 last(ms) */
 async function rows(kind,since,F){if(!KINDS_ROWS.includes(kind))throw mkErr('bad');const j=await rpc('lux_rows',{p_kind:kind,p_since:since,p_limit:200},F,true);
  const a=Array.isArray(j)?j:Array.isArray(j.rows)?j.rows:[];let nx=Number(j.next);
- if(!Number.isFinite(nx)){nx=since;if(kind==='dec'||kind==='exit')for(const r of a)if(Number.isFinite(Number(r.id))&&Number(r.id)>nx)nx=Number(r.id)}
+ if(!Number.isFinite(nx)){nx=since;if(kind==='dec'||kind==='exit')for(const r of a)if(Number.isFinite(Number(r.id))&&Number(r.id)>nx)nx=Number(r.id);if(kind==='spot')for(const r of a)if(Number.isFinite(Number(r.last))&&Number(r.last)>nx)nx=Number(r.last)}
  return{rows:a,next:nx}}
 /* ---- 서버 값 → 엔진 모양의 읽기 전용 가짜 장부 (§2). cache.pos = lux_rows('pos') 로 받아 둔 옛 포지션 ---- */
 const freeze=o=>{if(o&&typeof o==='object'&&!Object.isFrozen(o)){Object.freeze(o);for(const k of Object.keys(o))freeze(o[k])}return o};
