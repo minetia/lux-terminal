@@ -84,7 +84,7 @@ with sync_playwright() as p:
     ok(M.evaluate("[...document.querySelectorAll('#d-hist thead th')].map(x=>x.innerText).join('|')")=='진입 → 청산 시각|진입가|청산가|수수료 (USDT 환산)|순손익|진입 사유|청산 사유','칸 구성 7개')
     M.locator('#fillbox').screenshot(path='/tmp/shots/tab_hist_pc.png')
     # 시간대
-    def first_time():return M.inner_text('#d-hist tbody tr.cl td:first-child').split('→')[0].strip()
+    def first_time():return M.evaluate("document.querySelector('#d-hist tbody tr.cl td:first-child .tl').textContent").split('→')[0].strip()
     k=first_time();M.select_option('#tzsel','UTC');M.wait_for_timeout(300);u=first_time();M.select_option('#tzsel','local');M.wait_for_timeout(300);l=first_time()
     from datetime import datetime
     f=lambda x:datetime.strptime(x,'%Y-%m-%d %H:%M')

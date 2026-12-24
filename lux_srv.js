@@ -157,6 +157,18 @@ async function histFor(s,F){if(dead.lux_hist_get||!s||!s.ex)return s;let j;
 /* 서버 장부 읽기. 바뀐 때(same 아님)만 이력 줄을 더 받아 되붙인다. 이력을 못 받으면 오류로 던져 다음에 다시 읽는다(지난 기록이 빠진 장부를 화면에 두지 않음) */
 async function sGet(sig,F){const j=await rpc('lux_s_get',{p_sig:sig||null},F,true);
  if(j&&j.same!==true&&j.s&&typeof j.s==='object')j.s=await histFor(j.s,F);return j}
+/* ---- 서버에서 나눠 받기 (lux_32, 게시판 2389 1단계) ----
+   sHead(sig): lux_s_head → {ok,same,slim:true,seq,sig,ver,at,member,adm,s(줄인 장부),sum(건수·합계)}. 로그인 회원 몫만.
+   sRows(kind,o): lux_s_rows → {rows(큰 번호→작은 번호),more,next(다음 before),top(지금 가장 큰 번호),seq,sum(trade 첫 쪽만)}.
+     o={bot,before,after,limit,since}. kind: fill·trade·fpos·xfer·conv·tx.
+   서버에 아직 없으면(404) rpc 의 dead 깃발이 서고 code '404' 를 던진다 → 부른 쪽(lux_store srvApp)이 sGet(지금 길)로 간다. */
+const SLIM_KINDS=['fill','trade','fpos','xfer','conv','tx'];
+const nOrNull=v=>v==null||v===''||!Number.isFinite(Number(v))?null:Number(v);
+async function sHead(sig,F){const j=await rpc('lux_s_head',{p_sig:sig||null},F,true);
+ if(j.same!==true&&(j.slim!==true||!j.s||typeof j.s!=='object'))throw mkErr('http');return j}
+async function sRows(kind,o,F){if(!SLIM_KINDS.includes(kind))throw mkErr('bad');o=o||{};
+ const j=await rpc('lux_s_rows',{p_kind:kind,p_bot:nOrNull(o.bot),p_before:nOrNull(o.before),p_after:nOrNull(o.after),p_limit:nOrNull(o.limit),p_since:nOrNull(o.since)},F,true);
+ return{rows:Array.isArray(j.rows)?j.rows:[],more:j.more===true,next:nOrNull(j.next),top:nOrNull(j.top),seq:nOrNull(j.seq),sum:j.sum&&typeof j.sum==='object'?j.sum:null}}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const TRANS=['net','timeout','http','404'];
 const msgOf=(res,def)=>{if(res&&typeof res==='object'){if(typeof res.msg==='string'&&res.msg)return res.msg;if(typeof res.err==='string'&&res.err)return ERR[res.err]||res.err}return def};
@@ -219,6 +231,6 @@ function html2(j,o){o=o||{};const{E,U}=o,P=o.P||U,now=o.now||Date.now(),a=ages(j
     (now-(c.at||now)>180000?'<span class="dn">아직 처리되지 않았습니다</span>':'서버로 보냄 · 다음 판에 처리(최대 약 1분)');
    return `<div class="ord-note" data-req="${E(c.req)}"><b>${nm}</b> · ${tx}</div>`}).join('')+'</div>'}
  return head+er+pd}
-return{KEY,PEND,POLL_MS:PULSE_MS,PULSE_MS,VIEW_MS,STALE_MS,RESYNC_MS,OLD_MS,OFF_WAIT_MS,GRACE_MS,mode,on,spotOn,full,sGet,arcUndoAll,act,stale,pulse,sync:pulse,legacy:()=>dead.lux_pulse===true,reset:()=>{for(const k of Object.keys(dead))delete dead[k];HC.seq=null;HC.max=0;HC.rows=[]},LEGACY_MS,pulseLoop,judgeOk,view,rows,shadowS,cmd,pendGet,pendSet,ages,html2,err,admMode,admPush,admGet,mergeGet,mergeDone,cmpData,join,admJoinList,admJoinOk,admJoinNo,GNO,no,noOf,memberRow};
+return{KEY,PEND,POLL_MS:PULSE_MS,PULSE_MS,VIEW_MS,STALE_MS,RESYNC_MS,OLD_MS,OFF_WAIT_MS,GRACE_MS,mode,on,spotOn,full,sGet,sHead,sRows,SLIM_KINDS,has:fn=>dead[fn]!==true,arcUndoAll,act,stale,pulse,sync:pulse,legacy:()=>dead.lux_pulse===true,reset:()=>{for(const k of Object.keys(dead))delete dead[k];HC.seq=null;HC.max=0;HC.rows=[]},LEGACY_MS,pulseLoop,judgeOk,view,rows,shadowS,cmd,pendGet,pendSet,ages,html2,err,admMode,admPush,admGet,mergeGet,mergeDone,cmpData,join,admJoinList,admJoinOk,admJoinNo,GNO,no,noOf,memberRow};
 })();
 if(typeof module!=='undefined')module.exports=LuxSrv;

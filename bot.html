@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 모의 자동매매</title>
-<link rel="stylesheet" href="lux_ui.css?v=7dfd1ecb"><style>.band{display:none}</style></head>
+<link rel="stylesheet" href="lux_ui.css?v=77132cac"><style>.band{display:none}</style></head>
 <body hidden>
 <div id="hd"></div>
 <main class="wrap tm"><div class="sub" id="subhd"></div>
@@ -31,7 +31,7 @@
 </aside></div></main>
 <dialog id="dlg"><p id="dm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="dn" type="button">취소</button><button id="dy" type="button">확인</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=15bb873a"></script><script src="lux_ui.js?v=16c2fc33"></script><script src="lux_bot_run.js?v=74927001"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=74ac6d46"></script><script src="lux_merge.js?v=4dcc01b2"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=d0746e54"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=02428a96"></script><script src="lux_ui.js?v=16c2fc33"></script><script src="lux_bot_run.js?v=74927001"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=fcb37ff2"></script><script src="lux_merge.js?v=4dcc01b2"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=d0746e54"></script>
 <script>
 const{$,E,N,toast}=LuxUI;
 /* 차트 위 선물 표시: lux_chart.js 는 현물 체결 ▲▼와 봇 선만 그린다. 선물 표시는 lux_chart.js 가 내주는 공개 길(LuxChart.futPane · LuxChart.futMarks)로
@@ -114,20 +114,33 @@ const setHtml=(el,h)=>{if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}};
    펼친 줄·보던 건수·설명 열림은 MOB 에 두고, 다시 그릴 때마다 mobApply 로 되살린다 */
 const MF=['1','1','2','2','r','','2',''],MH=['1','2','2','','r','','2'],MP=['1','1','','','2','2','','r','','2'],MFF=['1','1','1','2','2','','','2'];
 const MBM=(m,i)=>m[i]?` data-m="${m[i]}"`:'';
-const TLS=(l,sh)=>`<span class="tl">${l}</span><span class="ts">${sh}</span>`;   /* PC 긴 시각 / 휴대폰 짧은 시각 */
-const MOB={n:{},x:{},ex:{}},MOB_N=10,MOB_MORE=20,mobOn=()=>matchMedia('(max-width:900px)').matches;
+const TLS=(l,sh,pc)=>`<span class="tl">${l}</span><span class="ts">${sh}</span><span class="tp2">${pc==null?l:pc}</span>`;   /* 긴 시각(펼침) / 휴대폰·좁은 창 짧은 시각 / PC 월-일 시:분(해가 다르면 연도) */
+const PXS=v=>`<span class="pf">${Lux.fmt('tUSDT',v)}</span><span class="p2">${M2(v)}</span>`;   /* 가격: 휴대폰·좁은 창은 전체, PC 는 소수점 2자리 · 줄을 누르면 전체 */
+const tzp=(ms,z)=>{if(!Number.isFinite(ms))return '—';const s=tzf(ms,z);return s.slice(0,4)===tzf(Date.now(),z).slice(0,4)?s.slice(5):s};
+const tzpe=(a,b,z)=>{const x=tzf(a,z),y=tzf(b,z);return x.slice(0,10)===y.slice(0,10)?y.slice(11):tzp(b,z)};   /* 같은 날 청산은 시각만 */
+const fpc=at=>{const t=String(at||'');return t.slice(0,4)===tzf(Date.now(),'local').slice(0,4)?t.slice(5,16):t.slice(0,16)};
+const MOB={n:{},x:{},ex:{}},MOB_N=10,MOB_PC=30,MOB_MORE=20,mobN0=()=>matchMedia('(min-width:901px)').matches?MOB_PC:MOB_N;
 function mobApply(){const box=$('fillbox');if(!box)return;
- box.querySelectorAll('table.mob').forEach(t=>{const id=t.id,n=MOB.n[id]||MOB_N,xs=MOB.x[id]||(MOB.x[id]=new Set()),tb=t.tBodies[0];let i=0,hide=false;
+ box.querySelectorAll('table.mob').forEach(t=>{const id=t.id,n=MOB.n[id]||mobN0(),xs=MOB.x[id]||(MOB.x[id]=new Set()),tb=t.tBodies[0];let i=0,hide=false;
   for(const r of tb?tb.rows:[]){if(r.classList.contains('none'))continue;if(r.classList.contains('fx')){r.classList.toggle('mh',hide);continue}
    hide=i>=n;r.classList.toggle('mh',hide);if(id!=='f-hist')r.classList.toggle('xo',xs.has(r.dataset.k));i++}
-  const host=t.closest('.tw')||t;let b=host.nextElementSibling;
+  const host=t.closest('.tscr')||t.closest('.tw')||t;let b=host.nextElementSibling;
   if(!b||!b.classList.contains('mobmore')){b=document.createElement('button');b.type='button';b.className='mobmore';b.dataset.t=id;host.after(b)}
   const rest=i-n;b.hidden=rest<=0;if(rest>0){const tx=`더 보기 (${Math.min(MOB_MORE,rest)}건 더 · 남은 ${rest}건)`;if(b.textContent!==tx)b.textContent=tx}});
  box.querySelectorAll('.mobexw').forEach(w=>{const on=!!MOB.ex[w.dataset.x];w.classList.toggle('on',on);const b=w.querySelector('.mobexb');if(b){const tx=on?'설명 접기':'설명';if(b.textContent!==tx)b.textContent=tx}})}
+/* [더 보기] 한 곳: "다음 20건" 을 달라고 부른다. 지금은 이미 받은 자료를 잘라 보여 주고(MOB_SRC 없음),
+   서버 나눠 받기(게시판 2389)에서 표마다 MOB_SRC[id]=async(want,id)=>… 로 서버에서 다음 줄을 받아 오게 바꾼다. 받기가 실패해도 가진 만큼은 보인다 */
+const MOB_SRC={},MOB_BUSY=new Set();
+async function mobMore(id){if(MOB_BUSY.has(id))return;const want=(MOB.n[id]||mobN0())+MOB_MORE,src=MOB_SRC[id];
+ if(src){MOB_BUSY.add(id);try{await src(want,id)}catch(e){}finally{MOB_BUSY.delete(id)}}
+ MOB.n[id]=Math.max(MOB.n[id]||mobN0(),want);mobApply()}
+/* PC 고정 높이 목록: 스크롤이 끝에 닿으면 [더 보기] 와 같은 mobMore 를 부른다(받은 배열을 따로 자르는 길은 없다) */
+$('fillbox').addEventListener('scroll',e=>{const w=e.target;if(!w.classList||!w.classList.contains('tscr')||w.scrollTop+w.clientHeight<w.scrollHeight-24)return;
+ const t=w.querySelector('table.mob'),b=w.nextElementSibling;if(t&&b&&b.classList.contains('mobmore')&&!b.hidden)mobMore(t.id)},true);
 $('fillbox').addEventListener('click',e=>{const t=e.target;
- const mb=t.closest('.mobmore');if(mb){MOB.n[mb.dataset.t]=(MOB.n[mb.dataset.t]||MOB_N)+MOB_MORE;mobApply();return}
+ const mb=t.closest('.mobmore');if(mb){mobMore(mb.dataset.t);return}
  const xb=t.closest('.mobexb');if(xb){const w=xb.closest('.mobexw');MOB.ex[w.dataset.x]=!MOB.ex[w.dataset.x];mobApply();return}
- if(!mobOn()||t.closest('a,button,select,input,label'))return;const r=t.closest('table.mob tbody tr');if(!r)return;const tbl=r.closest('table');
+ if(t.closest('a,button,select,input,label'))return;const r=t.closest('table.mob tbody tr');if(!r)return;const tbl=r.closest('table');
  if(tbl.id==='f-hist'||r.classList.contains('none')||r.classList.contains('fx')||r.dataset.k==null)return;
  const xs=MOB.x[tbl.id]||(MOB.x[tbl.id]=new Set()),k=r.dataset.k;if(xs.has(k))xs.delete(k);else xs.add(k);r.classList.toggle('xo',xs.has(k))});
 /* 체결 내역(한 건씩) · 거래 이력(진입→청산 한 줄), 둘 다 선택한 봇 기준 */
@@ -137,21 +150,22 @@ function renderFills(){const[S]=cur,b=bnow(),box=$('fillbox');
  $('fp-ffills').dataset.h='';$('fp-fhist').dataset.h='';
  if(!b){box.hidden=true;for(const k of['fp-fills','fp-hist','fp-sdec','fp-safter']){$(k).innerHTML='';$(k).dataset.h=''}return}
  const F=(S.ex.bt||[]).filter(f=>f.bot===b.id).sort((a,d)=>d.id-a.id).slice(0,60),L=['시각','방향','수량 BTC','체결가','금액','수수료','사유','칸 가격 차이'];
- const rows=F.map(f=>{const c=[TLS(E(f.at),E(String(f.at||'').slice(5))),f.side==='buy'?'매수':'매도',B(f.sat),Lux.fmt('tUSDT',f.px),U(f.usdt),f.feeAsset==='tBTC'?B(f.fee)+' BTC':U(f.fee),E(f.reason)+(f.cell!=null?`<small> · 칸${f.cell+1}</small>`:''),f.slip==null?'—':sg(f.slip)];
+ const rows=F.map(f=>{const c=[TLS(E(f.at),E(String(f.at||'').slice(5)),E(fpc(f.at))),f.side==='buy'?'매수':'매도',B(f.sat),PXS(f.px),U(f.usdt),f.feeAsset==='tBTC'?B(f.fee)+' BTC':U(f.fee),E(f.reason)+(f.cell!=null?`<small> · 칸${f.cell+1}</small>`:''),f.slip==null?'—':sg(f.slip)];
   return `<tr data-k="${f.id}">${c.map((x,i)=>`<td data-l="${L[i]}"${MBM(MF,i)}${i===1?` class="${f.side==='buy'?'up':'dn'}"`:''}>${x}</td>`).join('')}</tr>`}).join('');
- const h=`<h2>체결 내역 <span class="mut">· ${E(b.name)} (최근 ${F.length}건)</span></h2><table id="d-fills" class="mob"><thead><tr>${L.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows||'<tr class="none"><td colspan="8" class="mut">아직 체결이 없습니다.</td></tr>'}</tbody></table>
+ const h=`<h2>체결 내역 <span class="mut">· ${E(b.name)} (최근 ${F.length}건)</span></h2><div class="tscr"><table id="d-fills" class="mob"><thead><tr>${L.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows||'<tr class="none"><td colspan="8" class="mut">아직 체결이 없습니다.</td></tr>'}</tbody></table></div>
  <div class="mobexw" data-x="fills"><button type="button" class="mobexb">설명</button><div class="mut mobexd" style="margin-top:8px">체결가는 그 순간 받은 현재가입니다. 칸 가격 차이 = 체결가 − 칸 경계 가격(그리드만). 매수 금액은 쓴 시험 USDT, 매도 금액은 수수료를 뺀 받은 시험 USDT입니다.</div></div>`;
  /* 거래 이력 */
  const px=pxNow(),H=LuxHist.build(S,b,px),HL=['진입 → 청산 시각','진입가','청산가','수수료 (USDT 환산)','순손익','진입 사유','청산 사유'],MAXR=200;
  const rs=(r=>{const cnt={};r.entryReasons.forEach(x=>cnt[x]=(cnt[x]||0)+1);return Object.entries(cnt).map(([k,n])=>n>1?`${k} ×${n}`:k).join(', ')});
- const hr=H.rows.slice(0,MAXR).map(r=>{const dca=b.type==='dca';
-  const c=[TLS(`${tzf(r.entryAt,tz)} → ${r.closed?tzf(r.exitAt,tz):'<b class="prog">진행 중</b>'}`,`${tzs(r.entryAt,tz)} → ${r.closed?tzs(r.exitAt,tz):'<b class="prog">진행 중</b>'}`),
-   `${Lux.fmt('tUSDT',r.entryPx)}<small class="mut"> ${dca?`평균단가 · 매수 ${r.nBuys}회`:`칸${r.cell+1}`}</small>`,
-   r.closed?Lux.fmt('tUSDT',r.exitPx):'—',U(r.feeU),
+ const HR=[...H.rows.filter(r=>!r.closed),...H.rows.filter(r=>r.closed)];   /* 진행 중 거래는 맨 위로 모은다(각 묶음 안 순서는 그대로) */
+ const hr=HR.slice(0,MAXR).map(r=>{const dca=b.type==='dca';
+  const c=[TLS(`${tzf(r.entryAt,tz)} → ${r.closed?tzf(r.exitAt,tz):'<b class="prog">진행 중</b>'}`,`${tzs(r.entryAt,tz)} → ${r.closed?tzs(r.exitAt,tz):'<b class="prog">진행 중</b>'}`,`${tzp(r.entryAt,tz)} → ${r.closed?tzpe(r.entryAt,r.exitAt,tz):'<b class="prog">진행 중</b>'}`),
+   `${PXS(r.entryPx)}<small class="mut"> ${dca?`평균단가 · 매수 ${r.nBuys}회`:`칸${r.cell+1}`}</small>`,
+   r.closed?PXS(r.exitPx):'—',U(r.feeU),
    r.closed?`<b class="${cls(r.net)}">${sg(r.net)}</b>`:(r.unreal==null?'<span class="mut">시세 없음</span>':`<span class="mut">평가 </span><span class="${cls(r.unreal)}">${sg(r.unreal)}</span>`),
    E(dca?`매수 ${r.nBuys}회 (${rs(r)})`:rs(r)),r.closed?E(r.exitReason):'진행 중'];
   return `<tr class="${r.closed?'cl':'op'}" data-k="${r.entryAt}|${r.cell??''}|${r.nBuys??''}">${c.map((x,i)=>`<td data-l="${HL[i]}"${MBM(MH,i)}>${x}</td>`).join('')}</tr>`}).join('');
- const hh=`<h2 id="hist-title">거래 이력 (${H.rows.length}건 · 합계 ${sg(H.total)} USDT) <span class="mut">· ${E(b.name)}</span></h2><table id="d-hist" class="mob"><thead><tr>${HL.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${hr||'<tr class="none"><td colspan="7" class="mut">아직 거래가 없습니다.</td></tr>'}</tbody></table>
+ const hh=`<h2 id="hist-title">거래 이력 (${H.rows.length}건 · 합계 ${sg(H.total)} USDT) <span class="mut">· ${E(b.name)}</span></h2><div class="tscr"><table id="d-hist" class="mob"><thead><tr>${HL.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${hr||'<tr class="none"><td colspan="7" class="mut">아직 거래가 없습니다.</td></tr>'}</tbody></table></div>
  <div class="mobexw" data-x="hist"><button type="button" class="mobexb">설명</button><div class="mut mobexd" style="margin-top:8px">${H.rows.length>MAXR?`최근 ${MAXR}건만 표시합니다(합계는 전체). `:''}청산 ${H.closed}건 · 진행 중 ${H.open}건. 합계는 청산된 줄의 순손익만 더한 값이라 [내 봇]의 확정손익과 같습니다. 순손익은 수수료를 뺀 값이고, 진행 중 줄의 평가손익은 합계에 넣지 않습니다. 시각은 ${TZN[tz]} 기준(체결 가격을 받은 시각)입니다.</div></div>`;
  box.hidden=false;setFt(ftab,false);setHtml($('fp-fills'),h);setHtml($('fp-hist'),hh);renderSpotDec(b);renderSpotAfter(S,b);mobApply()}
 /* 현물 [체결 뒤 가격]: 현물 봇은 신호를 보지 않는다(차트 ▲▼는 체결). 그래서 신호로그 대신 체결마다 그 뒤 1·4·12봉 종가를 차트 봉으로 셈한다.
@@ -164,9 +178,9 @@ const SEC_TF={'1m':60,'5m':300,'15m':900,'30m':1800,'1h':3600,'4h':14400,'1d':86
 function renderSpotAfter(S,b){const tf=LuxChart.iv,sec=SEC_TF[tf],C=LuxChart.candles,F=(S.ex.bt||[]).filter(f=>f.bot===b.id).sort((a,d)=>d.id-a.id).slice(0,60);
  const pc=v=>v==null?'<span class="mut">대기</span>':`<span class="${v>0?'up':v<0?'dn':'mut'}">${v>0?'+':''}${v.toFixed(2)}%</span>`;
  const rows=sec?F.map(f=>{const a=spotAfter(f,C,sec),sd=f.side==='buy'?'<span class="up">매수</span>':'<span class="dn">매도</span>';
-  const c=[TLS(E(f.at),E(String(f.at||'').slice(5))),sd,Lux.fmt('tUSDT',f.px),a.out?'<span class="mut">봉 밖</span>':pc(a.r1),a.out?'—':pc(a.r4),a.out?'—':pc(a.r12),E(f.reason)],M=['1','1','2','r','2','2',''],L=['시각','방향','체결가','1봉 뒤','4봉 뒤','12봉 뒤','사유'];
+  const c=[TLS(E(f.at),E(String(f.at||'').slice(5)),E(fpc(f.at))),sd,PXS(f.px),a.out?'<span class="mut">봉 밖</span>':pc(a.r1),a.out?'—':pc(a.r4),a.out?'—':pc(a.r12),E(f.reason)],M=['1','1','2','r','2','2',''],L=['시각','방향','체결가','1봉 뒤','4봉 뒤','12봉 뒤','사유'];
   return `<tr data-k="${f.id}">${c.map((x,i)=>`<td data-l="${L[i]}"${MBM(M,i)}>${x}</td>`).join('')}</tr>`}).join(''):'';
- const h=`<h2 id="safter-title">체결 뒤 가격 <span class="mut">· ${E(b.name)} (최근 ${F.length}건 · 차트 ${E(tf||'-')} 봉 기준)</span></h2><table id="s-after" class="mob"><thead><tr><th>시각</th><th>방향</th><th>체결가</th><th>1봉 뒤</th><th>4봉 뒤</th><th>12봉 뒤</th><th>사유</th></tr></thead><tbody>${rows||`<tr class="none"><td colspan="7" class="mut">${sec?'아직 체결이 없습니다.':'이 차트 봉 단위에서는 셈하지 않습니다. 차트를 1m~1d 로 바꿔 주세요.'}</td></tr>`}</tbody></table>
+ const h=`<h2 id="safter-title">체결 뒤 가격 <span class="mut">· ${E(b.name)} (최근 ${F.length}건 · 차트 ${E(tf||'-')} 봉 기준)</span></h2><div class="tscr"><table id="s-after" class="mob"><thead><tr><th>시각</th><th>방향</th><th>체결가</th><th>1봉 뒤</th><th>4봉 뒤</th><th>12봉 뒤</th><th>사유</th></tr></thead><tbody>${rows||`<tr class="none"><td colspan="7" class="mut">${sec?'아직 체결이 없습니다.':'이 차트 봉 단위에서는 셈하지 않습니다. 차트를 1m~1d 로 바꿔 주세요.'}</td></tr>`}</tbody></table></div>
  <div class="mobexw" data-x="safter"><button type="button" class="mobexb">설명</button><div class="mut mobexd" style="margin-top:8px">현물 봇은 신호를 보지 않습니다 · 차트의 ▲▼는 신호가 아니라 이 봇의 체결입니다. 그래서 선물의 신호로그 대신, 체결마다 그 뒤 1·4·12봉 종가가 체결가보다 얼마나 움직였는지 보여 드립니다(수수료 빼지 않음). 봉은 지금 차트의 봉 단위이고, 아직 닫히지 않은 봉은 대기입니다. 이 브라우저에서 그릴 때마다 계산하며 저장하지 않습니다.</div></div>`;
  setHtml($('fp-safter'),h)}
 /* 현물 [판단 기록]: 서버가 현물 봇을 돌릴 때 남기는 판단(산 까닭·판 까닭·건너뛴 까닭, 같은 까닭은 한 줄 + 횟수). 서버 기록 읽기는 서버 준비(lux_31) 뒤 붙는다 */
@@ -187,12 +201,12 @@ function renderSpotDec(b){const box=$('fp-sdec'),srv=sdSrv(),lg=svLogged();
  const tb=!srv?none('현물 봇 판단 기록은 서버가 현물 봇을 돌릴 때만 남깁니다. 지금은 이 기기에서 봇이 돌고 있어 기록하지 않습니다(산 까닭·판 까닭·건너뛴 까닭, 같은 까닭은 한 줄로 묶고 횟수만 셉니다).')
   :!lg?none('서버 기록은 구글로 로그인하면 보입니다.')
   :rs.length?rs.map(r=>{const a=SACT[r.act]||[E(r.act||'-'),''],n=Number(r.n)||1,at=Number(r.at),ls=Number(r.last);
-    const tm=`<span class="tl">${tzs(at,tz)}${n>1&&ls>at?' ~ '+tzs(ls,tz).slice(6):''}</span><span class="ts">${tzs(at,tz).slice(6)}</span>`;
-    const px=r.lo!=null&&r.hi!=null&&Number(r.lo)!==Number(r.hi)?`${Lux.fmt('tUSDT',Number(r.lo))} ~ ${Lux.fmt('tUSDT',Number(r.hi))}`:r.px!=null?Lux.fmt('tUSDT',Number(r.px)):'-';
+    const tm=`<span class="tl">${tzs(at,tz)}${n>1&&ls>at?' ~ '+tzs(ls,tz).slice(6):''}</span><span class="ts">${tzs(at,tz).slice(6)}</span><span class="tp2">${tzs(at,tz)}${n>1&&ls>at?' ~ '+tzs(ls,tz).slice(6):''}</span>`;
+    const px=r.lo!=null&&r.hi!=null&&Number(r.lo)!==Number(r.hi)?`${PXS(Number(r.lo))} ~ ${PXS(Number(r.hi))}`:r.px!=null?PXS(Number(r.px)):'-';
     return `<tr><td data-m="1">${tm}</td><td data-m="1" class="${a[1]}">${a[0]}</td><td data-m="2">${E(r.msg||r.why||'-')}</td><td data-m="r">${n}회</td><td>${px}</td></tr>`}).join('')
   :SD.err?none('서버 판단 기록을 불러오지 못했습니다. 서버 준비가 덜 됐거나 연결이 끊겼습니다 — 잠시 뒤 다시 읽습니다.')
   :none(SD.at?'아직 이 봇의 판단 기록이 없습니다.':'서버 판단 기록을 불러오는 중…');
- setHtml(box,`<h2>판단 기록 <span class="mut">· ${E(b.name)} · 현물</span></h2><table id="s-dec" class="mob"><thead><tr><th>시각</th><th>판단</th><th>까닭</th><th>횟수</th><th>시세</th></tr></thead><tbody>${tb}</tbody></table>`)}
+ setHtml(box,`<h2>판단 기록 <span class="mut">· ${E(b.name)} · 현물</span></h2><div class="tscr"><table id="s-dec" class="mob"><thead><tr><th>시각</th><th>판단</th><th>까닭</th><th>횟수</th><th>시세</th></tr></thead><tbody>${tb}</tbody></table></div>`)}
 /* 선물 이력(차트 아래): lux_engine 선물 장부(S.ex.pos)만 읽는다. 체결 한 번이 한 줄, 거래 한 건이 한 줄 */
 const M2=v=>{const n=Number(v)||0,r=(BigInt(Math.abs(Math.round(n)))+5000n)/10000n,i=r/100n,f=String(r%100n).padStart(2,'0');return (n<0&&r>0n?'−':'')+i.toLocaleString('ko-KR')+'.'+f},SG2=v=>{const t=M2(v);return (v>0&&t!=='0.00'?'+':'')+t};
 const FWHY=w=>/^TP$/i.test(w)?'익절':/^SL$/i.test(w)?'손절':/반전/.test(w)?'신호 반전':/익절/.test(w)?'익절':/손절/.test(w)?'손절':/추적/.test(w)?'추적':/강제/.test(w)?'강제청산':/배열/.test(w)?'배열 변경':/EMA/i.test(w)?'EMA 교차':/수동/.test(w)?'수동':w||'-';
@@ -203,18 +217,18 @@ function renderFutHist(S){const box=$('fillbox'),id=cur[1],px=pxNow(),MAXR=200;
  const side=x=>x.side>0?'<span class="up">롱</span>':'<span class="dn">숏</span>';
  const HL=['진입 → 청산','방향','레버','봉','진입가','청산가','수수료','순손익','진입','청산 사유'];
  const hr=P.slice(0,MAXR).map(x=>{const o=x.st==='open',v=o?Lux.futView(S,id,px):null;
-  const c=[`${tzs(x.atMs,tz)} → ${o?'<b class="prog">보유 중</b>':tzs(x.closedAt,tz)}`,side(x),x.lev+'x',x.tf?E(x.tf):'-',Lux.fmt('tUSDT',x.ep),o?'-':Lux.fmt('tUSDT',x.cpx),M2((x.feeIn||0)+(x.feeOut||0)),
+  const c=[TLS(`${tzf(x.atMs,tz)} → ${o?'<b class="prog">보유 중</b>':tzf(x.closedAt,tz)}`,`${tzs(x.atMs,tz)} → ${o?'<b class="prog">보유 중</b>':tzs(x.closedAt,tz)}`,`${tzp(x.atMs,tz)} → ${o?'<b class="prog">보유 중</b>':tzpe(x.atMs,x.closedAt,tz)}`),side(x),x.lev+'x',x.tf?E(x.tf):'-',PXS(x.ep),o?'-':PXS(x.cpx),M2((x.feeIn||0)+(x.feeOut||0)),
    o?(v.hasPx?`<span class="mut">평가 ${SG2(v.up)}</span>`:'<span class="mut">시세 없음</span>'):`<b class="${cls(net(x))}">${SG2(net(x))}</b>`,FKIND(x),o?'보유 중':E(FWHY(x.why))];
   const op=fxOpen.has(x.id);
   return `<tr class="${o?'op':'cl'}${op?' fxon':''}" data-pid="${x.id}" title="눌러서 이 거래의 판단 기록 보기">${c.map((y,i)=>`<td data-l="${HL[i]}"${MBM(MP,i)}>${i===0?`<span><span class="fxar">${op?'▾':'▸'}</span> ${y}</span>`:y}</td>`).join('')}</tr>`+(op?fxRow(S,x,px):'')}).join('');
- const hh=`<h2 id="fhist-title">거래 이력 (${P.length}건 · 합계 ${SG2(tot)} USDT) <span class="mut">· 선물</span></h2><div class="tw"><table id="f-hist" class="mob"><thead><tr>${HL.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${hr||'<tr class="none"><td colspan="10" class="mut">아직 선물 거래가 없습니다.</td></tr>'}</tbody></table></div>
+ const hh=`<h2 id="fhist-title">거래 이력 (${P.length}건 · 합계 ${SG2(tot)} USDT) <span class="mut">· 선물</span></h2><div class="tw tscr"><table id="f-hist" class="mob"><thead><tr>${HL.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${hr||'<tr class="none"><td colspan="10" class="mut">아직 선물 거래가 없습니다.</td></tr>'}</tbody></table></div>
  <div class="mobexw" data-x="fhist"><button type="button" class="mobexb">설명</button><div class="mut mobexd" style="margin-top:8px">${P.length>MAXR?`최근 ${MAXR}건만 표시합니다(합계는 전체). `:''}청산 ${cl.length}건 · 보유 중 ${P.length-cl.length}건. 줄을 누르면 그 거래의 판단 기록(진입 → 유지 → 청산)이 바로 아래에 펼쳐지고, 다시 누르면 접힙니다. 합계는 청산된 줄의 순손익(수수료를 뺀 값)만 더한 값이고, 보유 중 줄의 평가손익은 넣지 않습니다. 시각은 ${TZN[tz]} 기준입니다. 봉은 자동매매 프리셋의 봉이고 손으로 연 거래는 -입니다.</div></div>`;
  const FL=['시각','방향','구분','가격','수량 BTC','레버','수수료','진입'],E2=[];
- P.forEach(x=>{E2.push([x.atMs,x.id,0,[tzs(x.atMs,tz),side(x),'진입',Lux.fmt('tUSDT',x.ep),B(x.qty),x.lev+'x',M2(x.feeIn||0),FKIND(x)]]);
-  if(x.st!=='open')E2.push([x.closedAt,x.id,1,[tzs(x.closedAt,tz),side(x),'청산',Lux.fmt('tUSDT',x.cpx),B(x.qty),x.lev+'x',M2(x.feeOut||0),FKIND(x)]])});
+ P.forEach(x=>{E2.push([x.atMs,x.id,0,[TLS(tzf(x.atMs,tz),tzs(x.atMs,tz),tzp(x.atMs,tz)),side(x),'진입',PXS(x.ep),B(x.qty),x.lev+'x',M2(x.feeIn||0),FKIND(x)]]);
+  if(x.st!=='open')E2.push([x.closedAt,x.id,1,[TLS(tzf(x.closedAt,tz),tzs(x.closedAt,tz),tzp(x.closedAt,tz)),side(x),'청산',PXS(x.cpx),B(x.qty),x.lev+'x',M2(x.feeOut||0),FKIND(x)]])});
  E2.sort((a,b)=>(b[0]-a[0])||(b[1]-a[1])||(b[2]-a[2]));
  const fr=E2.slice(0,MAXR*2).map(e=>`<tr data-k="${e[1]}-${e[2]}">${e[3].map((y,i)=>`<td data-l="${FL[i]}"${MBM(MFF,i)}>${y}</td>`).join('')}</tr>`).join('');
- const ff=`<h2>체결 이력 <span class="mut">· 선물 (${E2.length}건)</span></h2><div class="tw"><table id="f-fills" class="mob"><thead><tr>${FL.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${fr||'<tr class="none"><td colspan="8" class="mut">아직 선물 체결이 없습니다.</td></tr>'}</tbody></table></div>
+ const ff=`<h2>체결 이력 <span class="mut">· 선물 (${E2.length}건)</span></h2><div class="tw tscr"><table id="f-fills" class="mob"><thead><tr>${FL.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${fr||'<tr class="none"><td colspan="8" class="mut">아직 선물 체결이 없습니다.</td></tr>'}</tbody></table></div>
  <div class="mobexw" data-x="ffills"><button type="button" class="mobexb">설명</button><div class="mut mobexd" style="margin-top:8px">진입과 청산을 따로 한 줄씩 셉니다. 수수료는 그 체결에서 낸 값입니다. 시각은 ${TZN[tz]} 기준입니다.</div></div>`;
  box.hidden=false;setFt(ftab,false);setHtml($('fp-ffills'),ff);setHtml($('fp-fhist'),hh);bindFhistClick();mobApply()}
 /* 거래 이력 → 판단 기록: 줄을 누르면 바로 아래에 펼친다(창을 띄우지 않음). 연결은 pos(포지션 번호)가 먼저, 없으면 시각·방향으로 맞춘다 */
@@ -593,7 +607,7 @@ function renderFd(){const[S,id]=cur,p=LuxSig.preset(fa.p),px=pxNow();
 function renderFlogTabs(){if(!cur||!fa)return;
  const KS=ms=>Number.isFinite(ms)?tzf(ms,'Asia/Seoul'):'—',LG=FLOG().rows(50),
   lr=LG.map(x=>`<tr data-k="${x.at}|${E(x.pre)}"><td data-l="시각" data-m="1">${KS(x.at).slice(5)}</td><td data-l="프리셋">${E(x.pre)}</td><td data-l="신호 봉">${KS(x.bar*1000).slice(5)}${x.tf?' '+E(x.tf):''}</td><td data-l="판단" data-m="r">${ACT[x.act]||E(x.act)}${x.side?(x.side>0?' · 롱':' · 숏'):''}${x.pos?` <small class="mut">#${x.pos}</small>`:''}</td><td data-l="까닭" data-m="2">${E(x.why||'')}${x.blk?` <span class="mut">(막힘: ${E(x.blk)})</span>`:''}${x.note?` <span class="mut">(${E(x.note)})</span>`:''}</td></tr>`).join('');
- setHtml($('fp-flog'),`<h2>판단 기록 <span class="mut">· 신호마다 첫 판단 한 줄 (최근 ${LG.length}건 · 전체 ${FLOG().count()}건 · 새것이 위)</span></h2><table id="fd-log" class="mob"><thead><tr><th>시각 (KST)</th><th>프리셋</th><th>신호 봉</th><th>판단</th><th>까닭</th></tr></thead><tbody>${lr||'<tr class="none"><td colspan="5" class="mut">아직 기록이 없습니다.</td></tr>'}</tbody></table>
+ setHtml($('fp-flog'),`<h2>판단 기록 <span class="mut">· 신호마다 첫 판단 한 줄 (최근 ${LG.length}건 · 전체 ${FLOG().count()}건 · 새것이 위)</span></h2><div class="tscr"><table id="fd-log" class="mob"><thead><tr><th>시각 (KST)</th><th>프리셋</th><th>신호 봉</th><th>판단</th><th>까닭</th></tr></thead><tbody>${lr||'<tr class="none"><td colspan="5" class="mut">아직 기록이 없습니다.</td></tr>'}</tbody></table></div>
   <div class="mobexw" data-x="flog"><button type="button" class="mobexb">설명</button><div class="mut mobexd" style="margin-top:8px">${srvM?'서버가 남긴 기록입니다(최근 것만 보입니다).':'이 브라우저(lux_fsig)에만 남는 기록이고 최근 200건까지 둡니다.'} 들어가지 않은 신호(진입하지 않음·신호 없음)도 여기 남습니다. 거래 하나의 판단은 [거래 이력]에서 그 줄을 누르면 펼쳐집니다.</div></div>`);
  /* 신호로그 (LuxSigLog 기반) */
  const allSL=SLOG().rows(1000);
@@ -622,7 +636,7 @@ function renderFlogTabs(){if(!cur||!fa)return;
   <div class="row" style="gap:6px;margin:6px 0"><select id="sl-pre"><option value="">전체 프리셋</option>${preOpts}</select><select id="sl-tf"><option value="">전체 봉</option>${tfOpts}</select></div>
   <table id="fd-slsum"><thead><tr><th>프리셋</th><th>신호수</th><th>하루평균</th><th>진입 가능</th><th>${L1} 맞음</th></tr></thead><tbody>${sumRows}</tbody></table>
   <div class="mut" style="margin:6px 0 10px">1봉 뒤 맞음 = 신호 다음 확정 봉 종가가 신호 방향으로 움직인 비율. 괄호는 방향을 맞춘 평균 움직임(수수료 빼지 않음)과 계산된 건수입니다. 대기는 아직 그 봉이 마감되지 않은 것입니다.</div>
-  <table id="fd-siglog" class="mob"><thead><tr><th>시각 (KST)</th><th>프리셋</th><th>봉</th><th>방향</th><th>판정</th><th>${L1}</th><th>${L4}</th><th>${L12}</th></tr></thead><tbody>${slr||'<tr class="none"><td colspan="8" class="mut">아직 신호가 없습니다. 이 화면을 열어 두면 봉이 마감될 때 쌓입니다.</td></tr>'}</tbody></table>`);bindSlFilter();mobApply()}
+  <div class="tscr"><table id="fd-siglog" class="mob"><thead><tr><th>시각 (KST)</th><th>프리셋</th><th>봉</th><th>방향</th><th>판정</th><th>${L1}</th><th>${L4}</th><th>${L12}</th></tr></thead><tbody>${slr||'<tr class="none"><td colspan="8" class="mut">아직 신호가 없습니다. 이 화면을 열어 두면 봉이 마감될 때 쌓입니다.</td></tr>'}</tbody></table></div>`);bindSlFilter();mobApply()}
 document.addEventListener('click',e=>{if(!mode)return;const t=e.target;
  if(t.closest('#fd-send')){toast('서버가 아직 준비되지 않았습니다. lux-runner를 배포한 뒤 사용할 수 있습니다.');return}
  const sb=t.closest('[data-seg]');if(sb){seg=sb.dataset.seg;svk(SG_KEY,seg);applyView();render();return}

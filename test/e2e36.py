@@ -35,7 +35,22 @@ def up():
         return False
 
 
+def ours():
+    """열린 포트가 이 저장소(history.html)를 주는 서버인지 — 남이 같은 포트에 다른 폴더를 띄워 두었으면 아니다"""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(U + 'history.html', timeout=2) as r:
+            return r.status == 200 and 'id="hl"' in r.read().decode('utf-8', 'replace')
+    except Exception:
+        return False
+
+
 srv = None
+if up() and not ours():
+    # 남의 서버가 이 포트를 잡고 있다: 그 서버는 건드리지 않고 빈 포트를 골라 쓴다
+    _s = socket.socket(); _s.bind(('127.0.0.1', 0)); PORT = _s.getsockname()[1]; _s.close()
+    U = 'http://localhost:%d/' % PORT
+    print('알림: 포트가 다른 서버에 잡혀 있어 %d 번을 씁니다' % PORT, flush=True)
 if not up():
     srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '--directory', ROOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(40):

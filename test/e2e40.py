@@ -439,7 +439,7 @@ with sync_playwright() as p:
         if cx:
             cx.close()
 
-    # ---------- 1280px: PC 표는 지금과 똑같다 ----------
+    # ---------- 1280px: PC 표 (12-24 게시판 2390: 처음 30건 + [더 보기], 설명은 그대로 보임) ----------
     cx = P = None
     try:
         cx, P = ctx(b, 1280)
@@ -451,9 +451,9 @@ with sync_playwright() as p:
                 e = P.evaluate(EXP_JS, tid)
                 p_ = '[1280] %s ' % tid
                 ck(s is not None and s['cls'], p_ + '표에 class mob')
-                ck(s is not None and s['vis'] == s['n'] and s['n'] > 10, p_ + '모든 줄이 보인다 (%s/%s, mh %s)' % (s and s['vis'], s and s['n'], s and s['mh']))
+                ck(s is not None and s['vis'] == min(s['n'], 30) and s['n'] > 10, p_ + 'PC 는 처음 30건(적으면 전부)이 보인다 (%s/%s, mh %s)' % (s and s['vis'], s and s['n'], s and s['mh']))
                 ck(s is not None and s['thv'], p_ + 'thead 가 보인다')
-                ck(s is not None and not s['bv'], p_ + 'button.mobmore 는 안 보인다')
+                ck(s is not None and s['bv'] == (s['n'] > 30), p_ + 'button.mobmore 는 30건을 넘을 때만 보인다')
                 if tid in ('d-fills', 'd-hist', 'f-fills', 'f-hist') or (e and e['w']):
                     ck(e is not None and e['w'] and not e['bv'] and e['dv'], p_ + '.mobexb 는 안 보이고 .mobexd 는 보인다 %s' % e)
             sect('1280 ' + tid, pc)
@@ -463,12 +463,12 @@ with sync_playwright() as p:
             TITLES['spot1280'] = P.inner_text('#hist-title')
             nrows = P.evaluate("()=>[...document.querySelectorAll('#d-hist tbody tr:not(.none):not(.fx)')].filter(r=>r.getBoundingClientRect().height>0).length")
             m = re.search(r'\((\d+)건', TITLES['spot1280'])
-            ck(m is not None and int(m.group(1)) <= 200 and nrows == int(m.group(1)), '[1280] 현물 거래 이력 tbody 줄 수 %d = 제목 N (%s)' % (nrows, TITLES['spot1280']))
+            ck(m is not None and int(m.group(1)) <= 200 and nrows == min(30, int(m.group(1))), '[1280] 현물 거래 이력 tbody 줄 수 %d = 제목 N (%s)' % (nrows, TITLES['spot1280']))
             goto_table(P, 'f-hist')
             TITLES['fut1280'] = P.inner_text('#fhist-title')
             nrows = P.evaluate("()=>[...document.querySelectorAll('#f-hist tbody tr[data-pid]')].filter(r=>r.getBoundingClientRect().height>0).length")
             m = re.search(r'\((\d+)건', TITLES['fut1280'])
-            ck(m is not None and nrows == int(m.group(1)), '[1280] 선물 거래 이력 tbody 줄 수 %d = 제목 N (%s)' % (nrows, TITLES['fut1280']))
+            ck(m is not None and nrows == min(30, int(m.group(1))), '[1280] 선물 거래 이력 tbody 줄 수 %d = 제목 N (%s)' % (nrows, TITLES['fut1280']))
         sect('1280 제목', t1280)
 
         def shot1280():

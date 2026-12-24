@@ -20,7 +20,7 @@ SPY="""(()=>{if(location.pathname.endsWith('admin.html')){const v=()=>{for(const
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     def newcx(w=1280):
-        cx=b.new_context(viewport={'width':w,'height':900},locale='ko-KR');cx.route('https://api.bybit.com/**/tickers*',tick);cx.route('https://api.bybit.com/**/kline*',kl);cx.add_init_script(SPY);return cx
+        cx=b.new_context(viewport={'width':w,'height':900},locale='ko-KR');cx.route('https://api.bybit.com/**/tickers*',tick);cx.route('https://api.bybit.com/**/kline*',kl);cx.route('https://*.supabase.co/**',lambda r:r.abort());cx.add_init_script(SPY);return cx  # 진짜 서버 상태(서버가 장부를 맡음)에 따라 로컬 PIN 저장이 막히지 않게 서버 주소는 끊는다
     errs=[]
     def pg(cx):
         P=cx.new_page();P.on('pageerror',lambda e:errs.append(str(e)[:200]));P.on('console',lambda m:m.type=='error' and 'google' not in m.text and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text[:200]));return P

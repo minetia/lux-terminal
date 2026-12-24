@@ -150,7 +150,7 @@ with sync_playwright() as p:
     pos=M.evaluate("app.S.ex.pos.filter(p=>p.who===1).sort((a,b)=>b.id-a.id).map(p=>({id:p.id,side:p.side,lev:p.lev,tf:p.tf,auto:p.auto,st:p.st,why:p.why,at:p.atMs,cl:p.closedAt,ep:Lux.fmt('tUSDT',p.ep),cpx:p.cpx?Lux.fmt('tUSDT',p.cpx):null,fee:Lux.fmt('tUSDT',(p.feeIn||0)+(p.feeOut||0)),feeN:(p.feeIn||0)+(p.feeOut||0),net:p.st==='closed'?p.pnl-(p.feeIn||0)-(p.feeOut||0):null,qty:Lux.fmt('tBTC',p.qty),fin_n:p.feeIn||0,fout_n:p.feeOut||0}))")
     from datetime import timedelta
     kst=lambda ms:(datetime.fromtimestamp(ms/1000,timezone.utc)+timedelta(hours=9)).strftime('%m-%d %H:%M')
-    rows=M.evaluate("[...document.querySelectorAll('#f-hist tbody tr[data-pid]')].map(r=>({id:+r.dataset.pid,c:[...r.children].map(x=>x.innerText.replace(/\\s+/g,' ').trim())}))")
+    rows=M.evaluate("[...document.querySelectorAll('#f-hist tbody tr[data-pid]')].map(r=>({id:+r.dataset.pid,c:[...r.children].map(x=>(k=>{k=x.cloneNode(true);k.querySelectorAll('.tl,.tp2,.p2').forEach(e=>e.remove());return k.textContent.replace(/\\s+/g,' ').trim()})())}))")
     ok([r['id'] for r in rows]==[p['id'] for p in pos],'최신이 위: 줄 순서 %s = 장부 id 내림차순 %s'%([r['id'] for r in rows],[p['id'] for p in pos]))
     WHY={'신호 반전':'신호 반전','수동 청산':'수동','추적청산':'추적','강제청산':'강제청산','TP':'익절','SL':'손절'}
     def m2(v):
@@ -183,7 +183,7 @@ with sync_playwright() as p:
     M.click('#ftabs [data-ft=fills]');M.wait_for_selector('#f-fills',state='visible')
     FL=M.evaluate("[...document.querySelectorAll('#f-fills thead th')].map(x=>x.innerText.trim()).join('|')")
     ok(FL=='시각|방향|구분|가격|수량 BTC|레버|수수료|진입','체결 이력 칸 차례: '+FL)
-    fr=M.evaluate("[...document.querySelectorAll('#f-fills tbody tr')].map(r=>[...r.children].map(x=>x.innerText.replace(/\\s+/g,' ').trim()))")
+    fr=M.evaluate("[...document.querySelectorAll('#f-fills tbody tr')].map(r=>[...r.children].map(x=>(k=>{k=x.cloneNode(true);k.querySelectorAll('.tl,.tp2,.p2').forEach(e=>e.remove());return k.textContent.replace(/\\s+/g,' ').trim()})()))")
     ok(len(fr)==13,'체결 한 번이 한 줄: 포지션 7개(청산 6) = 13줄 (지금 %d줄)'%len(fr))
     ev=[]
     for p in pos:

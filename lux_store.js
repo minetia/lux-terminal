@@ -18,12 +18,20 @@ const deep=o=>{if(o&&typeof o==='object'&&!Object.isFrozen(o)){Object.freeze(o);
 const pinLock=()=>{try{return typeof LuxSrv!=='undefined'&&typeof LuxSrv.full==='function'&&LuxSrv.full()===true&&!(typeof LuxAuth!=='undefined'&&LuxAuth.session())}catch{return false}};
 const SRV_PIN='서버가 장부를 맡고 있습니다. 구글로 로그인해야 바꿀 수 있습니다.';
 const SRV_RUN='서버 장부 모드에서는 화면이 장부를 직접 바꾸지 않습니다.';
-function srvApp(draw,toast){let S=null,sig=null,me=0,adm=false,err=null,gotAt=0,lastTry=0,busy=false,lastS=null,pending=null,loaded=false;const cbs=[];
+/* 나눠 받기(lux_32, 게시판 2389): o.slim===true 일 때만 lux_s_head 로 열고 이력은 rows() 로 필요할 때 이어 받는다.
+   기본(o 없음)은 지금과 똑같이 sGet(장부 전체 + 이력 되붙이기). head·rows 가 404 면 그 페이지는 지금 길로 바꾼다(toFull).
+   ?srvfull=1 이면 새 함수가 있어도 지금 길(되돌림 확인용, 저장 키 없음). 받은 줄은 페이지 메모리에만 둔다 */
+function srvApp(draw,toast,o){o=o||{};let S=null,sig=null,me=0,adm=false,err=null,gotAt=0,lastTry=0,busy=false,lastS=null,pending=null,loaded=false;const cbs=[];
  const q=(typeof location!=='undefined'&&location.search)?new URLSearchParams(location.search):null,mv=q?+q.get('srvmin'):0,MIN=mv>=200?mv:15000; /* 읽기 간격(시험 확인용 ?srvmin=300) */
+ let slim=o.slim===true&&!(q&&q.get('srvfull')==='1')&&typeof LuxSrv.sHead==='function',sum=null,seq=null;const RC=new Map();
  const note=()=>{try{draw()}catch(e){}for(const f of cbs.slice()){try{f(api)}catch(e){}}};
+ /* slim 이면 head, 404 면 이 페이지는 지금 길(sig 없이 처음부터) */
+ async function read(){if(slim){try{const j=await LuxSrv.sHead(sig);if(j&&j.same!==true){sum=deep(j.sum||null);if(seq!==j.seq)RC.clear();seq=j.seq??null}return j}
+   catch(e){if(!(e&&e.code==='404'))throw e;slim=false;sig=null;sum=null;seq=null;RC.clear()}}
+  return LuxSrv.sGet(sig)}
  async function refresh(force){if(busy)return false;if(!force){if(typeof document!=='undefined'&&document.hidden)return false;if(Date.now()-lastTry<MIN)return false}
   busy=true;lastTry=Date.now();let changed=false;
-  try{const j=await LuxSrv.sGet(sig);err=null;gotAt=Date.now();
+  try{const j=await read();err=null;gotAt=Date.now();
    if(j&&j.same!==true&&j.s&&typeof j.s==='object'){S=deep(j.s);sig=j.sig||null;changed=true;loaded=true}
    if(j&&j.member!=null){const m=typeof j.member==='object'?j.member.id:j.member;if(Number(m)>0)me=Number(m)}
    if(j&&typeof j.adm==='boolean')adm=j.adm;if(j&&j.same===true&&S)loaded=true}
@@ -36,6 +44,29 @@ function srvApp(draw,toast){let S=null,sig=null,me=0,adm=false,err=null,gotAt=0,
  let gone=false;
  const api={get srv(){return true},get S(){return S},get sig(){return sig},get me(){return me},get adm(){return adm},get loaded(){return loaded},
   get stale(){return !!err||(gotAt>0&&Date.now()-gotAt>180000)},get err(){return err},get gotAt(){return gotAt},get gone(){return gone},get pending(){return pending},
+  get slim(){return slim},get sum(){return sum},get seq(){return seq},
+  /* 그 페이지를 지금 길(sGet)로 바꾼다 — rows 가 404 일 때 */
+  async toFull(){if(!slim)return false;slim=false;sig=null;sum=null;seq=null;RC.clear();return refresh(true)},
+  /* 이력 나눠 받기(slim 일 때만, 아니면 null — 화면은 지금 코드로). ro={bot,more,since,limit}
+     처음 10건 → more:true 마다 20건. head 지문이 바뀐 뒤 부르면 새 줄만(p_after=top) 받아 앞에 붙인다.
+     trade 는 새 줄과 같은 칸(pk)의 열린 줄을 빼고 끼운다. seq 가 바뀌면 받아 둔 것을 버리고 처음부터. since(차트용)는 받아 두지 않는다 */
+  async rows(kind,ro){ro=ro||{};if(!slim)return null;
+   const kOf=r=>kind==='trade'?Number(r.lastId):Number(r.id),bot=ro.bot==null?null:ro.bot;
+   const call=async a=>{try{return await LuxSrv.sRows(kind,Object.assign({bot},a))}catch(e){if(e&&e.code==='404'){await api.toFull();return null}throw e}};
+   if(ro.since!=null){const r=await call({since:ro.since,limit:ro.limit});return r&&{rows:r.rows,more:r.more,top:r.top,sum:r.sum}}
+   const key=kind+'|'+(bot??'');let c=RC.get(key);
+   const first=async()=>{const r=await call({limit:ro.limit||10});if(!r)return null;c={rows:r.rows.slice(),next:r.next,more:r.more,top:r.top,sum:r.sum,seq:r.seq??seq,sig};RC.set(key,c);return c};
+   if(!c||c.seq!==seq){if(!(await first()))return null}
+   else if(c.sig!==sig){const r=await call({after:c.top,limit:50});if(!r)return null;
+    if(r.seq!=null&&r.seq!==c.seq){if(!(await first()))return null}
+    else if(r.rows.length>=50){if(!(await first()))return null}  /* 새 줄이 한 쪽보다 많으면 처음부터 */
+    else{const nk=new Set(r.rows.map(kOf)),pks=new Set(kind==='trade'?r.rows.map(x=>x.pk):[]);
+     c.rows=r.rows.concat(c.rows.filter(x=>!nk.has(kOf(x))&&!(kind==='trade'&&x.closed===false&&pks.has(x.pk)))).sort((a,b)=>kOf(b)-kOf(a));
+     if(r.top!=null)c.top=r.top;c.sig=sig;
+     if(kind==='trade'){const s1=await call({limit:1});if(!s1)return null;c.sum=s1.sum}}}  /* 거래 이력 건수·합계는 첫 쪽 답에만 있다 */
+   if(ro.more&&c.more){const r=await call({before:c.next,limit:ro.limit||20});if(!r)return null;const have=new Set(c.rows.map(kOf));
+    c.rows=c.rows.concat(r.rows.filter(x=>!have.has(kOf(x))));c.next=r.next;c.more=r.more}
+   return{rows:c.rows.slice(),more:c.more,top:c.top,sum:c.sum}},
   onSrv(f){if(typeof f==='function')cbs.push(f)},
   async boot(){await refresh(true);try{LuxSrv.pulseLoop(pulseChanged).kick()}catch{}return S},
   async sync(){if(err)await refresh(false)},refresh,
@@ -49,7 +80,7 @@ function srvApp(draw,toast){let S=null,sig=null,me=0,adm=false,err=null,gotAt=0,
  if(typeof addEventListener!=='undefined'){addEventListener('focus',()=>refresh(false));if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(false)});addEventListener('online',()=>refresh(false))}
  return api}
 /* 만들어 쓰기: draw(다시 그리기), toast(알림) 를 넘긴다. 서버 모드면 서버 장부 앱을 돌려준다(app.srv===true). */
-function app(draw,toast){if(srvWanted())return srvApp(draw,toast);
+function app(draw,toast,o){if(srvWanted())return srvApp(draw,toast,o);
  let S=null,last=0,busy=false;
  async function store(){S.saved=Math.max(Date.now(),last+1);last=S.saved;const t=JSON.stringify(S);let ok=false;
   try{const o=localStorage.getItem(KEY);if(o)localStorage.setItem(KEY+'_before_v'+(S.v||1),o)}catch{}

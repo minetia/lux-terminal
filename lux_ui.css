@@ -264,7 +264,7 @@ button,.tile,select,input{min-height:44px}
 /* 휴대폰 목록(12-24): 차트 아래 기록 표를 한 건 두 줄로 · 누르면 펼침(xo, 선물 거래 이력은 fxon) · 10건 + [더 보기] · 설명은 [설명] 안.
    900px 넘으면 아래 규칙은 쓰지 않아 PC 표는 그대로다. 옛 휴대폰 카드 규칙(.fillbox #d-hist 등)보다 앞서도록 #fillbox 로 시작한다 */
 .mobmore,.mobexb{display:none}.ts{display:none}
-@media(max-width:900px){
+@media(max-width:1100px){
  #fillbox table.mob{display:block;width:100%;min-width:0!important}
  #fillbox table.mob thead{display:none}
  #fillbox table.mob .tl{display:none}#fillbox table.mob .ts{display:inline}
@@ -292,4 +292,35 @@ button,.tile,select,input{min-height:44px}
  #fillbox table.mob tr:not(.xo) td[data-m] small{display:none}
  #fillbox #d-fills.mob tr:not(.xo) td:nth-child(7)::before,#fillbox #d-hist.mob tr:not(.xo) td:nth-child(7)::before{content:none}
  .mobexw .mobexd{display:none}.mobexw.on .mobexd{display:block}
+}
+
+/* PC 목록(12-24 게시판 2390): 901px 이상은 목록 칸을 고정 높이로 두고 그 안에서만 스크롤 · 제목 줄(thead)은 위에 붙임 · 처음 30건 + [더 보기]/스크롤 끝.
+   1100px 까지는 위 휴대폰 규칙(두 줄 모양)을 그대로 쓴다. 가격은 소수점 2자리(.p2), 시각은 월-일 시:분(.tp2) — 줄을 누르면 전체(.pf · .tl). 900px 이하(휴대폰)는 바뀌지 않는다 */
+.p2,.tp2{display:none}
+@media(min-width:901px){
+ #fillbox .tscr{display:block;max-height:clamp(240px,calc(100vh - 220px),760px);overflow:auto;overscroll-behavior:contain}
+ #fillbox table.mob tr.mh{display:none}
+ #fillbox .tscr thead th{position:sticky;top:0;z-index:2;background:var(--p);box-shadow:0 1px 0 var(--bd)}
+ .mobmore{display:block;width:100%;margin:6px 0 0;min-height:34px}.mobmore[hidden]{display:none}
+
+ /* 차트 아래 빈 틈을 줄이고 키 큰 화면일수록 목록에 더 준다(첫 화면에 거래가 몇 줄 보이게) */
+ .tleft #lxmain{height:clamp(130px,calc((100vh - 640px) * .6),1500px)}
+ .tleft #lxsub{height:clamp(52px,calc((100vh - 640px) * .3),650px)}
+ .tleft .chbar{margin:4px 0 2px;flex-wrap:nowrap}.tleft #ch-hov{width:auto;flex:1 1 0;min-width:0;min-height:0;height:1.3em;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ .tleft .chinfo:empty{display:none}.tleft .chinfo{margin-top:4px}
+ .tleft .chartcard{padding:8px 10px}.tleft .tfs,.tleft .chleg{margin-bottom:4px}
+ .tleft .fillbox{margin-top:8px;padding:8px 12px}.tleft .fillbox .tabs{margin-bottom:6px}.tleft .fillbox .tabs button{min-height:30px;padding:4px 6px}.tleft .fillbox h2{margin-bottom:6px}
+ .tleft .fhead{flex-wrap:nowrap;gap:8px;margin-bottom:6px}.tleft .fhead .tabs{flex:1 1 auto;min-width:0;margin-bottom:0}.tleft .tzbox{white-space:nowrap}.tleft .tzbox select{min-height:30px}
+ .tbar{padding:8px 14px;margin-bottom:8px}
+}
+@media(min-width:901px) and (max-width:1200px){.tleft .tfs .chk{display:none}}
+@media(min-width:1101px){
+ #fillbox .tl{display:none}#fillbox .tp2,#fillbox .p2{display:inline}#fillbox .pf{display:none}
+ #fillbox tr.xo .tl,#fillbox tr.fxon .tl{display:inline}#fillbox tr.xo .tp2,#fillbox tr.fxon .tp2{display:none}
+ #fillbox tr.xo .pf,#fillbox tr.fxon .pf{display:inline}#fillbox tr.xo .p2,#fillbox tr.fxon .p2{display:none}
+ #fillbox table.mob tbody tr:not(.none):not(.fx){cursor:pointer}
+ #fillbox table.mob tr.xo,#fillbox table.mob tr.fxon{background:rgba(240,185,11,.06)}
+ #fillbox table.mob:not(#f-hist) tr:not(.none):not(.fx)>td:first-child::before{content:'▸ ';color:var(--mu);font-size:10px}
+ #fillbox table.mob:not(#f-hist) tr.xo>td:first-child::before{content:'▾ '}
+ #fillbox table.mob td{padding-top:4px;padding-bottom:4px}#fillbox table.mob th{padding-top:5px;padding-bottom:5px}
 }
