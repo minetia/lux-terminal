@@ -356,8 +356,10 @@ def phone_view(P):
     goto_table(P, 'd-hist')
     m = meas(P, 'd-hist')
     cs = P.evaluate("()=>{const w=document.getElementById('d-hist').closest('.tscr');const c=getComputedStyle(w);return [c.maxHeight,c.overflowY]}")
-    ck(cs[0] == 'none' and cs[1] == 'visible', '[360] 휴대폰은 목록 칸 높이를 두지 않는다 (max-height %s · overflow-y %s)' % tuple(cs))
-    ck(m['rows'] == 10 and '더 보기' in m['more'] and m['maxH'] <= 60 and not m['thv'] and m['doc'] <= m['iw'] + 1, '[360] 휴대폰 목록 그대로: 10줄 + 더 보기 · 접힌 줄 ≤ 60px (%dpx) · 가로 넘침 없음' % m['maxH'])
+    # 12-24 주군 "15개까지만 나오게, 나머지는 손으로 아래위로": 휴대폰도 목록 상자 높이를 두고 그 안에서 민다
+    ck(cs[0] != 'none' and cs[1] == 'auto', '[360] 휴대폰도 목록 상자 높이를 둔다 (max-height %s · overflow-y %s)' % tuple(cs))
+    h10 = P.evaluate("()=>Math.max(...[...document.querySelectorAll('#d-hist tbody tr:not(.mh):not(.none)')].slice(0,10).map(r=>r.getBoundingClientRect().height))")
+    ck(m['rows'] == 30 and '더 보기' in m['more'] and h10 <= 60 and not m['thv'] and m['doc'] <= m['iw'] + 1, '[360] 휴대폰 목록: 30줄 그림 + 상자 안 더 보기 · 첫 10줄 접힌 높이 ≤ 60px (%dpx) · 가로 넘침 없음' % h10)
     t = P.evaluate("()=>{const r=document.querySelector('#d-hist tbody tr:not(.mh)');return [r.cells[0].innerText.trim(),r.cells[1].innerText.trim()]}")
     ck(re.match(r'^[▸▾]?\s*\d\d-\d\d \d\d:\d\d → 진행 중$', t[0]) is not None and re.search(r'\.\d{6}', t[1]) is not None, '[360] 휴대폰 시각·가격 모양 그대로(전체 값): %r %r' % (t[0], t[1][:24]))
 

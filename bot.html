@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 모의 자동매매</title>
-<link rel="stylesheet" href="lux_ui.css?v=77132cac"><style>.band{display:none}</style></head>
+<link rel="stylesheet" href="lux_ui.css?v=84c1057c"><style>.band{display:none}</style></head>
 <body hidden>
 <div id="hd"></div>
 <main class="wrap tm"><div class="sub" id="subhd"></div>
@@ -105,10 +105,33 @@ function tzf(ms,z){if(!Number.isFinite(ms))return '—';const o={year:'numeric',
 function setFt(t,save){ftab=t;if(save)svk(FT_KEY,t);const f=inFut(),v=t;
  document.querySelectorAll('#ftabs button').forEach(b=>{b.hidden=false;b.classList.toggle('on',b.dataset.ft===v)});
  $('fp-fills').hidden=f||v!=='fills';$('fp-hist').hidden=f||v!=='hist';$('fp-sdec').hidden=f||v!=='flog';$('fp-safter').hidden=f||v!=='siglog';
- $('fp-ffills').hidden=!f||v!=='fills';$('fp-fhist').hidden=!f||v!=='hist';$('fp-flog').hidden=!f||v!=='flog';$('fp-siglog').hidden=!f||v!=='siglog';$('tzbox').hidden=v!=='hist'}
+ $('fp-ffills').hidden=!f||v!=='fills';$('fp-fhist').hidden=!f||v!=='hist';$('fp-flog').hidden=!f||v!=='flog';$('fp-siglog').hidden=!f||v!=='siglog';$('tzbox').hidden=v!=='hist';try{mobApply()}catch(e){}}
 $('ftabs').addEventListener('click',e=>{const b=e.target.closest('[data-ft]');if(b)setFt(b.dataset.ft,true)});
 $('tzsel').value=tz;$('tzsel').addEventListener('change',()=>{tz=$('tzsel').value;svk(TZ_KEY,tz);if(cur)renderFills()});
-const setHtml=(el,h)=>{if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}};
+/* 목록 상자를 누르고 있거나(마우스·손가락) 막 움직이는 동안에는 그 상자가 든 칸을 다시 그리지 않고 미뤄 둔다(HOLD).
+   시세가 바뀔 때마다 표를 새로 그리면 끌던 상자가 바뀌어 끌기·밀기·누르기가 끊기기 때문이다. 손을 떼면 미룬 것을 그린다(그냥 누른 것이면 바로, 끈 것이면 0.35초 뒤, 손가락은 밀림이 멎도록 0.8초 뒤).
+   사람이 하는 일(누르기·휠·키보드·손가락)만 센다. scroll 사건은 세지 않는다 — 다시 그린 뒤 자리를 되돌리는 것(scrBack)도 scroll 을 내서, 세면 미루기가 끝없이 이어져 화면이 새 값을 못 받는다(e2e20 에서 찾음) */
+const HOLD={w:null,down:false,moved:false,pend:new Map(),tm:0};
+const setHtml=(el,h)=>{if(el.dataset.h===h){HOLD.pend.delete(el);return}if(HOLD.w&&el.contains(HOLD.w)){HOLD.pend.set(el,h);return}
+ const k=scrSave(el);el.dataset.h=h;el.innerHTML=h;if(k)SCR_PEND.set(el,k)};
+function holdKick(w,ms){HOLD.w=w;clearTimeout(HOLD.tm);if(!HOLD.down)HOLD.tm=setTimeout(holdFlush,ms??350)}
+function holdFlush(){if(HOLD.down)return;HOLD.w=null;const p=[...HOLD.pend];HOLD.pend.clear();for(const[el,h]of p)setHtml(el,h);if(p.length)try{mobApply()}catch(e){}}
+addEventListener('pointerdown',e=>{const w=e.target.closest&&e.target.closest('#fillbox .tscr');if(!w)return;HOLD.down=true;HOLD.moved=false;holdKick(w)},true);
+const holdUp=e=>{if(!HOLD.down)return;HOLD.down=false;holdKick(HOLD.w,e.type==='pointercancel'?800:HOLD.moved?350:0)};
+addEventListener('pointerup',holdUp,true);addEventListener('pointercancel',holdUp,true);
+addEventListener('touchend',()=>{if(HOLD.w&&!HOLD.down)holdKick(HOLD.w,800)},true);
+addEventListener('wheel',e=>{const w=e.target.closest&&e.target.closest('#fillbox .tscr');if(w)holdKick(w,500)},{capture:true,passive:true});
+addEventListener('keydown',e=>{const w=document.activeElement;if(w&&w.classList&&w.classList.contains('tscr')&&w.closest('#fillbox'))holdKick(w,500)},true);
+/* 목록 상자(.tscr)를 다시 그려도 보던 자리가 튀지 않게(12-24): 그리기 전 상자 맨 위에 걸친 줄(data-k)과 그 위치를 적어 두고,
+   mobApply 끝(높이·숨김을 정한 뒤)에 같은 줄을 같은 자리에 둔다. 맨 위(0)를 보고 있었으면 기억하지 않는다 → 새 기록이 위에 그대로 보인다 */
+const SCR_PEND=new Map();
+function scrSave(el){const w=el.querySelector&&el.querySelector('.tscr');if(!w||w.scrollTop<=0)return null;const wt=w.getBoundingClientRect().top;
+ for(const r of w.querySelectorAll('tbody tr')){const k=r.dataset.k??r.dataset.pid;if(k==null)continue;const b=r.getBoundingClientRect();if(b.height>0&&b.bottom>wt+1)return{k,off:b.top-wt,top:w.scrollTop}}
+ return{top:w.scrollTop}}
+function scrBack(){for(const[el,s]of SCR_PEND){const w=el.querySelector('.tscr');if(!w)continue;let r=null;
+  if(s.k!=null)for(const x of w.querySelectorAll('tbody tr'))if((x.dataset.k??x.dataset.pid)===s.k&&x.getBoundingClientRect().height>0){r=x;break}
+  if(r)w.scrollTop+=r.getBoundingClientRect().top-w.getBoundingClientRect().top-s.off;else w.scrollTop=s.top}
+ SCR_PEND.clear()}
 /* 휴대폰(900px 이하) 목록(12-24): 한 건은 두 줄(data-m 1·r = 첫 줄, 2 = 둘째 줄), 나머지 칸은 줄을 누르면 펼침(xo).
    처음 10건, [더 보기]마다 20건 더. 긴 설명은 [설명] 안. 900px 넘으면 CSS 가 이 표시를 쓰지 않아 표는 그대로다.
    펼친 줄·보던 건수·설명 열림은 MOB 에 두고, 다시 그릴 때마다 mobApply 로 되살린다 */
@@ -119,24 +142,50 @@ const PXS=v=>`<span class="pf">${Lux.fmt('tUSDT',v)}</span><span class="p2">${M2
 const tzp=(ms,z)=>{if(!Number.isFinite(ms))return '—';const s=tzf(ms,z);return s.slice(0,4)===tzf(Date.now(),z).slice(0,4)?s.slice(5):s};
 const tzpe=(a,b,z)=>{const x=tzf(a,z),y=tzf(b,z);return x.slice(0,10)===y.slice(0,10)?y.slice(11):tzp(b,z)};   /* 같은 날 청산은 시각만 */
 const fpc=at=>{const t=String(at||'');return t.slice(0,4)===tzf(Date.now(),'local').slice(0,4)?t.slice(5,16):t.slice(0,16)};
-const MOB={n:{},x:{},ex:{}},MOB_N=10,MOB_PC=30,MOB_MORE=20,mobN0=()=>matchMedia('(min-width:901px)').matches?MOB_PC:MOB_N;
+const MOB={n:{},x:{},ex:{}},MOB_N=10,MOB_PC=30,MOB_MORE=20,mobN0=()=>MOB_PC;
 function mobApply(){const box=$('fillbox');if(!box)return;
  box.querySelectorAll('table.mob').forEach(t=>{const id=t.id,n=MOB.n[id]||mobN0(),xs=MOB.x[id]||(MOB.x[id]=new Set()),tb=t.tBodies[0];let i=0,hide=false;
   for(const r of tb?tb.rows:[]){if(r.classList.contains('none'))continue;if(r.classList.contains('fx')){r.classList.toggle('mh',hide);continue}
    hide=i>=n;r.classList.toggle('mh',hide);if(id!=='f-hist')r.classList.toggle('xo',xs.has(r.dataset.k));i++}
-  const host=t.closest('.tscr')||t.closest('.tw')||t;let b=host.nextElementSibling;
-  if(!b||!b.classList.contains('mobmore')){b=document.createElement('button');b.type='button';b.className='mobmore';b.dataset.t=id;host.after(b)}
+  const w=t.closest('.tscr'),host=w||t.closest('.tw')||t;let b=w?w.querySelector(':scope>.mobmore'):host.nextElementSibling;
+  if(!b||!b.classList.contains('mobmore')){b=document.createElement('button');b.type='button';b.className='mobmore';b.dataset.t=id;if(w)w.append(b);else host.after(b)}
   const rest=i-n;b.hidden=rest<=0;if(rest>0){const tx=`더 보기 (${Math.min(MOB_MORE,rest)}건 더 · 남은 ${rest}건)`;if(b.textContent!==tx)b.textContent=tx}});
- box.querySelectorAll('.mobexw').forEach(w=>{const on=!!MOB.ex[w.dataset.x];w.classList.toggle('on',on);const b=w.querySelector('.mobexb');if(b){const tx=on?'설명 접기':'설명';if(b.textContent!==tx)b.textContent=tx}})}
+ box.querySelectorAll('.mobexw').forEach(w=>{const on=!!MOB.ex[w.dataset.x];w.classList.toggle('on',on);const b=w.querySelector('.mobexb');if(b){const tx=on?'설명 접기':'설명';if(b.textContent!==tx)b.textContent=tx}});
+ box.querySelectorAll('.tscr').forEach(boxFit);scrBack()}
+/* 목록 상자 높이(12-24 주군 "15개까지만 나오게 하고 나머지는 마우스로 혹은 손으로 아래위로 드래그"): 접힌 줄 15줄 + 제목 줄.
+   펼친 줄(xo·fxon)은 접힌 줄 높이로 세고 판단 기록 펼침(fx)은 세지 않아, 펼쳐도 상자 높이는 그대로다. 화면이 낮아 15줄이 안 들어가면 화면에 맞춰 낮춘다.
+   안 보이는 탭은 건너뛰고 탭을 열 때 다시 잰다. 스크롤바는 CSS 로 숨긴다(휠·손가락·키보드·마우스 끌기로 움직인다) */
+const BOX_N=15;
+function boxFit(w){if(w.tabIndex<0)w.tabIndex=0;const t=w.querySelector('table');if(!t||!t.tBodies[0]||!w.getClientRects().length)return;
+ const rs=[...t.tBodies[0].rows].filter(r=>!r.classList.contains('fx')&&!r.classList.contains('mh')&&r.getClientRects().length);if(!rs.length)return;
+ const plain=rs.filter(r=>!r.classList.contains('xo')&&!r.classList.contains('fxon')).map(r=>r.getBoundingClientRect().height).sort((a,b)=>a-b),u=plain.length?plain[plain.length>>1]:0;
+ let h=0;for(const r of rs.slice(0,BOX_N))h+=(r.classList.contains('xo')||r.classList.contains('fxon'))&&u?u:r.getBoundingClientRect().height;
+ const th=t.tHead&&t.tHead.getClientRects().length?t.tHead.getBoundingClientRect().height:0,b=w.querySelector(':scope>.mobmore'),bh=rs.length<=BOX_N&&b&&!b.hidden?b.getBoundingClientRect().height+8:0;
+ const cap=Math.max(200,innerHeight-120),v=Math.ceil(Math.min(th+h+bh+1,cap))+'px';if(w.style.maxHeight!==v)w.style.maxHeight=v}
+addEventListener('resize',()=>{const box=$('fillbox');if(box)box.querySelectorAll('.tscr').forEach(boxFit)});
+/* 마우스로 목록을 잡고 끌기(PC). 6px 넘게 움직이면 끌기로 보고, 놓을 때 오는 누르기(click)는 버린다 → 줄이 펼쳐지지 않는다. 그냥 누르면 지금처럼 펼친다.
+   손가락·펜은 브라우저가 스스로 밀어 준다(상자 끝에 닿으면 페이지가 이어서 움직인다) */
+(()=>{let d=null;const kill=e=>{e.stopPropagation();e.preventDefault()};
+ addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;const w=e.target.closest&&e.target.closest('#fillbox .tscr');
+  if(!w||e.target.closest('a,button,select,input,label,textarea')||(w.scrollHeight<=w.clientHeight&&w.scrollWidth<=w.clientWidth))return;
+  d={w,x:e.clientX,y:e.clientY,l:w.scrollLeft,t:w.scrollTop,id:e.pointerId,on:false}},true);
+ addEventListener('pointermove',e=>{if(!d||e.pointerId!==d.id)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;
+  if(!d.on){if(Math.abs(dx)<6&&Math.abs(dy)<6)return;d.on=true;HOLD.moved=true;d.w.classList.add('drag')}
+  d.w.scrollTop=d.t-dy;d.w.scrollLeft=d.l-dx;const s=getSelection&&getSelection();if(s&&s.rangeCount)s.removeAllRanges();e.preventDefault()},true);
+ const end=e=>{if(!d||e.pointerId!==d.id)return;const on=d.on;d.w.classList.remove('drag');d=null;
+  if(on){addEventListener('click',kill,{capture:true,once:true});setTimeout(()=>removeEventListener('click',kill,true),0)}};
+ addEventListener('pointerup',end,true);addEventListener('pointercancel',end,true)})();
 /* [더 보기] 한 곳: "다음 20건" 을 달라고 부른다. 지금은 이미 받은 자료를 잘라 보여 주고(MOB_SRC 없음),
    서버 나눠 받기(게시판 2389)에서 표마다 MOB_SRC[id]=async(want,id)=>… 로 서버에서 다음 줄을 받아 오게 바꾼다. 받기가 실패해도 가진 만큼은 보인다 */
 const MOB_SRC={},MOB_BUSY=new Set();
-async function mobMore(id){if(MOB_BUSY.has(id))return;const want=(MOB.n[id]||mobN0())+MOB_MORE,src=MOB_SRC[id];
+/* [더 보기]가 목록 상자 안 끝에 있어 누르면 상자도 끝까지 내려가 "끝 닿으면 더 붙이기"가 겹친다 → 0.25초 안 두 번째 부름은 버린다 */
+const MOB_AT={};
+async function mobMore(id){if(MOB_BUSY.has(id))return;const now=Date.now();if(now-(MOB_AT[id]||0)<250)return;MOB_AT[id]=now;const want=(MOB.n[id]||mobN0())+MOB_MORE,src=MOB_SRC[id];
  if(src){MOB_BUSY.add(id);try{await src(want,id)}catch(e){}finally{MOB_BUSY.delete(id)}}
  MOB.n[id]=Math.max(MOB.n[id]||mobN0(),want);mobApply()}
 /* PC 고정 높이 목록: 스크롤이 끝에 닿으면 [더 보기] 와 같은 mobMore 를 부른다(받은 배열을 따로 자르는 길은 없다) */
 $('fillbox').addEventListener('scroll',e=>{const w=e.target;if(!w.classList||!w.classList.contains('tscr')||w.scrollTop+w.clientHeight<w.scrollHeight-24)return;
- const t=w.querySelector('table.mob'),b=w.nextElementSibling;if(t&&b&&b.classList.contains('mobmore')&&!b.hidden)mobMore(t.id)},true);
+ const t=w.querySelector('table.mob'),b=w.querySelector(':scope>.mobmore')||w.nextElementSibling;if(t&&b&&b.classList.contains('mobmore')&&!b.hidden)mobMore(t.id)},true);
 $('fillbox').addEventListener('click',e=>{const t=e.target;
  const mb=t.closest('.mobmore');if(mb){mobMore(mb.dataset.t);return}
  const xb=t.closest('.mobexb');if(xb){const w=xb.closest('.mobexw');MOB.ex[w.dataset.x]=!MOB.ex[w.dataset.x];mobApply();return}

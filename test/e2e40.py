@@ -234,8 +234,9 @@ def more_all(P, tid, tot):
         if not s or not s['bv']:
             break
         before = s['vis']
-        P.click('button.mobmore[data-t="%s"]' % tid)
-        P.wait_for_timeout(200)
+        # [더 보기]는 목록 상자 안 끝에 있다(12-24). 마우스로 누르면 상자가 끝까지 내려가 "끝 닿으면 더 붙이기"가 먼저 돌므로, 단추가 하는 일만 보려고 화면을 움직이지 않고 누른다
+        P.evaluate("t=>document.querySelector('button.mobmore[data-t=\"'+t+'\"]').click()", tid)
+        P.wait_for_timeout(300)
         s2 = stt(P, tid)
         k += 1
         exp = min(before + 20, tot)
@@ -254,8 +255,13 @@ def mobile_table(P, tid, w):
     tot = s['n']
     ck(tot > 10, p + '줄이 10개를 넘는 자료(%d줄)' % tot)
     ck(not s['thv'], p + 'thead 가 안 보인다')
-    ck(s['vis'] == 10 and s['mh'] == tot - 10 and s['mhHidden'] == tot - 10, p + '처음엔 10줄만 보이고 나머지(%d)는 class mh 로 숨는다 (보임 %d · mh %d · 숨음 %d)' % (tot - 10, s['vis'], s['mh'], s['mhHidden']))
-    ck(s['bv'] and '더 보기' in s['btxt'] and s['btnAfter'] and s['sameBox'], p + '표 뒤 같은 칸에 button.mobmore "더 보기" 가 보인다 (%r)' % s['btxt'])
+    # 12-24 주군 "15개까지만 나오게, 나머지는 끌어서": 휴대폰도 처음 30건을 그리고(상자에는 15줄 높이만 보임) 나머지는 [더 보기]·끝까지 내리기
+    n0 = min(30, tot)
+    ck(s['vis'] == n0 and s['mh'] == tot - n0 and s['mhHidden'] == tot - n0, p + '처음엔 %d줄을 그리고 나머지(%d)는 class mh 로 숨는다 (보임 %d · mh %d · 숨음 %d)' % (n0, tot - n0, s['vis'], s['mh'], s['mhHidden']))
+    if tot > 30:
+        ck(s['bv'] and '더 보기' in s['btxt'] and s['btnAfter'] and s['sameBox'] and P.evaluate("t=>{const b=document.querySelector('button.mobmore[data-t=\"'+t+'\"]');return !!b&&!!b.closest('.tscr')}", tid), p + '표 뒤 목록 상자 안 끝에 button.mobmore "더 보기" (%r)' % s['btxt'])
+    else:
+        ck(not s['bv'], p + '30건 이하면 [더 보기] 없음')
     ck(s['maxH'] <= 60, p + '접힌 줄 높이 ≤ 60px (가장 큰 값 %dpx)' % s['maxH'])
     print('  (높이) %s 폭%d: 접힌 줄 최대 %dpx · 목록 전체(표+더 보기 단추) %dpx · 줄 %d개' % (tid, w, s['maxH'], P.evaluate(HEIGHT_JS, tid), tot), flush=True)
     ck(P.evaluate(OVER_JS), p + '가로로 넘치지 않는다')
@@ -313,8 +319,9 @@ def persist(P, tid):
     if not s0 or not s0['btn']:
         ck(False, p + '그대로 (더 보기 단추 없음 — 시험 못 함)')
         return
-    P.click('button.mobmore[data-t="%s"]' % tid)
-    P.wait_for_timeout(200)
+    if s0['bv']:
+        P.evaluate("t=>document.querySelector('button.mobmore[data-t=\"'+t+'\"]').click()", tid)
+        P.wait_for_timeout(200)
     first_row_click(P, tid)
     P.evaluate("t=>document.getElementById(t).scrollIntoView()", tid)
     P.wait_for_timeout(200)

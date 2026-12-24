@@ -203,14 +203,14 @@ with sync_playwright() as p:
             tx = P.evaluate("()=>document.getElementById('fp-safter').textContent")   # 휴대폰에선 [설명] 안에 접혀 있어 글자 내용으로 본다
             ck('현물 봇은 신호를 보지 않' in tx and '▲▼' in tx, '[%d] "현물 봇은 신호를 보지 않습니다 · ▲▼는 체결" 안내' % w)
             if w == 360:
-                ck(P.evaluate("()=>{const r=document.querySelectorAll('#s-after tbody tr:not(.none)');return r.length>10&&getComputedStyle(r[10]).display==='none'&&!!document.querySelector('button.mobmore[data-t=s-after]:not([hidden])')}"), '[360] 체결 뒤 가격도 처음 10건 + 더 보기')
+                ck(P.evaluate("()=>{const r=document.querySelectorAll('#s-after tbody tr:not(.none)');return r.length>30&&getComputedStyle(r[30]).display==='none'&&getComputedStyle(r[29]).display!=='none'&&!!document.querySelector('button.mobmore[data-t=s-after]:not([hidden])')}"), '[360] 체결 뒤 가격도 처음 30건(상자에 15줄 높이) + 더 보기')
                 # [더 보기]는 "다음 20건 달라" 함수 한 곳(mobMore)을 거친다 — 2번(서버 나눠 받기)에서 MOB_SRC 로 서버를 부르게 바꿀 자리
                 P.evaluate("()=>{window.__MW=[];MOB_SRC['s-after']=async(want,id)=>{__MW.push([want,id]);await new Promise(r=>setTimeout(r,200))}}")
                 P.click("button.mobmore[data-t=s-after]")
                 P.wait_for_timeout(500)
                 mw = P.evaluate("()=>__MW")
                 vis = P.evaluate("()=>[...document.querySelectorAll('#s-after tbody tr:not(.none)')].filter(r=>getComputedStyle(r).display!=='none').length")
-                ck(mw == [[30, 's-after']] and vis == min(30, n_rows), '[360] [더 보기] → mobMore 가 MOB_SRC(30, 표 id) 한 번 부른 뒤 30건 보임 %s / %d' % (mw, vis))
+                ck(mw == [[50, 's-after']] and vis == min(50, n_rows), '[360] [더 보기] → mobMore 가 MOB_SRC(50, 표 id) 한 번 부른 뒤 50건 보임 %s / %d' % (mw, vis))
                 P.evaluate("()=>{delete MOB_SRC['s-after']}")
             # 계산 함수: 가짜 봉으로 맞는지 (봉 15분, 체결은 봉 i 안)
             r = P.evaluate("""()=>{const C=[];for(let i=0;i<30;i++)C.push({time:1e6+i*900,close:100+i});
