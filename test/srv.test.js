@@ -108,6 +108,26 @@ const REC=(status,body)=>{const f=async(u,o)=>{f.n++;f.url=u;f.h=o.headers;f.bod
   const F4=REC(200,mk({c:6,s:8}));const t4=[];const h4=S.pulseLoop(p=>seen3.push(p),{F:F4,st:sf,doc,setI:(fn)=>{t4.push(fn);return 9},clearI:()=>{}});await t4[0]();
   ok(seen3.length===2,'값이 바뀌면 알림 '+seen3.length);h3.stop();h4.stop()}
 
+ // ===== 4b. (12-25 로그 수집 줄이기) 입력 없으면 30초·60초, 입력이 오면 바로 한 번 =====
+ {let clk=1e6;const F=REC(200,mk({c:5,s:7})),t=[],L={};let hid=false;
+  const doc={get hidden(){return hid},addEventListener:(e,fn)=>{L[e]=fn},removeEventListener:e=>{delete L[e]}};
+  const h=S.pulseLoop(()=>{},{F,st:mem(),doc,clock:()=>clk,setI:fn=>{t.push(fn);return 3},clearI:()=>{}});
+  const run=async n=>{for(let i=0;i<n;i++){clk+=10000;await t[0]()}};
+  ok(S.pulseGap(0)===10000&&S.pulseGap(120000)===30000&&S.pulseGap(600000)===60000,'간격 표: 10초·30초·60초');
+  await run(11);ok(F.n===11,'입력 뒤 2분 전까지는 10초마다 '+F.n);
+  F.n=0;await run(49);ok(F.n===16,'2~10분: 30초마다(48틱에 16번) '+F.n);
+  F.n=0;await run(36);ok(F.n===6,'10분 뒤: 60초마다(36틱에 6번) '+F.n);
+  F.n=0;await L.pointerdown();ok(F.n===1,'오래 쉰 뒤 입력이 오면 바로 한 번 읽음');
+  await run(3);ok(F.n===4,'입력 뒤에는 다시 10초마다 '+F.n);
+  F.n=0;await L.keydown();ok(F.n===0,'자주 입력하는 동안에는 입력마다 더 읽지 않음');
+  clk+=700000;hid=true;await L.touchstart();ok(F.n===0,'숨은 화면은 입력이 와도 안 읽음');
+  h.stop();ok(!L.pointerdown&&!L.keydown&&!L.wheel&&!L.touchstart&&!L.visibilitychange,'stop 은 입력 듣기도 끔')}
+
+ // ===== 4c. o.read: 관리자 스위치 칸도 같은 간격 규칙 =====
+ {let clk=1e6,n=0;const t=[],F=REC(200,mk({c:1,s:1}));const h=S.pulseLoop(()=>{},{F,read:async()=>{n++;return{ok:true,c:1,s:1,on:true}},doc:{hidden:false,addEventListener(){},removeEventListener(){}},clock:()=>clk,setI:fn=>{t.push(fn);return 4},clearI:()=>{}});
+  for(let i=0;i<360;i++){clk+=10000;await t[0]()}
+  ok(n===77&&F.n===0,'o.read: 입력 없는 1시간에 360번 → 77번, pulse 는 따로 안 부름 '+n+'/'+F.n);h.stop()}
+
  // ===== 5. view / rows / 관리자 길 — 모두 Bearer =====
  const J={ok:true,sig:'s1',c:4,s:9,now:'2026-12-23T01:00:00Z',at:'2026-12-23T00:59:30Z',ver:9,ran:'2026-12-23T00:59:40Z',member:{id:1,code:'L001',name:'시험'},fut_on:true,max_lev:20,fee_bp:55,
   fut_bal:5e9,spot_bal:1e9,fauto:{preset:'srv',on:true,mg:'100',lev:'20',tp:'',sl:'3'},dec:[{at:'2026-12-23T00:45:01Z',bar:1766450700,tf:'15m',pre:'srv',act:'enter',side:1,src:'bar',why:'<b>x</b>',pos:7}],

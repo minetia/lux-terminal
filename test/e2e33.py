@@ -41,7 +41,7 @@ return{KEY:'lux_srv_mode',POLL_MS:120000,OFF_WAIT_MS:90000,
  mode(){const m=M();return{on:m.on,at:m.at,by:null,chk:Date.now(),q:m.q,mq:m.mq,okAt:m.okAt,seen:true}},
  on(){return M().on},full(){return false},
  async pulse(){return{ok:true,c:1,s:1,on:M().on,at:M().at,q:M().q,mq:M().mq,now:new Date().toISOString()}},
- sync(){return this.pulse()},
+ sync(){return this.pulse()},pulseLoop(f,o){const r=()=>o&&o.read?o.read():this.pulse(),h=setInterval(r,10000);return{stop(){clearInterval(h)},kick:r}},
  async admMode(on){const m=M();m.on=on;m.at=Date.now();return{ok:true}},
  async admGet(full){F().calls.push(['admGet',!!full]);
   if(!full)return F().pushedS?{ok:true,ver:3,at:'2026-12-23T01:00:00Z'}:{ok:true,none:true};

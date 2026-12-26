@@ -74,14 +74,20 @@ async function pulse(F,st,now){
   if(j){if(typeof j.on!=='boolean'||!Number.isFinite(Number(j.c))||!Number.isFinite(Number(j.s)))return{ok:false,code:'http'};
    remember(j,st,now);return{ok:true,c:Number(j.c),s:Number(j.s),on:j.on,sp:j.sp===true,at:j.at||null,q:num(j.q),mq:num(j.mq),now:j.now||null}}}
  return legacyPulse(F,st,now)}
-/* 10초마다. (c,s,on,q,mq,at)이 바뀐 때만 onChange(p), 실패가 새로 생긴 때도 알린다. 숨으면 안 읽고, 보이면 바로 한 번. o 는 시험용 */
+/* 10초마다. (c,s,on,q,mq,at)이 바뀐 때만 onChange(p), 실패가 새로 생긴 때도 알린다. 숨으면 안 읽고, 보이면 바로 한 번. o 는 시험용
+   (12-25 로그 수집 줄이기) 마우스·키·터치 입력이 2분 없으면 30초, 10분 없으면 60초마다만 읽는다. 입력이 오면 바로 한 번 읽고 10초로 돌아온다.
+   o.read 를 주면 pulse 대신 그것으로 읽는다(관리자 스위치 칸) — 간격·숨김 규칙은 같다. */
+const IDLE_GAPS=[[600000,60000],[120000,30000]],IN_EVENTS=['pointerdown','keydown','wheel','touchstart'];
+const pulseGap=idle=>{for(const[t,g]of IDLE_GAPS)if(idle>=t)return g;return PULSE_MS};
 function pulseLoop(onChange,o){o=o||{};const doc=o.doc!==undefined?o.doc:(typeof document!=='undefined'?document:null);
- const setI=o.setI||((f,ms)=>setInterval(f,ms)),clrI=o.clearI||(h=>clearInterval(h));let last=null,busy=false,gone=false,lastAt=0;const clock=o.clock||Date.now;
- async function tick(force){if(gone||busy)return;if(!force&&doc&&doc.hidden)return;if(!force&&dead.lux_pulse&&clock()-lastAt<LEGACY_MS)return;lastAt=clock();busy=true;
-  try{const p=await pulse(o.F,o.st,o.now?o.now():undefined),k=p.ok?[p.c,p.s,p.on,p.q,p.mq,p.at].join('|'):'F:'+p.code;if(k!==last){last=k;onChange(p)}}finally{busy=false}}
+ const setI=o.setI||((f,ms)=>setInterval(f,ms)),clrI=o.clearI||(h=>clearInterval(h));let last=null,busy=false,gone=false,lastAt=0;const clock=o.clock||Date.now;let lastIn=clock();
+ async function tick(force){if(gone||busy)return;if(!force&&doc&&doc.hidden)return;if(!force&&dead.lux_pulse&&clock()-lastAt<LEGACY_MS)return;if(!force){const g=pulseGap(clock()-lastIn);if(g>PULSE_MS&&clock()-lastAt<g-1000)return}lastAt=clock();busy=true;
+  try{const p=await(o.read?o.read():pulse(o.F,o.st,o.now?o.now():undefined)),k=p.ok?[p.c,p.s,p.on,p.q,p.mq,p.at].join('|'):'F:'+p.code;if(k!==last){last=k;onChange(p)}}finally{busy=false}}
  const h=setI(()=>tick(false),PULSE_MS);
  const vc=()=>{if(doc&&!doc.hidden)return tick(true)};if(doc&&doc.addEventListener)doc.addEventListener('visibilitychange',vc);
- return{stop(){gone=true;clrI(h);if(doc&&doc.removeEventListener)doc.removeEventListener('visibilitychange',vc)},kick:()=>tick(true)}}
+ const inp=()=>{const was=clock()-lastIn;lastIn=clock();if(pulseGap(was)>PULSE_MS&&doc&&!doc.hidden)return tick(true)};
+ if(doc&&doc.addEventListener)for(const e of IN_EVENTS)doc.addEventListener(e,inp,{passive:true});
+ return{stop(){gone=true;clrI(h);if(doc&&doc.removeEventListener){doc.removeEventListener('visibilitychange',vc);for(const e of IN_EVENTS)doc.removeEventListener(e,inp)}},kick:()=>tick(true)}}
 /* ---- 선물 판정·주문 직전 허락 (§6) ---- */
 async function judgeOk(now,F,st){now=now==null?Date.now():now;let m=mode(st);
  if(!m.seen||now-m.chk>RESYNC_MS){const r=await pulse(F,st,now);m=mode(st);
@@ -235,6 +241,6 @@ function html2(j,o){o=o||{};const{E,U}=o,P=o.P||U,now=o.now||Date.now(),a=ages(j
     (now-(c.at||now)>180000?'<span class="dn">아직 처리되지 않았습니다</span>':'서버로 보냄 · 다음 판에 처리(최대 약 1분)');
    return `<div class="ord-note" data-req="${E(c.req)}"><b>${nm}</b> · ${tx}</div>`}).join('')+'</div>'}
  return head+er+pd}
-return{KEY,PEND,POLL_MS:PULSE_MS,PULSE_MS,VIEW_MS,STALE_MS,RESYNC_MS,OLD_MS,OFF_WAIT_MS,GRACE_MS,mode,on,spotOn,full,sGet,sHead,sRows,SLIM_KINDS,SLIM,slimOn,has:fn=>dead[fn]!==true,arcUndoAll,act,stale,pulse,sync:pulse,legacy:()=>dead.lux_pulse===true,reset:()=>{for(const k of Object.keys(dead))delete dead[k];HC.seq=null;HC.max=0;HC.rows=[]},LEGACY_MS,pulseLoop,judgeOk,view,rows,shadowS,cmd,pendGet,pendSet,ages,html2,err,admMode,admPush,admGet,mergeGet,mergeDone,cmpData,join,admJoinList,admJoinOk,admJoinNo,GNO,no,noOf,memberRow};
+return{KEY,PEND,POLL_MS:PULSE_MS,PULSE_MS,VIEW_MS,STALE_MS,RESYNC_MS,OLD_MS,OFF_WAIT_MS,GRACE_MS,mode,on,spotOn,full,sGet,sHead,sRows,SLIM_KINDS,SLIM,slimOn,has:fn=>dead[fn]!==true,arcUndoAll,act,stale,pulse,sync:pulse,legacy:()=>dead.lux_pulse===true,reset:()=>{for(const k of Object.keys(dead))delete dead[k];HC.seq=null;HC.max=0;HC.rows=[]},LEGACY_MS,pulseLoop,pulseGap,judgeOk,view,rows,shadowS,cmd,pendGet,pendSet,ages,html2,err,admMode,admPush,admGet,mergeGet,mergeDone,cmpData,join,admJoinList,admJoinOk,admJoinNo,GNO,no,noOf,memberRow};
 })();
 if(typeof module!=='undefined')module.exports=LuxSrv;
