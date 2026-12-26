@@ -1,3 +1,4 @@
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import onetab_off  # 두 탭을 함께 쓰는 시험(12-26 한 탭 규칙은 e2e53)
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
 # 체결 표 위치·세로 범위·범위 밖 선 라벨 시험 (Bybit은 모의)
 import re,json,math,time

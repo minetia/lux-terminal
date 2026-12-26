@@ -1,3 +1,4 @@
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import onetab_off  # 두 탭을 함께 쓰는 시험(12-26 한 탭 규칙은 e2e53)
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import admhelp;import luxskip
 # 관리자 화면 칸은 위쪽 메뉴(.msec) 뒤에 나뉘어 있다: 칸을 건드리기 전에 그 칸이 든 메뉴를 먼저 눌러 연다.
 from playwright.sync_api import Page as _Pg
@@ -199,6 +200,7 @@ with sync_playwright() as p:
     mid=M.evaluate("app.S.ex.pos.find(p=>p.st==='open').id")
     SIGBARS['on']=True
     M.click('#tabs [data-tab=auto]')
+    M.wait_for_function("document.getElementById('fa-pre').disabled",timeout=8000)  # 포지션이 생긴 뒤 칸이 잠기는 것은 다음 그리기 때
     ok(M.evaluate("document.getElementById('fa-pre').disabled")==True and M.input_value('#fa-pre')=='t1h','열린 포지션이 있으면 프리셋 칸이 잠기고 t1h 그대로')
     M.click('#fa-on')
     try: M.wait_for_function("document.querySelector('#fa-sigtx').innerText.includes('손으로 연 포지션')",timeout=20000)
@@ -246,6 +248,7 @@ with sync_playwright() as p:
     M.fill('#nb-name','둘째 봇');M.fill('#nb-budget','300');M.fill('#nb-per','50');M.fill('#nb-iv','30')
     M.click('#nb-go');M.wait_for_selector('#dlg[open]');M.click('#dy');M.wait_for_function("(app.S.ex.bots||[]).length==2")
     bid2=M.evaluate("app.S.ex.bots[1].id")
+    M.wait_for_function("!document.querySelector('#pane-list').hidden",timeout=8000)  # 저장이 끝난 뒤 [내 봇]으로 넘어간다(약 30~50ms)
     ok(M.evaluate("!document.querySelector('#pane-list').hidden"),'[현물 봇] 봇 만들기가 된다')
     nb=M.evaluate("app.S.ex.bt.length")
     M.wait_for_selector('#bot-%d [data-act=on]'%bid2,timeout=20000)

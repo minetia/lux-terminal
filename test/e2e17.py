@@ -1,3 +1,4 @@
+import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import onetab_off  # 두 탭을 함께 쓰는 시험(12-26 한 탭 규칙은 e2e53)
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import luxskip
 # 관리자 화면 막기 · 메뉴 [관리자] · 올리기/내리기 (Bybit은 모의). BEFORE=1이면 고치기 전 뚫린 상태만 확인한다.
 import json,re,os,sys

@@ -2,6 +2,45 @@
    저장 이름은 모두 lux_ 로 시작한다. 다른 사이트 자료(남의 키)는 읽지도 지우지도 않는다.
    방식은 gofoint 화면의 run/store/stale/newest를 복사해 고침: 복사본에 적용 → 성공할 때만 교체,
    다른 창이 더 새로 저장했으면 덮어쓰지 않고 불러온다. */
+/* ---- 한 브라우저에서는 lux 탭 하나만 쓴다 (주군 12-26 "하나로만 안전하게") ----
+   navigator.locks 의 'lux_tab' 을 쥔 탭이 주인이다. 탭을 닫거나 멈추면 브라우저가 저절로 풀어 주므로 묵은 기록이 남지 않는다.
+   · 쥐지 못한 탭: 안내를 띄우고 저장·주문·자동매매 판정을 하지 않는다(blocked()===true).
+   · [여기서 쓰기]: 잠금을 가져온다(steal). 뺏긴 탭은 곧바로 같은 안내로 바뀐다.
+   · 주인 탭이 화면을 옮기는 동안(잠깐 비는 틈)에는 가져가지 않는다. FREE 넘게 비어 있으면(탭을 닫음) 남은 탭이 이어받는다.
+   · navigator.locks 가 없는 브라우저와 node 에서는 아무 일도 하지 않는다(예전과 같다). */
+const LuxTab=(()=>{
+const NAME='lux_tab',MSG='다른 탭에서 lux가 열려 있습니다. 한 탭만 쓰세요.',FREE=5000,EVERY=1500,FIRST=900;
+const L=typeof document!=='undefined'&&typeof navigator!=='undefined'&&navigator.locks&&typeof navigator.locks.request==='function'?navigator.locks:null;
+let st=L?'wait':'own',free=null,dlg=null,timer=null,seq=0,okR;const ready=new Promise(r=>{okR=r}),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+if(!L)okR();
+const say=()=>{try{dispatchEvent(new Event('luxtab'))}catch(e){}};
+/* 안내는 <dialog> 의 맨 위 층(showModal)에 띄운다: 이미 열린 확인 창보다 위에 오고, 뒤 화면은 눌리지 않는다 */
+function show(){if(st!=='blocked')return;if(!document.body){document.addEventListener('DOMContentLoaded',show,{once:true});return}
+ if(!dlg){dlg=document.createElement('dialog');dlg.id='lxtab';dlg.setAttribute('aria-labelledby','lxtab-m');
+  dlg.style.cssText='box-sizing:border-box;width:min(420px,calc(100vw - 32px));max-width:none;margin:auto;padding:22px 18px;border:2px solid #f0b90b;border-radius:14px;background:#15181e;color:#fff;text-align:center;font-family:inherit';
+  const c=document.createElement('style');c.textContent='#lxtab::backdrop{background:rgba(0,0,0,.82)}';
+  const m=document.createElement('p');m.id='lxtab-m';m.textContent=MSG;m.style.cssText='margin:0 0 18px;font-size:18px;line-height:1.5;font-weight:700;word-break:keep-all;color:#fff';
+  const b=document.createElement('button');b.type='button';b.textContent='여기서 쓰기';b.style.cssText='width:100%;min-height:48px;font-size:17px;font-weight:700;border:0;border-radius:10px;background:#f0b90b;color:#111;cursor:pointer';
+  b.onclick=()=>take({steal:true});dlg.append(c,m,b);
+  dlg.addEventListener('cancel',e=>e.preventDefault());dlg.addEventListener('close',()=>{if(st==='blocked')show()});document.body.appendChild(dlg)}
+ if(!dlg.open)try{dlg.showModal()}catch(e){}}
+function own(){st='own';if(timer){clearInterval(timer);timer=null}if(dlg&&dlg.open)dlg.close();okR();say()}
+function block(){st='blocked';okR();show();say();if(!timer)timer=setInterval(watch,EVERY)}
+/* 잠금을 한 번 청한다. 쥐면 페이지가 사라질 때까지(또는 뺏길 때까지) 쥐고 있는다. 돌려주는 값: 쥐었나 */
+function take(o){const me=++seq;return new Promise(res=>{
+ L.request(NAME,o,k=>{if(!k){res(false);return}
+  if(me!==seq){res(false);return}
+  own();res(true);return new Promise(r=>{free=r})})
+ .catch(()=>{res(false);if(me===seq){free=null;block()}})})}  /* 뺏김(AbortError) */
+/* 주인이 사라졌는지 본다: FREE 동안 내내 비어 있을 때만 이어받는다 */
+let since=0;async function watch(){if(st!=='blocked')return;let held=true;try{held=(await L.query()).held.some(x=>x.name===NAME)}catch(e){}
+ if(st!=='blocked')return;if(held){since=0;return}if(!since){since=Date.now();return}if(Date.now()-since>=FREE){since=0;await take({ifAvailable:true})}}
+/* 처음: 같은 탭에서 화면을 옮긴 때에는 앞 화면의 잠금이 아주 잠깐 남을 수 있어 FIRST 동안 다시 청한 뒤에 안내를 띄운다 */
+async function begin(){const end=Date.now()+FIRST;for(;;){if(await take({ifAvailable:true}))return;if(st!=='wait')return;if(Date.now()>=end)return block();await sleep(100)}}
+if(L){begin();
+ addEventListener('pagehide',()=>{seq++;if(free){free();free=null}});
+ addEventListener('pageshow',e=>{if(e.persisted){st='wait';begin()}})}
+return{MSG,ready,blocked:()=>st!=='own',can:async()=>{await ready;return st==='own'},get state(){return st}}})();
 const LuxStore=(()=>{
 const KEY='lux_terminal_v1',DB='lux_terminal',OS='lux_s',LOGIN='lux_login';
 const db=f=>new Promise((ok,no)=>{const q=indexedDB.open(DB,1);q.onupgradeneeded=()=>q.result.createObjectStore(OS);q.onerror=()=>no(q.error);q.onsuccess=()=>{const d=q.result,t=d.transaction(OS,'readwrite'),v=f(t.objectStore(OS));t.oncomplete=()=>{d.close();ok(v.result)};t.onerror=t.onabort=()=>{d.close();no(t.error)}}});
@@ -72,35 +111,37 @@ function srvApp(draw,toast,o){o=o||{};let S=null,sig=null,me=0,adm=false,err=nul
   async sync(){if(err)await refresh(false)},refresh,
   async run(){throw new Error(SRV_RUN)},async reset(){throw new Error(SRV_RUN)},
   /* 서버 명령 한 건: 결과 뒤 장부를 다시 읽고, 처리했으면 res 를, 아니면 엔진 글의 Error 를 던진다 */
-  async act(fn,...a){if(pending)throw new Error('앞선 명령을 처리하는 중입니다. 잠시 기다려 주세요.');pending={fn,at:Date.now()};note();let r;
+  async act(fn,...a){if(!(await LuxTab.can()))throw new Error(LuxTab.MSG);if(pending)throw new Error('앞선 명령을 처리하는 중입니다. 잠시 기다려 주세요.');pending={fn,at:Date.now()};note();let r;
    try{r=await LuxSrv.act(fn,a)}finally{pending=null}
    await refresh(true);
    if(r.st==='ok')return r.res;
    const e=new Error(r.err||'처리하지 못했습니다.');e.st=r.st;e.res=r.res;throw e}};
- if(typeof addEventListener!=='undefined'){addEventListener('focus',()=>refresh(false));if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(false)});addEventListener('online',()=>refresh(false))}
+ if(typeof addEventListener!=='undefined'){addEventListener('luxtab',()=>{if(!LuxTab.blocked()&&loaded)refresh(true)});addEventListener('focus',()=>refresh(false));if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(false)});addEventListener('online',()=>refresh(false))}
  return api}
 /* 만들어 쓰기: draw(다시 그리기), toast(알림) 를 넘긴다. 서버 모드면 서버 장부 앱을 돌려준다(app.srv===true). */
 function app(draw,toast,o){if(srvWanted())return srvApp(draw,toast,o);
  let S=null,last=0,busy=false;
+ /* 저장은 탭 사이에서도 한 번에 하나씩: 읽기(newest)부터 쓰기가 끝날 때까지 'lux_store' 잠금을 쥔다. 잠금이 없으면 예전과 같다 */
+ const LK=f=>typeof navigator!=='undefined'&&navigator.locks&&typeof navigator.locks.request==='function'?navigator.locks.request('lux_store',f):f();
  async function store(){S.saved=Math.max(Date.now(),last+1);last=S.saved;const t=JSON.stringify(S);let ok=false;
   try{const o=localStorage.getItem(KEY);if(o)localStorage.setItem(KEY+'_before_v'+(S.v||1),o)}catch{}
   try{localStorage.setItem(KEY,t);ok=true}catch{}try{await db(o=>o.put(t,KEY));ok=true}catch{}return ok}
  async function boot(){const{best,raw}=await newest();S=best||Lux.seed();last=age(best);
   if(raw&&!best){try{localStorage.setItem(KEY+'_unreadable',raw)}catch{}toast('저장된 내용을 읽지 못해 처음 상태로 열었습니다. 원본은 브라우저에 따로 보관했습니다.')}
-  if(!best)await store();draw();return S}
+  if(!best&&(await LuxTab.can()))await LK(async()=>{const n=(await newest()).best;if(n){S=n;last=age(n)}else await store()});draw();return S}
  async function stale(T=toast){const{best}=await newest();if(age(best)<=last)return false;S=best;last=age(best);draw();T('다른 창에서 바뀐 더 새로운 내용을 불러왔습니다. 확인한 뒤 다시 해 주세요.');return true}
  /* 복사본에서 실행하고 성공했을 때만 반영한다 */
  /* 다른 저장이 끝나기를 잠깐 기다린다(자동매매 실행기가 저장 중일 때 누른 클릭이 말없이 사라지지 않게). 끝내 못 기다리면 알린다 */
  /* 쓰기 바로 앞에 저장소를 한 번 더 본다(동기): 읽은 뒤에 다른 창(관리자 창 등)이 저장했으면 옛 복사본으로 덮어쓰지 않고 물러난다 */
  const disk=()=>{try{const r=localStorage.getItem(KEY);return r?(JSON.parse(r).saved||0):0}catch{return 0}};
  async function idle(){for(let i=0;i<80&&busy;i++)await new Promise(r=>setTimeout(r,50));return !busy}
- async function run(f,ok='저장했습니다.',o){const T=o&&o.quiet?()=>{}:toast;if(pinLock()){T(SRV_PIN);return false}if(busy&&!(await idle())){T('저장 중이라 반영하지 못했습니다. 다시 눌러 주세요.');return false}busy=true;try{if(await stale(T))return false;let c;for(let i=0;;i++){c=structuredClone(S);try{f(c)}catch(e){T(e.message);return false}if(!Lux.check(c)){T('자료 검사에 걸려 반영하지 않았습니다.');return false}
+ async function run(f,ok='저장했습니다.',o){const T=o&&o.quiet?()=>{}:toast;if(!(await LuxTab.can())){T(LuxTab.MSG);return false}if(pinLock()){T(SRV_PIN);return false}if(busy&&!(await idle())){T('저장 중이라 반영하지 못했습니다. 다시 눌러 주세요.');return false}busy=true;try{if(await stale(T))return false;return await LK(async()=>{if(LuxTab.blocked())return false;/* 차례를 기다리는 사이 다른 창이 저장했으면 거절하지 않고, 아래 규칙대로 그 내용을 불러와 그 위에 적용한다 */const w=(await newest()).best;if(age(w)>last){S=w;last=age(w);draw()}let c;for(let i=0;;i++){c=structuredClone(S);try{f(c)}catch(e){T(e.message);return false}if(!Lux.check(c)){T('자료 검사에 걸려 반영하지 않았습니다.');return false}
   /* 그사이 다른 창이 저장했으면: 그 내용을 불러와 같은 동작을 다시 적용한다(최대 3번). 옛 복사본으로 덮어쓰지 않는다 */
-  if(disk()<=last)break;if(i>=3){await stale(T);return false}const{best}=await newest();if(age(best)>last){S=best;last=age(best);draw()}}S=c;const done=await store();draw();T(done?ok:'반영했지만 브라우저에 저장하지 못했습니다. 백업 파일을 받아 두세요.');return true}finally{busy=false}}
+  if(disk()<=last)break;if(i>=3){await stale(T);return false}const{best}=await newest();if(age(best)>last){S=best;last=age(best);draw()}}S=c;const done=await store();draw();T(done?ok:'반영했지만 브라우저에 저장하지 못했습니다. 백업 파일을 받아 두세요.');return true})}finally{busy=false}}
  /* 시험 장부 초기화: lux_ 키를 지우고 처음 자료를 새로 저장한다(다른 창은 더 새로운 저장으로 보고 불러온다) */
- async function reset(){if(pinLock()){toast(SRV_PIN);return false}if(busy&&!(await idle())){toast('저장 중이라 반영하지 못했습니다. 다시 눌러 주세요.');return false}busy=true;try{await wipe();S=Lux.seed();last=0;const ok=await store();draw();return ok}finally{busy=false}}
+ async function reset(){if(!(await LuxTab.can())){toast(LuxTab.MSG);return false}if(pinLock()){toast(SRV_PIN);return false}if(busy&&!(await idle())){toast('저장 중이라 반영하지 못했습니다. 다시 눌러 주세요.');return false}busy=true;try{return await LK(async()=>{await wipe();S=Lux.seed();last=0;const ok=await store();draw();return ok})}finally{busy=false}}
  const sync=async()=>{if(busy||!S)return;const{best}=await newest();if(age(best)>last){S=best;last=age(best);draw()}};
- if(typeof addEventListener!=='undefined'){addEventListener('storage',sync);addEventListener('focus',sync);if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})}
+ if(typeof addEventListener!=='undefined'){addEventListener('storage',sync);addEventListener('luxtab',()=>{if(!LuxTab.blocked())sync()});addEventListener('focus',sync);if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})}
  return{boot,run,sync,reset,get srv(){return false},get S(){return S}}}
 /* 로그인 상태: 창을 닫으면 풀린다 */
 const login={get(){try{return JSON.parse(sessionStorage.getItem(LOGIN))}catch{return null}},set(id){try{sessionStorage.setItem(LOGIN,JSON.stringify({id,at:Date.now()}))}catch{}},clear(){try{sessionStorage.removeItem(LOGIN)}catch{}}};

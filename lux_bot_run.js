@@ -20,12 +20,14 @@ let app=null,holder=false,runs=0,lastErr='';
 const rd=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}};
 const wr=()=>{try{const n=Date.now();localStorage.setItem(KEY,JSON.stringify({id:ME,at:n,since:gotAt||n}));return true}catch{return false}};
 /* 잠금: 내 것이거나 비었거나 오래됐으면 내가 쓴다. 새로 잡았으면 잠깐 뒤 다시 읽어 내 것인지 확인한다 */
-async function lock(){const l=rd(),now=Date.now();
+const tabNo=()=>typeof LuxTab!=='undefined'&&LuxTab.blocked();  /* 안내가 뜬 탭(lux_store.js LuxTab)은 자동매매를 맡지 않는다 */
+async function lock(){if(tabNo()){if(busy===0)release();return false}const l=rd(),now=Date.now();
  if(l&&l.id===ME&&now-l.at<STALE){if(yieldNow())return false;if(now-l.at>=HB)wr();got();return true}
  if(l&&l.id!==ME&&now-l.at<=STALE){holder=false;return false}
  gotAt=Date.now();if(!wr()){holder=false;return false}await sleep(300);const l2=rd();if(l2&&l2.id===ME)got();else holder=false;return holder}
 function release(){try{const l=rd();if(l&&l.id===ME)localStorage.removeItem(KEY)}catch{}holder=false}
 addEventListener('pagehide',()=>{release();dropClaim()});
+addEventListener('luxtab',()=>{if(tabNo()){dropClaim();if(busy===0)release()}});  /* 주인 자리를 뺏기면 하던 한 걸음만 마치고 바로 내놓는다 */
 /* ---- 보이게 된 탭이 잠금을 가져오는 길 ----
    숨은 탭은 타이머가 늦어지므로, 보이게 된 탭이 'lux_bot_claim' 에 {id, at} 을 남긴다(claim()).
    지금 임자는 하던 한 걸음(busy>0: 현물 틱·선물 판정/주문)이 끝난 뒤에 잠금을 넘기고(yieldNow), 그 뒤 판단부터 멈춘다.
@@ -45,7 +47,7 @@ function yieldNow(){const c=rdc(),now=Date.now();
 if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')dropClaim()}); /* 다시 숨으면 요청을 거둔다 */
 addEventListener('storage',e=>{if(e.key===CK&&holder)yieldNow()});
 /* 보이게 된 탭에서 부른다. 잠금이 내 것이 되거나 maxMs 가 지나면 끝난다. 반환: 내가 임자인가 */
-async function claim(maxMs){await ready;const l=rd(),now=Date.now();
+async function claim(maxMs){await ready;if(tabNo())return false;const l=rd(),now=Date.now();
  if(l&&l.id===ME&&now-l.at<STALE)return await lock();
  if(!l||now-l.at>STALE)return await lock();
  const end=now+(maxMs||8000)+HOLD;

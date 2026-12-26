@@ -33,7 +33,7 @@ const stale=(st,now)=>{const m=mode(st);return !m.seen||(now||Date.now())-m.chk>
 function remember(p,st,now){try{const at=Date.parse(p.at);
   ls(st).setItem(KEY,JSON.stringify({v:3,on:p.on===true,at:p.at||null,q:num(p.q),mq:num(p.mq),c:num(p.c),s:num(p.s),sp:p.sp===true,okAt:(p.on===true||!Number.isFinite(at))?0:at+OFF_WAIT_MS,chk:now||Date.now()}))}catch(e){}}
 /* ---- 오류 문구 ---- */
-const ERR={net:'서버에 닿지 못했습니다 — 인터넷을 확인해 주세요.',timeout:'시간 초과 — 인터넷을 확인해 주세요.',auth:'구글로 로그인해 주세요.',
+const ERR={tab:'다른 탭에서 lux가 열려 있습니다. 한 탭만 쓰세요.',net:'서버에 닿지 못했습니다 — 인터넷을 확인해 주세요.',timeout:'시간 초과 — 인터넷을 확인해 주세요.',auth:'구글로 로그인해 주세요.',
  tok:'로그인이 끝났습니다. 구글로 다시 로그인해 주세요.',aal2:'관리자 2단계 인증(6자리)이 필요합니다.',off:'서버 스위치가 꺼져 있습니다. 이 브라우저가 판정합니다.',
  no_real:'서버 장부(id 1)가 아직 없습니다. 관리자에게 알려 주세요.',no_ledger:'서버 장부가 아직 없습니다.','404':'서버 기능이 아직 반영되지 않았습니다.',http:'서버 응답이 올바르지 않습니다.',
  bad:'입력이 올바르지 않습니다.',limit:'대기 중인 명령이 너무 많습니다. 잠시 뒤 다시 해 주세요.',member:'아직 회원과 연결되지 않았습니다. 관리자에게 알려 주세요.',
@@ -123,8 +123,11 @@ const KINDS=['open','close','semi','fauto','act'];
 function pendGet(st){try{const a=JSON.parse(ss(st).getItem(PEND));return Array.isArray(a)?a.filter(x=>x&&typeof x.req==='string'):[]}catch(e){return[]}}
 function pendSet(a,st){try{ss(st).setItem(PEND,JSON.stringify((a||[]).slice(-20)))}catch(e){}}
 const uuid=()=>{const c=typeof crypto!=='undefined'?crypto:(typeof globalThis!=='undefined'?globalThis.crypto:null);return c.randomUUID()};
+/* 안내가 뜬 탭(lux_store.js LuxTab)에서는 서버로 명령을 보내지 않는다. 이미 보낸 명령의 결과를 기다리는 일은 막지 않는다 */
+const tabOk=async()=>typeof LuxTab==='undefined'||await LuxTab.can();
+const tabRpc=async(fn,body,F)=>{if(!(await tabOk()))throw mkErr('tab');return rpc(fn,body,F,true)};
 async function cmd(kind,arg,F,req,st){req=req||uuid();const bad=(code,msg)=>({ok:false,req,st:'fail',res:{err:code,msg:msg||err(code)}});
- if(!KINDS.includes(kind))return bad('bad');
+ if(!KINDS.includes(kind))return bad('bad');if(!(await tabOk()))return bad('tab');
  let j;try{j=await rpc('lux_cmd_put',{p_req:req,p_kind:kind,p_arg:arg||{}},F,true)}catch(e){return bad(e.code||'net',e.message)}
  const s=['wait','ok','fail','expired'].includes(j.st)?j.st:'wait',a=pendGet(st).filter(x=>x.req!==req);a.push({req,kind,st:s,at:Date.now(),res:j.res});pendSet(a,st);
  return{ok:s==='wait'||s==='ok',req,st:s,res:j.res,dup:j.dup===true}}
@@ -183,7 +186,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const TRANS=['net','timeout','http','404'];
 const msgOf=(res,def)=>{if(res&&typeof res==='object'){if(typeof res.msg==='string'&&res.msg)return res.msg;if(typeof res.err==='string'&&res.err)return ERR[res.err]||res.err}return def};
 async function act(fn,a,o){o=o||{};const F=o.F,sl=o.sleep||wait,every=o.every||2000,max=o.max||180000,req=o.req||uuid(),t0=Date.now();let first=true;
- const arg={fn:String(fn),a:Array.isArray(a)?a:[]};
+ const arg={fn:String(fn),a:Array.isArray(a)?a:[]};if(!(await tabOk()))return{st:'err',res:null,err:err('tab'),req};
  for(;;){let j;
   try{j=await rpc('lux_cmd_put',{p_req:req,p_kind:'act',p_arg:arg},F,true)}
   catch(e){if(first||!TRANS.includes(e.code))return{st:'err',res:null,err:e.message,req};
@@ -195,19 +198,19 @@ async function act(fn,a,o){o=o||{};const F=o.F,sl=o.sleep||wait,every=o.every||2
   if(Date.now()-t0>=max)return{st:'expired',res:null,err:'3분 안에 처리되지 않았습니다. 잠시 뒤 장부를 확인해 주세요.',req};
   await sl(every)}}
 /* ---- 관리자 (구글 토큰. admin 이 부른다) ---- */
-const admMode=(v,F)=>rpc('lux_adm_mode',{p_on:v===true},F,true);
-const admPush=(S,force,ver,F)=>rpc('lux_adm_push',{p_s:S,p_force:!!force,p_ver:ver==null?null:Number(ver)},F,true);
+const admMode=(v,F)=>tabRpc('lux_adm_mode',{p_on:v===true},F);
+const admPush=(S,force,ver,F)=>tabRpc('lux_adm_push',{p_s:S,p_force:!!force,p_ver:ver==null?null:Number(ver)},F);
 const admGet=(full,F)=>rpc('lux_adm_get',{p_full:!!full},F,true);
 const mergeGet=F=>rpc('lux_merge_get',{},F,true);
-const mergeDone=(seq,ver,F)=>rpc('lux_merge_done',{p_seq:Number(seq),p_srv_ver:Number(ver)},F,true);
+const mergeDone=(seq,ver,F)=>tabRpc('lux_merge_done',{p_seq:Number(seq),p_srv_ver:Number(ver)},F);
 /* 서버·화면 대조(읽기만). lux_25 뒤에는 구글 관리자만 — 공개 키만으로는 부르지 않는다 */
 const cmpData=(since,who,F)=>rpc('lux_cmp_data',{p_since:Number(since),p_member:String(who)},F,true);
 /* ---- 구글 승인 대기 (lux_27, 계획서 plan-google-approve §6). 모두 구글 토큰. 서버 SQL 이 아직 없으면 code '404' ---- */
 const join=F=>rpc('lux_join',{},F,true);                                     // → {ok,st:'wait'|'no'|'linked'|'off',at,hint,new}
 const admJoinList=(all,F)=>rpc('lux_adm_join_list',{p_all:!!all},F,true);   // → {ok,rows,linked,next_gno,log}
 /* member: 새 번호(isNew)면 두 자리 번호 nn(1~99), 연결이면 장부 id */
-const admJoinOk=(uid,member,isNew,name,F)=>rpc('lux_adm_join_ok',{p_user:String(uid),p_member:Number(member),p_new:!!isNew,p_name:isNew?String(name||''):null},F,true);
-const admJoinNo=(uid,F)=>rpc('lux_adm_join_no',{p_user:String(uid)},F,true);
+const admJoinOk=(uid,member,isNew,name,F)=>tabRpc('lux_adm_join_ok',{p_user:String(uid),p_member:Number(member),p_new:!!isNew,p_name:isNew?String(name||''):null},F);
+const admJoinNo=(uid,F)=>tabRpc('lux_adm_join_no',{p_user:String(uid)},F);
 /* ---- 보이는 회원 번호 (§4-2). 장부 안 번호(id)는 1000+nn, 장부 code 는 엔진 규칙(L1001) 그대로, 보이는 번호는 회원 칸 gno(L01~L99).
    엔진은 건드리지 않는다. 구글 승인 회원은 gno, 나머지는 엔진 code. 숫자로 바꿔 비교하지 않는다(L01 ≠ L001) ---- */
 const GNO=/^L(0[1-9]|[1-9][0-9])$/;
