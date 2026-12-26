@@ -91,7 +91,7 @@ function pager(o){let want=o.first||10,busy=false,dirty=false,d=null,fail=null,o
   off(){if(off)return;off=true;const e=$('pg-'+o.box);if(e)e.remove()}};
  document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('#pg-'+o.box+' button');if(!b||off)return;if(b.dataset.pg==='more')pg.more();else if(b.dataset.pg==='retry')run()});
  return pg}
-/* 내역 목록 상자(이력·지갑·이체·변환 화면 공통, 12-26 주군: 처음 10건 → [더 보기] 10건씩). 나눠 받기(app.slim)면 histSlim, 아니면 장부(history) 전체에서 같은 단위로 보여 준다.
+/* 내역 목록 상자(이력·지갑·이체·변환 화면 공통, 12-26 대표: 처음 10건 → [더 보기] 10건씩). 나눠 받기(app.slim)면 histSlim, 아니면 장부(history) 전체에서 같은 단위로 보여 준다.
    o={box,none,kind()→'all'|'lux'|'conv'|'xfer',html(S,id,h),count(d)}. 길이 바뀌면(404 → 지금 길) 목록을 새로 만든다 */
 function histBox(o){let pg=null,sl=null,a=null,id=null;
  const load=w=>{if(a.slim===true)return histSlim(a,id,o.kind(),w);const f=o.kind();return{rows:history(a.S,id).filter(h=>f==='all'||h.k===f),more:false}};

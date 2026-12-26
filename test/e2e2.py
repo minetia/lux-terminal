@@ -46,7 +46,7 @@ with sync_playwright() as p:
     cb0=int(re.sub(r'\D','',txt(A,'#cb').split(' ')[0]))
     B=pg();B.goto(U+'login.html');B.evaluate("()=>sessionStorage.setItem('lux_login',JSON.stringify({id:1,at:Date.now()}))");B.goto(U+'main.html');B.goto(U+'convert.html');B.wait_for_selector('#bal:not(:empty)')
     ok(txt(B,'#c-usdt').startswith('0.00')and txt(B,'#c-btc').startswith('0.00000000'),'시험 USDT·BTC 카드 0으로 시작: '+txt(B,'#c-usdt'))
-    ok(B.locator('.band:visible').count()==0,'시험용 띠 없음(주군 12-23)')
+    ok(B.locator('.band:visible').count()==0,'시험용 띠 없음(대표 12-23)')
     ok(B.is_visible('#qf') and B.is_hidden('#sf') if B.query_selector('#sf') else B.is_visible('#qf'),'변환 페이지에는 보내기 폼이 없음')
     # LUX -> tUSDT 1000
     B.select_option('#cf','LUX');B.select_option('#ct','tUSDT');B.fill('#ca','1000');B.click('#qb');B.wait_for_selector('#qbox:not([hidden])')

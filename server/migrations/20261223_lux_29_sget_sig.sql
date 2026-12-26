@@ -1,7 +1,7 @@
 -- lux_29: 서버 장부 화면 바뀜 판정(lux_s_get 지문)에서 현물 봇 lastTick 을 뺀다.
 -- 까닭: 켜진 현물 봇의 lastTick 이 러너가 돌 때마다(매분) 바뀌어, 열어 둔 서버 장부 화면이 매분 장부 전체를 다시 받았다.
 -- 화면은 lastTick 을 보여 주지 않는다. 체결·상태(state)·잔고가 바뀌면 지문이 바뀌어 그대로 다시 받는다.
--- 주군 12-23 18:1xZ "둘 다 하세요 ... 막힌 문제 예외로 바로" 에 따라 묶음 시각 밖에서 바로 반영.
+-- 대표 12-23 18:1xZ "둘 다 하세요 ... 막힌 문제 예외로 바로" 에 따라 묶음 시각 밖에서 바로 반영.
 -- 되돌리기: E:\md\lux\backup_20261223\lux_29_rollback.sql (sig 줄만 옛 판).
 CREATE OR REPLACE FUNCTION public.lux_s_get(p_sig text DEFAULT NULL::text)
  RETURNS jsonb

@@ -52,13 +52,13 @@ T(B.once() and DB['calls'] == 0, '파일이 없으면 보내지 않음')
 # 1. 새 일 + 있던 줄 67
 write({'v': 1, 'items': [
     {'id': None, 'status': 'doing', 'title': '새 측정 M212', 'log': [{'at': '2026-12-23T12:05:00+08:00', 'msg': '시작'}], 'updated_at': '2026-12-23T12:05:00+08:00'},
-    {'id': 67, 'status': 'review', 'title': '파일의 다른 제목', 'log': [{'at': '2026-12-23T12:06:00+08:00', 'msg': '측정 끝, 주군 확인 대기'}]}]})
+    {'id': 67, 'status': 'review', 'title': '파일의 다른 제목', 'log': [{'at': '2026-12-23T12:06:00+08:00', 'msg': '측정 끝, 대표 확인 대기'}]}]})
 T(B.once() and DB['calls'] == 1, '첫 동기화 한 번 보냄')
 new = [r for r in DB['rows'].values() if r['title'] == '새 측정 M212']
 T(len(new) == 1 and new[0]['note'].endswith('시작') and '[btc 12:05]' in new[0]['note'], '새 줄 만들어짐, 소식 "[btc 12:05] 시작" ' + str(new[0]['note'] if new else ''))
 r67 = DB['rows'][67]
 T(r67['status'] == 'review' and r67['title'] == '옛 제목 67', '있던 67은 상태만 맞추고 제목은 그대로')
-T(r67['note'].startswith('옛 메모\n') and r67['note'].endswith('측정 끝, 주군 확인 대기'), '67 메모는 지우지 않고 이어 붙임')
+T(r67['note'].startswith('옛 메모\n') and r67['note'].endswith('측정 끝, 대표 확인 대기'), '67 메모는 지우지 않고 이어 붙임')
 T(DB['rows'][5] == {'project': 'lux', 'status': 'doing', 'title': 'lux 줄', 'note': 'x'}, 'lux 줄은 건드리지 않음')
 # 2. 같은 파일 다시 → 안 보냄
 c0 = DB['calls']; T(B.once() and DB['calls'] == c0, '바뀐 것 없으면 다시 보내지 않음(두 번 올리지 않음)')
@@ -66,7 +66,7 @@ c0 = DB['calls']; T(B.once() and DB['calls'] == c0, '바뀐 것 없으면 다시
 ids = json.load(open(os.path.join(D, 'board_ids.json'), encoding='utf-8')); nid = int(ids['new:새 측정 M212'])
 write({'v': 1, 'items': [
     {'id': None, 'status': 'done', 'title': '새 측정 M212', 'log': [{'at': '2026-12-23T12:05:00+08:00', 'msg': '시작'}, {'at': '2026-12-23T12:40:00+08:00', 'msg': '끝: 불통'}]},
-    {'id': 67, 'status': 'review', 'title': '파일의 다른 제목', 'log': [{'at': '2026-12-23T12:06:00+08:00', 'msg': '측정 끝, 주군 확인 대기'}]}]})
+    {'id': 67, 'status': 'review', 'title': '파일의 다른 제목', 'log': [{'at': '2026-12-23T12:06:00+08:00', 'msg': '측정 끝, 대표 확인 대기'}]}]})
 T(B.once(), '두 번째 동기화 ok')
 nr = DB['rows'][nid]
 T(nr['status'] == 'done' and nr['note'].count('시작') == 1 and nr['note'].endswith('[btc 12:40] 끝: 불통'), '새 소식 하나만 이어 붙임, 앞 소식 두 번 안 들어감')

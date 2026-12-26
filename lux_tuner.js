@@ -1,7 +1,7 @@
-/* lux_tuner.js — 학습기 저장·이력 (4단계). docs/plan-tuner.md 6.2 · 주군 결정 2026-12-19.
+/* lux_tuner.js — 학습기 저장·이력 (4단계). docs/plan-tuner.md 6.2 · 대표 결정 2026-12-19.
 
    **추천은 기록만 한다.** lux에도 btc-pon에도 실제 설정을 아무것도 적용하지 않는다.
-   자동 적용 스위치(cfg.tunerAuto)도 [이 추천 쓰기] 단추도 없다 — 주군 결정이다.
+   자동 적용 스위치(cfg.tunerAuto)도 [이 추천 쓰기] 단추도 없다 — 대표 결정이다.
 
    지키는 것
    - 저장 키는 **lux_tuner 하나**. 남의 키는 읽지도 지우지도 않는다. clear()는 쓰지 않는다.
@@ -184,7 +184,7 @@ function save(st){
 function clear(){const S=store();if(!S)return false;try{S.removeItem(KEY);return true}catch(e){return false}}
 
 /* ---------- 3. 이력 한 줄 ---------- */
-/* 주군 2번: 날짜(KST) · 추천값 · 지금 값 · 버린 값과 걸린 관문 · 표본 수 */
+/* 대표 지시 2번: 날짜(KST) · 추천값 · 지금 값 · 버린 값과 걸린 관문 · 표본 수 */
 /* res = tools/tuner.js 의 결과, meta = {at, src, reason, N, M, margin, base, keys, pre} */
 function rowOf(res,meta){
   const C=C_();meta=meta||{};
@@ -336,7 +336,7 @@ function shadow(st,today){
   const d=(Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000;
   return{days:(isNaN(d)?0:d)+1,from:from,to:to,rows:h.length,ran:h.filter(r=>!isSkip(r)).length};
 }
-/* trOn = 0.3 이 1등이었던 날 수 (주군 화면 4번) */
+/* trOn = 0.3 이 1등이었던 날 수 (대표 지시 화면 4번) */
 function trOnTop(st,val){
   const v=val==null?0.3:val;
   return(st.hist||[]).filter(r=>r.top&&r.top.key==='trOn'&&+r.top.to===v).length;

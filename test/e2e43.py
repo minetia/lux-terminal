@@ -357,7 +357,7 @@ with sync_playwright() as p:
         ck(('전체 %d건' % nf1) in TS['ftitle'], '[%s] 체결 내역 제목 건수 = 서버 요약(전체 %d건): %s' % (tag, nf1, TS['ftitle']))
         ck(TS['htitle'] == TF['htitle'], '[%s] 거래 이력 제목(건수·합계) = 지금 길: %s' % (tag, TS['htitle']))
         r0 = P.evaluate(ROWN, 'd-fills')
-        ck(r0 == 10, '[%s] 체결 내역 첫 쪽 10건(주군 12-26: 처음 최근 10건) (%d)' % (tag, r0))
+        ck(r0 == 10, '[%s] 체결 내역 첫 쪽 10건(대표 12-26: 처음 최근 10건) (%d)' % (tag, r0))
         rq = fn_calls('lux_s_rows')
         f1 = [x for x in rq if x['p_kind'] == 'fill' and x.get('p_since') is None]
         ck(f1 and f1[0]['p_limit'] == 10 and f1[0]['p_bot'] == GID and f1[0]['p_before'] is None, '[%s] 첫 rows 요청 fill p_limit 10 · bot %d' % (tag, GID))

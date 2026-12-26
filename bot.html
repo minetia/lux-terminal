@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 모의 자동매매</title>
-<link rel="stylesheet" href="lux_ui.css?v=1226d860"><style>.band{display:none}</style></head>
+<link rel="stylesheet" href="lux_ui.css?v=8ce796af"><style>.band{display:none}</style></head>
 <body hidden>
 <div id="hd"></div>
 <main class="wrap tm"><div class="sub" id="subhd"></div>
@@ -31,7 +31,7 @@
 </aside></div></main>
 <dialog id="dlg"><p id="dm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="dn" type="button">취소</button><button id="dy" type="button">확인</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0b329db7"></script><script src="lux_ui.js?v=95cd778a"></script><script src="lux_bot_run.js?v=8327ac71"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=15172c56"></script><script src="lux_merge.js?v=4dcc01b2"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=5a0c302f"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=92dbd999"></script><script src="lux_ui.js?v=17585b1c"></script><script src="lux_bot_run.js?v=8327ac71"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=a1216d08"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=d66d07d5"></script><script src="lux_merge.js?v=4dcc01b2"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=5a0c302f"></script>
 <script>
 const{$,E,N,toast}=LuxUI;
 /* 차트 위 선물 표시: lux_chart.js 는 현물 체결 ▲▼와 봇 선만 그린다. 선물 표시는 lux_chart.js 가 내주는 공개 길(LuxChart.futPane · LuxChart.futMarks)로
@@ -141,7 +141,7 @@ function scrBack(){for(const[el,s]of SCR_PEND){const w=el.querySelector('.tscr')
   if(s.k!=null)for(const x of w.querySelectorAll('tbody tr'))if((x.dataset.k??x.dataset.pid)===s.k&&x.getBoundingClientRect().height>0){r=x;break}
   if(r)w.scrollTop+=r.getBoundingClientRect().top-w.getBoundingClientRect().top-s.off;else w.scrollTop=s.top}
  SCR_PEND.clear()}
-/* 목록(주군 12-26): 휴대폰·PC 모두 한 건은 한 줄 — data-m 1 시각 · 2 방향 · 3 종류 · 4 가격 · r 오른쪽 끝. 나머지 칸은 줄을 누르면 펼침(xo).
+/* 목록(대표 12-26): 휴대폰·PC 모두 한 건은 한 줄 — data-m 1 시각 · 2 방향 · 3 종류 · 4 가격 · r 오른쪽 끝. 나머지 칸은 줄을 누르면 펼침(xo).
    처음 10건, [더 보기]마다 10건 더. 긴 설명은 좁은 폭(1100px 이하)에서 [설명] 안.
    펼친 줄·보던 건수·설명 열림은 MOB 에 두고, 다시 그릴 때마다 mobApply 로 되살린다 */
 /* 끝에 O 가 붙은 것은 아직 안 닫힌 거래: 청산가가 없으니 진입가를 보인다 */
@@ -151,7 +151,7 @@ const TLS=(l,sh,pc)=>`<span class="tl">${l}</span><span class="ts">${sh}</span><
 const PXS=v=>`<span class="pf">${Lux.fmt('tUSDT',v)}</span><span class="p2">${M2(v)}</span>`;   /* 가격: 휴대폰·좁은 창은 전체, PC 는 소수점 2자리 · 줄을 누르면 전체 */
 const tzp=(ms,z)=>{if(!Number.isFinite(ms))return '—';const s=tzf(ms,z);return s.slice(0,4)===tzf(Date.now(),z).slice(0,4)?s.slice(5):s};
 const fpc=at=>{const t=String(at||'');return t.slice(0,4)===tzf(Date.now(),'local').slice(0,4)?t.slice(5,16):t.slice(0,16)};
-const MOB={n:{},x:{},ex:{}},MOB_N=10,MOB_PC=10,MOB_MORE=10,mobN0=()=>MOB_PC;   /* 처음 10건 → [더 보기] 10건씩(주군 12-26) */
+const MOB={n:{},x:{},ex:{}},MOB_N=10,MOB_PC=10,MOB_MORE=10,mobN0=()=>MOB_PC;   /* 처음 10건 → [더 보기] 10건씩(대표 12-26) */
 function mobApply(){const box=$('fillbox');if(!box)return;
  box.querySelectorAll('table.mob').forEach(t=>{const id=t.id,n=MOB.n[id]||mobN0(),xs=MOB.x[id]||(MOB.x[id]=new Set()),tb=t.tBodies[0];let i=0,hide=false;
   for(const r of tb?tb.rows:[]){if(r.classList.contains('none'))continue;if(r.classList.contains('fx')){r.classList.toggle('mh',hide);continue}
@@ -168,7 +168,7 @@ function mobApply(){const box=$('fillbox');if(!box)return;
   else{b.disabled=false;b.classList.remove('dn');const e=host.parentNode.querySelector(`.slimend[data-t="${id}"]`);if(e)e.hidden=true}});
  box.querySelectorAll('.mobexw').forEach(w=>{const on=!!MOB.ex[w.dataset.x];w.classList.toggle('on',on);const b=w.querySelector('.mobexb');if(b){const tx=on?'설명 접기':'설명';if(b.textContent!==tx)b.textContent=tx}});
  box.querySelectorAll('.tscr').forEach(boxFit);scrBack()}
-/* 목록 상자 높이(12-24 주군 "15개까지만 나오게 하고 나머지는 마우스로 혹은 손으로 아래위로 드래그"): 접힌 줄 15줄 + 제목 줄.
+/* 목록 상자 높이(12-24 대표 "15개까지만 나오게 하고 나머지는 마우스로 혹은 손으로 아래위로 드래그"): 접힌 줄 15줄 + 제목 줄.
    펼친 줄(xo·fxon)은 접힌 줄 높이로 세고 판단 기록 펼침(fx)은 세지 않아, 펼쳐도 상자 높이는 그대로다. 화면이 낮아 15줄이 안 들어가면 화면에 맞춰 낮춘다.
    안 보이는 탭은 건너뛰고 탭을 열 때 다시 잰다. 스크롤바는 CSS 로 숨긴다(휠·손가락·키보드·마우스 끌기로 움직인다) */
 const BOX_N=15;
@@ -207,7 +207,7 @@ const SLM=()=>typeof app!=='undefined'&&!!app&&app.slim===true;
 const SR=new Map();
 /* 한 목록(kind·봇)의 받은 상태. 지문·차례가 바뀌었거나 아직 없으면 받기 시작(그리기는 지금 가진 것으로 계속) */
 function srGet(kind,bot,want){const k=kind+'|'+(bot??'');let c=SR.get(k);if(!c){c={k,kind,bot,p:null,busy:false,err:null,errSig:null,sig:null,seq:null,more:false,auto:0};SR.set(k,c)}
- /* 메뉴별 불러오기(주군 12-25): 그 목록을 쓰는 탭이 숨어 있으면(want===false) 받지 않는다 — 탭을 눌러야 받는다. 받아 둔 것은 그대로 쓴다 */
+ /* 메뉴별 불러오기(대표 12-25): 그 목록을 쓰는 탭이 숨어 있으면(want===false) 받지 않는다 — 탭을 눌러야 받는다. 받아 둔 것은 그대로 쓴다 */
  if(want===false)return c;
  if(SLM()&&!c.busy&&(c.p==null||c.sig!==app.sig||c.seq!==app.seq)&&!(c.err&&c.errSig===app.sig))srLoad(c,false);
  /* 거래 이력: 진행 중(열린) 줄은 지금 길처럼 모두 맨 위에 보여야 한다. 열린 줄이 오래돼 첫 쪽 밖이면 서버 요약 sum.open 만큼 모일 때까지 20건씩 더 받는다(한 번에 SR_AUTO 쪽까지) */
@@ -283,7 +283,7 @@ function spotAfter(f,C,sec){const t=Number(f.tickAt)/1000,o={p1:null,p4:null,p12
  let i=-1;for(let k=C.length-1;k>=0;k--)if(C[k].time<=t){i=k;break}if(i<0||t>=C[i].time+sec*1.5&&i===C.length-1)return o;
  const last=C.length-2,px=Number(f.px)/1e6;   /* 장부 가격은 1e6 배 정수, 차트 봉은 달러 */for(const n of[1,4,12]){const j=i+n;if(j<=last){o['p'+n]=C[j].close;o['r'+n]=px>0?(C[j].close/px-1)*100:null}}return o}
 const SEC_TF={'1m':60,'5m':300,'15m':900,'30m':1800,'1h':3600,'4h':14400,'1d':86400};
-function renderSpotAfter(S,b){const tf=LuxChart.iv,sec=SEC_TF[tf],C=LuxChart.candles,sl=SLM(),cF=sl?srGet('fill',b.id,ftab==='siglog'):null,/* [체결 뒤] 탭이 보일 때만 받음(주군 12-25) */F=sl?srRows(cF):(S.ex.bt||[]).filter(f=>f.bot===b.id).sort((a,d)=>d.id-a.id).slice(0,60);
+function renderSpotAfter(S,b){const tf=LuxChart.iv,sec=SEC_TF[tf],C=LuxChart.candles,sl=SLM(),cF=sl?srGet('fill',b.id,ftab==='siglog'):null,/* [체결 뒤] 탭이 보일 때만 받음(대표 12-25) */F=sl?srRows(cF):(S.ex.bt||[]).filter(f=>f.bot===b.id).sort((a,d)=>d.id-a.id).slice(0,60);
  const pc=v=>v==null?'<span class="mut">대기</span>':`<span class="${v>0?'up':v<0?'dn':'mut'}">${v>0?'+':''}${v.toFixed(2)}%</span>`;
  const rows=sec?F.map(f=>{const a=spotAfter(f,C,sec),sd=f.side==='buy'?'<span class="up">매수</span>':'<span class="dn">매도</span>';
   const c=[TLS(E(f.at),E(String(f.at||'').slice(5)),E(fpc(f.at))),sd,PXS(f.px),a.out?'<span class="mut">봉 밖</span>':pc(a.r1),a.out?'—':pc(a.r4),a.out?'—':pc(a.r12),E(f.reason)],M=['1','2','4','r','','',''],L=['시각','방향','체결가','1봉 뒤','4봉 뒤','12봉 뒤','사유'];
@@ -803,7 +803,7 @@ async function svSend(kind,arg){if(!svLogged()){toast('구글로 로그인해야
   toast(r.st==='ok'?svResText(r):'서버로 보냈습니다. 다음 판에 처리됩니다(최대 약 1분).');return true}
  finally{svSending.delete(kind);if(cur)render()}}
 function svBuild(){sv.shadow=LuxSrv.shadowS(sv.j,{pos:sv.pos});sv.decR=(sv.dec||[]).map(svDecN).sort((a,b)=>b.at-a.at);sv.sigR=(sv.sig||[]).map(svSigN).sort((a,b)=>b.at-a.at)}
-/* 서버 줄(lux_rows)은 보이는 탭이 쓰는 것만 받는다(주군 12-25 "메뉴를 눌렀을 때만"): [체결 이력]·[거래 이력] → 옛 포지션(pos), [신호로그] → 신호(sig).
+/* 서버 줄(lux_rows)은 보이는 탭이 쓰는 것만 받는다(대표 12-25 "메뉴를 눌렀을 때만"): [체결 이력]·[거래 이력] → 옛 포지션(pos), [신호로그] → 신호(sig).
    같은 서버 판(ver·sv)에서는 다시 받지 않고, 신호는 마지막으로 받은 봉부터(p_since) 새것만 받아 id 로 덮어쓴다. 받기 실패는 다음 판에 다시 */
 const svR={pos:{k:null,busy:false},sig:{k:null,busy:false}};
 const svKey=()=>sv.j?String(sv.j.ver??'')+'|'+String(sv.j.s??''):'';

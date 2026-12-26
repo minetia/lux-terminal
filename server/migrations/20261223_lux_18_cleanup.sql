@@ -1,6 +1,6 @@
 -- lux_18 — 정리: 비밀값(gate)·PIN 해시 길 지우기, 대조 함수 관리자 전용, 새 표 보관 기한
 --   계획서 E:\md\lux\20261223_서버장부_고침.md §11(lux_18)·§12.
---   ⚠ 아직 적용하지 않는다. 스위치를 한 번 켜고 끈 뒤(합치기까지) 주군이 확인한 다음, 23시 이후 묶음에서만.
+--   ⚠ 아직 적용하지 않는다. 스위치를 한 번 켜고 끈 뒤(합치기까지) 대표가 확인한 다음, 23시 이후 묶음에서만.
 --
 --   1) drop: public.lux_srv_mode_set(boolean,text,text), public.lux_ledger_push(…), public.lux_ledger_get(text,boolean),
 --            lux.gate_ok(text,text), public.lux_shadow_view(integer,text)(PIN 해시를 받던 길)

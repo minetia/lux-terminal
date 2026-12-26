@@ -1,5 +1,5 @@
 -- lux_13 — 스위치를 켠 뒤 [선물] 화면이 서버 **진짜 장부(id 1)** 를 읽는 길 (작업 현황 47, 12·18·23시 묶음에만 적용)
---   주군 결정 2026-12-23: ① 전환 뒤 서버 장부 = id 1  ③ 갱신 60초·보일 때만·짧은 답, 서버 로그인(token)
+--   대표 결정 2026-12-23: ① 전환 뒤 서버 장부 = id 1  ③ 갱신 60초·보일 때만·짧은 답, 서버 로그인(token)
 --
 --   1) lux.srv_session         — 서버 로그인 표(token 은 해시만 둔다, 12시간)
 --   2) public.lux_login_srv    — 회원 번호 + 비밀번호 확인값 → token. 10분 5번·하루 20번 틀리면 막음
@@ -20,7 +20,7 @@
 --   drop function if exists public.lux_ledger_get(text, boolean);
 --   drop table if exists lux.srv_session;
 --   그리고 lux_09 파일의 lux_srv_mode_set 정의를 다시 실행(켤 때 id 1 검사 없는 옛 모양).
---   ※ id 1 장부 행은 회원 데이터라 되돌리기에서 지우지 않는다. 필요하면 주군 확인 뒤 따로.
+--   ※ id 1 장부 행은 회원 데이터라 되돌리기에서 지우지 않는다. 필요하면 대표 확인 뒤 따로.
 
 create table if not exists lux.srv_session (
   tok_hash  text primary key,

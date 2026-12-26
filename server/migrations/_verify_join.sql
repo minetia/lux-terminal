@@ -23,7 +23,7 @@
 --   4_tg     : 이번 시험으로 tg_outbox 'join' 줄이 2 늘어남(24시간 안에 이미 9건 이상이면 상한 때문에 덜 늘 수 있음)
 --   5_adm    : 관리자 목록 ok, 시험 두 줄 보임, email 칸 있음 / 승인(가) nn=next_gno → ok, member 1000+nn, no 'L'||lpad(nn,2)
 --              장부 id 1: ver +1, members 끝에 한 줄만 더해짐(앞 줄 그대로), eng 같음 (id 2 있으면 members 만 같게)
---   5_grant  : (12-24 주군) 기본 지급 10,000 LUX — lux.tx 끝에 한 줄만(회사 0 → 1000+nn, addr=lux.luxt_addr, st done, 시험용 지급),
+--   5_grant  : (12-24 대표) 기본 지급 10,000 LUX — lux.tx 끝에 한 줄만(회사 0 → 1000+nn, addr=lux.luxt_addr, st done, 시험용 지급),
 --              audit 맨 앞 두 줄("LUX 넣기 …", "시험 회원 추가 …") 뒤는 그대로, members·lux.tx·audit 말고 다른 칸 같음, 답 lux=10000
 --              다른 사용자 같은 nn 승인 → 'id_used' / nn=100 → 'no_full' / 이미 승인된 A 다시 → 'done'
 --              B 거절 → ok / 거절 뒤 B 의 lux_join → st 'no' / 거절 사용자: 읽기·명령 함수 5개 'member', lux_me.member = null

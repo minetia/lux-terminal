@@ -74,7 +74,7 @@ const ST=o=>Object.assign({n:40,sum:0,ret:10,mddPct:10,wr:0.5},o);
   C(/손절/.test(T.constraints(Object.assign({},cur,{sl:9}))||''),'걸림: 손절이 청산보다 뒤 (20배)');
   C(/trBk > 0.6/.test(T.constraints(Object.assign({},cur,{trOn:0.3,trBk:0.3}))||''),'걸림: trBk > 0.6×trOn');
   /* 추적 기본값 */
-  C(T.TRAIL.trOn===0.4&&T.TRAIL.trBk===0.15,'추적 기본값 0.4/0.15 (주군 결정)');
+  C(T.TRAIL.trOn===0.4&&T.TRAIL.trBk===0.15,'추적 기본값 0.4/0.15 (대표 결정)');
   C(T.KNOBS.trBk.min===0.15,'trBk 아래끝은 0.15');
 }
 

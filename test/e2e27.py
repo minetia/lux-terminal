@@ -55,7 +55,7 @@ def run():
             P.goto(U+'admin.html');P.wait_for_timeout(1500)
             if P.is_visible('#pg'):P.fill('#pgp','7777');P.click('#pgf button');P.wait_for_timeout(3500)
             P.evaluate("()=>document.querySelector('#admenu button[data-sec=\"work\"]').click()");P.wait_for_timeout(300);P.wait_for_function("document.getElementById('wsess').innerText.includes('PC')",timeout=10000)
-            # 주군 14:04Z: 작업 창 카드·숫자 칸 없앰. 상태는 한 줄 글자(PC 켜짐 · 마지막 움직임 LUX n분 전 · BTC n분 전)
+            # 대표 14:04Z: 작업 창 카드·숫자 칸 없앰. 상태는 한 줄 글자(PC 켜짐 · 마지막 움직임 LUX n분 전 · BTC n분 전)
             sx=P.evaluate("()=>({srow:document.querySelectorAll('#wsess .srow').length,sbox:document.querySelectorAll('#wsess .sbox,#wsess .sboxes').length,t:document.getElementById('wsess').innerText.replace(/\\s+/g,' ').trim()})")
             ck(sx['srow']==0 and sx['sbox']==0,f'{tag}: 작업 창 카드·숫자 칸 없음 {sx}')
             ck(sx['t'].startswith('PC 켜짐') and '마지막 움직임 LUX 2분 전 · BTC 45분 전' in sx['t'],f'{tag}: 한 줄 글자 {sx["t"]!r}')

@@ -6,13 +6,13 @@
 (function (root) {
   'use strict';
   var STUCK_MIN = 30, RAISE_H = 6, MIN = 60000, HOUR = 3600000;
-  var OWN = { ai: '작업 AI', lord: '주군', batch: '묶음' };
+  var OWN = { ai: '작업 AI', lord: '대표', batch: '묶음' };
   var PRI = { high: '상', mid: '중', low: '하' };
   var PRANK = { high: 0, mid: 1, low: 2 };
   var PJ = { lux: 'LUX', btc: 'BTC' };
   var STAT = { now: '지금', doing: '작업 중', review: '확인 대기', wait: '대기', done: '끝남' };
-  /* 단추 숫자 합 = 안 끝난 줄 수. 대기(etc) 줄도 단추로 센다(주군 17:2xZ: 숫자가 실제와 안 맞음) */
-  var CHIPS = [['ai', '일하는 중'], ['etc', '대기'], ['lord', '주군 차례'], ['batch', '묶음 대기'], ['stuck', '멈춤 의심'], ['done', '끝남']];
+  /* 단추 숫자 합 = 안 끝난 줄 수. 대기(etc) 줄도 단추로 센다(대표 17:2xZ: 숫자가 실제와 안 맞음) */
+  var CHIPS = [['ai', '일하는 중'], ['etc', '대기'], ['lord', '대표 차례'], ['batch', '묶음 대기'], ['stuck', '멈춤 의심'], ['done', '끝남']];
   var HI_RE = /보안|구멍|멈춤|러너|봇|장부|틀림|정산|돈|손해|잔액/;
   var MID_RE = /신호|청산|연구|서버 이전|이전|묶음|SQL|수익/;
 
@@ -41,7 +41,7 @@
   function manilaDay(t) { return new Date(t + 8 * HOUR).toISOString().slice(0, 10); }
 
   /* ---------- 순수 판정 ---------- */
-  /* 차례: 서버 owner 가 ai|lord|batch 면 그것. 없으면 상태로 추정(review→주군, 그 밖→작업 AI) */
+  /* 차례: 서버 owner 가 ai|lord|batch 면 그것. 없으면 상태로 추정(review→대표, 그 밖→작업 AI) */
   function ownerOf(r) {
     if (r && (r.owner === 'ai' || r.owner === 'lord' || r.owner === 'batch')) return r.owner;
     return r && r.status === 'review' ? 'lord' : 'ai';
@@ -63,11 +63,11 @@
     var t = String(r.title || '') + ' ' + String(r.prio_why || '');
     var b = Number(r.blocks) || 0, m;
     if (b >= 2) return { prio: 'high', why: '자동: 다른 일 ' + b + '개가 기다림' };
-    /* 주군 승인(2026-12-23 13:21Z): 제목 낱말만으로는 '중'까지. '상'은 직접 정함·다른 일 2개 이상 기다림·주군 차례 6시간 넘음 때만 */
+    /* 대표 승인(2026-12-23 13:21Z): 제목 낱말만으로는 '중'까지. '상'은 직접 정함·다른 일 2개 이상 기다림·대표 차례 6시간 넘음 때만 */
     if ((m = HI_RE.exec(t)) || (m = MID_RE.exec(t))) return { prio: 'mid', why: "자동: 제목에 '" + m[0] + "' 포함" };
     return { prio: 'low', why: '자동: 급한 낱말 없음' };
   }
-  /* 화면에 보일 등급. 중 + 주군 차례 + 6시간 넘음 → 상으로 올려 표시(저장값은 그대로) */
+  /* 화면에 보일 등급. 중 + 대표 차례 + 6시간 넘음 → 상으로 올려 표시(저장값은 그대로) */
   function effPrio(r, now) {
     var base, why, auto = false;
     if (r.prio === 'high' || r.prio === 'mid' || r.prio === 'low') {
@@ -80,7 +80,7 @@
       var w = ms(r.owner_at); if (w == null) w = ms(r.updated_at);
       if (w != null && (now - w) > RAISE_H * HOUR) {
         base = 'high'; raised = true;
-        why = (why ? why + ' ' : '') + '· 중 → 상: 주군 차례로 6시간 넘게 멈춤';
+        why = (why ? why + ' ' : '') + '· 중 → 상: 대표 차례로 6시간 넘게 멈춤';
       }
     }
     return { prio: base, why: why, raised: raised, auto: auto };
@@ -179,7 +179,7 @@
     var box = q(rootEl, 'wtop'); if (!box) return;
     clear(box);
     if (fallback) box.appendChild(el('div', 'wband', '서버 준비 전 — 서버 새 칸을 읽지 못해 차례·우선순위를 추정합니다.'));
-    /* 주군 14:04Z "너무 중복": 지금 하는 작업 두 칸은 카드와 같은 내용이라 그리지 않는다(띠만). 아래는 B.topCards 가 true 일 때만 */
+    /* 대표 14:04Z "너무 중복": 지금 하는 작업 두 칸은 카드와 같은 내용이라 그리지 않는다(띠만). 아래는 B.topCards 가 true 일 때만 */
     if (!B.topCards) return;
     var g = el('div', 'wtopg');
     ['lux', 'btc'].forEach(function (p) {

@@ -64,12 +64,12 @@ def board_rows(variant='normal'):
     return [
         R(1, 'lux', 'doing', '화면 정리 일', 'ai', 5, ow=5, prio='low'),
         R(2, 'lux', 'doing', '멈춘 듯한 일', 'ai', 45, ow=90, prio='high', why='다른 일이 기다림'),
-        R(3, 'lux', 'review', '주군 확인 일(5시간)', 'lord', 300, ow=300, prio='mid'),
-        R(4, 'lux', 'review', '주군 확인 일(7시간)', 'lord', 420, ow=420, prio='mid'),
+        R(3, 'lux', 'review', '대표 확인 일(5시간)', 'lord', 300, ow=300, prio='mid'),
+        R(4, 'lux', 'review', '대표 확인 일(7시간)', 'lord', 420, ow=420, prio='mid'),
         R(5, 'lux', 'review', '묶음 SQL 대기', 'batch', 120, ow=120, prio='low'),
         R(6, 'lux', 'done', '오늘 끝난 일', 'ai', 1, prio='low', done=1),
         R(7, 'lux', 'done', '옛날 끝난 일', 'ai', 4300, prio='low', done=4300),
-        R(8, 'lux', 'review', '주군 확인 일(하 등급, 오래됨)', 'lord', 400, ow=400, prio='low'),
+        R(8, 'lux', 'review', '대표 확인 일(하 등급, 오래됨)', 'lord', 400, ow=400, prio='low'),
         R(9, 'lux', 'doing', '보안 구멍 확인', 'ai', 3, ow=3),
         R(10, 'lux', 'doing', '신호 연구', 'ai', 4, ow=4),
         R(11, 'lux', 'doing', '글자 고치기', 'ai', 6, ow=6),
@@ -79,7 +79,7 @@ def board_rows(variant='normal'):
     ]
 
 
-EXPECT_ORDER = [4, 2, 12, 3, 14, 10, 9, 8, 5, 13, 11, 1, 6, 7]   # 13:21Z 주군 승인: 제목 낱말은 중까지(9번 보안 구멍 → 중)
+EXPECT_ORDER = [4, 2, 12, 3, 14, 10, 9, 8, 5, 13, 11, 1, 6, 7]   # 13:21Z 대표 승인: 제목 낱말은 중까지(9번 보안 구멍 → 중)
 NOTE_MARK = '기록-둘째-MARK'
 
 
@@ -302,7 +302,7 @@ def work_checks(P, tag):
     # 1) 상태 칸
     chips = P.eval_on_selector_all('#wchips .wchip', 'e=>e.map(x=>[x.dataset.chip,x.innerText.replace(/\\s+/g," ").trim(),x.getAttribute("aria-pressed")])')
     d = {c[0]: c[1] for c in chips}
-    ck(d.get('ai') == '일하는 중 6' and d.get('lord') == '주군 차례 3' and d.get('batch') == '묶음 대기 1' and d.get('stuck') == '멈춤 의심 2'
+    ck(d.get('ai') == '일하는 중 6' and d.get('lord') == '대표 차례 3' and d.get('batch') == '묶음 대기 1' and d.get('stuck') == '멈춤 의심 2'
        and re.search(r'끝남\s*오늘\s*1\D+전체\s*2', d.get('done', '')) is not None and '전체' in d.get('all', ''), f'{tag}: 상태 칸 숫자 {chips}')
     ck(P.evaluate(IDS) == EXPECT_ORDER, f'{tag}: 전체 카드 14장 순서(상→중→하, 같은 등급은 오래 기다린 줄 위, 끝남은 맨 아래) {P.evaluate(IDS)}')
     scroll_to(P, '#wchips', 80)
@@ -311,7 +311,7 @@ def work_checks(P, tag):
     # 칩 걸러보기
     P.click('#wchips [data-chip="lord"]')
     P.wait_for_timeout(200)
-    ck(P.evaluate(IDS) == [4, 3, 8] and P.get_attribute('#wchips [data-chip="lord"]', 'aria-pressed') == 'true', f'{tag}: 주군 차례 칸 → 해당 카드만 {P.evaluate(IDS)}')
+    ck(P.evaluate(IDS) == [4, 3, 8] and P.get_attribute('#wchips [data-chip="lord"]', 'aria-pressed') == 'true', f'{tag}: 대표 차례 칸 → 해당 카드만 {P.evaluate(IDS)}')
     P.click('#wchips [data-chip="lord"]')
     P.wait_for_timeout(200)
     ck(len(P.evaluate(IDS)) == 14 and P.get_attribute('#wchips [data-chip="lord"]', 'aria-pressed') == 'false', f'{tag}: 같은 칸 다시 누르면 해제')
@@ -324,11 +324,11 @@ def work_checks(P, tag):
     P.click('#wchips [data-chip="done"]')
     P.wait_for_timeout(200)
     ck(P.evaluate(IDS) == [6, 7], f'{tag}: 끝남 칸 → 끝난 줄 둘(오늘 것이 위) {P.evaluate(IDS)}')
-    # 2) 주군 차례는 멈춤 의심 아님
+    # 2) 대표 차례는 멈춤 의심 아님
     P.click('#wchips [data-chip="stuck"]')
     P.wait_for_timeout(200)
     ids = P.evaluate(IDS)
-    ck(sorted(ids) == [2, 13], f'{tag}: 멈춤 의심 칸 → 45분·80분 안 움직인 작업 AI 줄만(주군 차례 5시간 줄 3번 없음) {ids}')
+    ck(sorted(ids) == [2, 13], f'{tag}: 멈춤 의심 칸 → 45분·80분 안 움직인 작업 AI 줄만(대표 차례 5시간 줄 3번 없음) {ids}')
     if not phone:
         scroll_to(P, '#wchips', 80)
         shot(P, 'pc_open_chips_filter' if side_vis(P) else 'pc_closed_chips_filter')
@@ -336,9 +336,9 @@ def work_checks(P, tag):
     P.wait_for_timeout(200)
     bg = P.evaluate("()=>{const q=(i)=>{const e=document.querySelector('#wgrid .wcard[data-id=\"'+i+'\"]');return e?getComputedStyle(e).backgroundColor:null};return [q(2),q(3),q(13)]}")
     cls3 = P.evaluate("()=>{const e=document.querySelector('#wgrid .wcard[data-id=\"3\"]');return e?e.className:''}")
-    ck('stuck' not in cls3 and bg[1] != 'rgb(255, 241, 242)' and bg[0] == 'rgb(255, 241, 242)' and bg[2] == 'rgb(255, 241, 242)', f'{tag}: 멈춤 의심 카드만 빨간 바탕, 주군 차례 카드는 아님 {bg}')
+    ck('stuck' not in cls3 and bg[1] != 'rgb(255, 241, 242)' and bg[0] == 'rgb(255, 241, 242)' and bg[2] == 'rgb(255, 241, 242)', f'{tag}: 멈춤 의심 카드만 빨간 바탕, 대표 차례 카드는 아님 {bg}')
     t3 = P.inner_text('#wgrid .wcard[data-id="3"]') if P.query_selector('#wgrid .wcard[data-id="3"]') else ''
-    ck('멈춤 의심' not in t3 and '주군' in t3, f'{tag}: 주군 차례 카드 글에 "멈춤 의심" 없음 · "주군" 있음')
+    ck('멈춤 의심' not in t3 and '대표' in t3, f'{tag}: 대표 차례 카드 글에 "멈춤 의심" 없음 · "대표" 있음')
     # 3) 등급
     ps = P.evaluate("()=>{const c={high:0,mid:0,low:0};document.querySelectorAll('#wgrid .wcard:not([data-id=\"6\"]):not([data-id=\"7\"])').forEach(e=>{const m=e.className.match(/p-(high|mid|low)/);if(m)c[m[1]]++});return c}")
     sm = P.inner_text('#wpsum').replace('\n', ' ') if P.query_selector('#wpsum') else ''
@@ -351,7 +351,7 @@ def work_checks(P, tag):
     c3 = P.inner_text('#wgrid .wcard[data-id="3"]')
     c8 = P.inner_text('#wgrid .wcard[data-id="8"]')
     cl4 = P.get_attribute('#wgrid .wcard[data-id="4"]', 'class')
-    ck('상' in c4 and 'p-high' in cl4 and '6시간' in c4, f'{tag}: 주군 차례로 7시간 넘은 중 → 상으로 올려 보임 + 까닭에 6시간 {c4!r}')
+    ck('상' in c4 and 'p-high' in cl4 and '6시간' in c4, f'{tag}: 대표 차례로 7시간 넘은 중 → 상으로 올려 보임 + 까닭에 6시간 {c4!r}')
     ck('중' in c3 and '6시간' not in c3, f'{tag}: 5시간이면 올리지 않음')
     ck('하' in c8 and '→ 상' not in c8 and 'p-low' in P.get_attribute('#wgrid .wcard[data-id="8"]', 'class'), f'{tag}: 하 등급은 6시간 넘어도 올리지 않음')
     ck(P.evaluate("LuxBoard.state.last.rows.find(r=>r.id===4).prio") == 'mid', f'{tag}: 서버에서 받은 저장값은 그대로 mid(화면에서만 올림)')
@@ -361,7 +361,7 @@ def work_checks(P, tag):
         t = P.inner_text(f'#wgrid .wcard[data-id="{i}"]')
         auto[i] = ('자동' in t) and (want in t) and (re.search(r'p-(high|mid|low)', P.get_attribute(f'#wgrid .wcard[data-id="{i}"]', 'class')).group(1) == {'상': 'high', '중': 'mid', '하': 'low'}[want])
     ck(all(auto.values()), f'{tag}: 등급이 비어 있으면 자동 기준(보안 구멍→중(낱말은 중까지), 신호 연구→중, 그 밖→하) + "자동" 까닭 {auto}')
-    # 6) 주군 14:04Z "너무 중복": 지금 하는 작업 두 칸 없음(같은 줄이 카드에 있음). 50분 멈춘 now 줄은 카드에서 멈춤 의심
+    # 6) 대표 14:04Z "너무 중복": 지금 하는 작업 두 칸 없음(같은 줄이 카드에 있음). 50분 멈춘 now 줄은 카드에서 멈춤 의심
     ck(P.eval_on_selector_all('#wtop .wtopc', 'e=>e.length') == 0, f'{tag}: 지금 하는 작업 두 칸 없음')
     MODE['board'] = 'top'
     P.click('#wre')
@@ -380,7 +380,7 @@ def work_checks(P, tag):
     P.wait_for_function("document.querySelector('#wdet')&&!document.getElementById('wdet').hidden&&document.getElementById('wdet').innerText.includes('" + NOTE_MARK + "')", timeout=8000)
     gets = [c for c in CALLS if c[0] == 'work_status_get']
     ck(len(gets) == 1 and gets[0][1].get('p_id') == 3, f'{tag}: 카드를 누르면 work_status_get 이 그 번호로 한 번 {gets}')
-    # 주군 "수정"(11:43Z): 상세는 카드 격자를 밀지 않는 떠 있는 칸 — PC 오른쪽 칸, 휴대폰 전체 화면 (자세한 폭 검사는 e2e31)
+    # 대표 "수정"(11:43Z): 상세는 카드 격자를 밀지 않는 떠 있는 칸 — PC 오른쪽 칸, 휴대폰 전체 화면 (자세한 폭 검사는 e2e31)
     box = P.evaluate("()=>{const b=document.getElementById('wdet').getBoundingClientRect(),g=document.getElementById('wgrid');return {d:[b.left,b.top,b.right,b.bottom],iw:innerWidth,ih:innerHeight,inGrid:g.contains(document.getElementById('wdet'))}}")
     if phone:
         ck((not box['inGrid']) and box['d'][0] <= 1 and box['d'][1] <= 1 and box['d'][2] >= box['iw'] - 1 and box['d'][3] >= box['ih'] - 1, f'{tag}: 휴대폰 상세는 전체 화면 {box}')
@@ -390,7 +390,7 @@ def work_checks(P, tag):
         scroll_to(P, '#wchips', 80)
         shot(P, 'pc_open_detail' if side_vis(P) else 'pc_closed_detail')
     dt = P.inner_text('#wdet')
-    ck('주군 확인 일(5시간)' in dt and '기록-첫째' in dt and NOTE_MARK in dt and '등급' in dt, f'{tag}: 상세에 제목·등급·지시/보고 기록 줄')
+    ck('대표 확인 일(5시간)' in dt and '기록-첫째' in dt and NOTE_MARK in dt and '등급' in dt, f'{tag}: 상세에 제목·등급·지시/보고 기록 줄')
     if phone:
         P.click('#wdet [data-close]')
     else:
@@ -431,7 +431,7 @@ def work_checks(P, tag):
     MODE['prio'] = 'ok'
     if P.query_selector('#wdet [data-close]') and P.is_visible('#wdet'):
         P.click('#wdet [data-close]')
-    # 12) 작업 창: 카드·숫자 칸 없이 한 줄 글자(주군 14:04Z)
+    # 12) 작업 창: 카드·숫자 칸 없이 한 줄 글자(대표 14:04Z)
     P.wait_for_function("document.getElementById('wsess').innerText.includes('PC')", timeout=8000)
     sx = P.evaluate("()=>({srow:document.querySelectorAll('#wsess .srow').length,sbox:document.querySelectorAll('#wsess .sbox,#wsess .sboxes').length,t:document.getElementById('wsess').innerText.replace(/\\s+/g,' ')})")
     ck(sx['srow'] == 0 and sx['sbox'] == 0 and 'PC 켜짐' in sx['t'] and 'LUX 2분 전' in sx['t'] and 'BTC 45분 전' in sx['t'], f'{tag}: 작업 창은 한 줄 글자만 {sx}')
@@ -472,7 +472,7 @@ def fallback_check(P, tag):
     ids = P.evaluate(IDS)
     ck(sorted(ids) == [21, 22, 23], f'{tag}: work_board_list 404 → 옛 work_status_list 로 카드가 그려짐 {ids}')
     chips = {c[0]: c[1] for c in P.eval_on_selector_all('#wchips .wchip', 'e=>e.map(x=>[x.dataset.chip,x.innerText.replace(/\\s+/g," ").trim()])')}
-    ck(chips.get('stuck') == '멈춤 의심 1' and chips.get('lord') == '주군 차례 1' and chips.get('ai') == '일하는 중 1', f'{tag}: 추정 차례 — 확인 대기(review) 줄은 주군 차례, 멈춤 의심에 안 셈 {chips}')
+    ck(chips.get('stuck') == '멈춤 의심 1' and chips.get('lord') == '대표 차례 1' and chips.get('ai') == '일하는 중 1', f'{tag}: 추정 차례 — 확인 대기(review) 줄은 대표 차례, 멈춤 의심에 안 셈 {chips}')
     stuck_ids = P.evaluate("()=>[...document.querySelectorAll('#wgrid .wcard.stuck')].map(x=>+x.dataset.id)")
     ck(stuck_ids == [23], f'{tag}: 빨간 카드는 btc 80분 줄 하나 {stuck_ids}')
     if tag == 'pc':

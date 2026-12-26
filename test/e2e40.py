@@ -255,8 +255,8 @@ def mobile_table(P, tid, w):
     tot = s['n']
     ck(tot > 10, p + '줄이 10개를 넘는 자료(%d줄)' % tot)
     ck(not s['thv'], p + 'thead 가 안 보인다')
-    # 12-24 주군 "15개까지만 나오게, 나머지는 끌어서": 휴대폰도 처음 30건을 그리고(상자에는 15줄 높이만 보임) 나머지는 [더 보기]·끝까지 내리기
-    n0 = min(10, tot)   # 12-26 주군: 처음 최근 10건(MOB_PC=10)
+    # 12-24 대표 "15개까지만 나오게, 나머지는 끌어서": 휴대폰도 처음 30건을 그리고(상자에는 15줄 높이만 보임) 나머지는 [더 보기]·끝까지 내리기
+    n0 = min(10, tot)   # 12-26 대표: 처음 최근 10건(MOB_PC=10)
     ck(s['vis'] == n0 and s['mh'] == tot - n0 and s['mhHidden'] == tot - n0, p + '처음엔 %d줄을 그리고 나머지(%d)는 class mh 로 숨는다 (보임 %d · mh %d · 숨음 %d)' % (n0, tot - n0, s['vis'], s['mh'], s['mhHidden']))
     if tot > 10:
         ck(s['bv'] and '더 보기' in s['btxt'] and s['btnAfter'] and s['sameBox'] and P.evaluate("t=>{const b=document.querySelector('button.mobmore[data-t=\"'+t+'\"]');return !!b&&!!b.closest('.tscr')}", tid), p + '표 뒤 목록 상자 안 끝에 button.mobmore "더 보기" (%r)' % s['btxt'])

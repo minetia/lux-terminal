@@ -1,6 +1,6 @@
 -- 작업 현황: "지금 하는 중(now)"과 "확인 대기(review)" 상태를 더한다
 -- now  = 지금 손대고 있는 일. 프로젝트(lux·btc)마다 최대 하나.
--- review = 23시 적용·주군 확인만 남은 일.
+-- review = 23시 적용·대표 확인만 남은 일.
 -- 새 항목을 now로 바꾸면 같은 프로젝트의 이전 now는 자동으로 doing이 된다.
 
 alter table lux.work_status add column if not exists started_at timestamptz;

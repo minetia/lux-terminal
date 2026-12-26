@@ -56,7 +56,7 @@ dialog{border:1px solid var(--bd);border-radius:14px;padding:18px;max-width:420p
 .hd,.band{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
 button,.tile,select,input{min-height:44px}
 @media(min-width:520px) and (max-width:899px){.wrap{padding:16px}}
-@media(min-width:760px) and (max-width:899px){.tiles{grid-template-columns:repeat(4,1fr)}}   /* 메뉴 타일 4칸은 760px 부터(약 600px 에서 "현물↔선물 이/동" 두 줄 잘림 — 주군 12-25) */
+@media(min-width:760px) and (max-width:899px){.tiles{grid-template-columns:repeat(4,1fr)}}   /* 메뉴 타일 4칸은 760px 부터(약 600px 에서 "현물↔선물 이/동" 두 줄 잘림 — 대표 12-25) */
 @media(min-width:720px) and (max-width:1023px){.wrap{max-width:860px;padding:18px}.big{font-size:30px}}
 @media(min-width:1024px){.wrap{max-width:1120px;padding:20px}.grid{gap:18px}.tot-krw{font-size:44px}}
 @media(min-width:1600px){.wrap{max-width:1280px}}
@@ -158,7 +158,7 @@ button,.tile,select,input{min-height:44px}
 
 /* 차트 아래 표: [체결 내역] [거래 이력] 탭 */
 .fhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-.ftabs{margin:0;position:static}.ftabs button{flex:0 0 auto;min-width:104px;white-space:nowrap}   /* 탭 글은 늘 한 줄(주군 12-25 "체결 이/력" 두 줄 잘림) */
+.ftabs{margin:0;position:static}.ftabs button{flex:0 0 auto;min-width:104px;white-space:nowrap}   /* 탭 글은 늘 한 줄(대표 12-25 "체결 이/력" 두 줄 잘림) */
 .tzbox{display:flex;align-items:center;gap:8px;color:var(--mu);font-size:13px}.tzbox select{width:auto;min-height:34px;padding:4px 8px}
 .fillbox #d-hist{width:100%;table-layout:auto;font-size:13px}
 .fillbox #d-hist th,.fillbox #d-hist td{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-align:right;padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}
@@ -262,7 +262,7 @@ button,.tile,select,input{min-height:44px}
  #fd-slsum td:last-child{grid-column:1/-1}
 }
 
-/* 목록 한 줄(주군 12-26): 차트 아래 기록 표는 휴대폰·PC 모두 한 건을 한 줄로 — "12-26 13:00 롱 청산 49,019.10". 줄을 누르면 나머지 칸이 펼쳐진다(xo, 선물 거래 이력은 fxon).
+/* 목록 한 줄(대표 12-26): 차트 아래 기록 표는 휴대폰·PC 모두 한 건을 한 줄로 — "12-26 13:00 롱 청산 49,019.10". 줄을 누르면 나머지 칸이 펼쳐진다(xo, 선물 거래 이력은 fxon).
    data-m = 보이는 차례(1 시각 · 2 방향 · 3 종류 · 4 가격 · r 오른쪽 끝). 짧은 글(.tp2 월-일 시:분 · .p2 소수점 2자리)은 접힌 줄, 전체(.tl · .pf)는 펼친 줄.
    옛 휴대폰 카드 규칙(.fillbox #d-hist 등)보다 앞서도록 #fillbox 로 시작한다 */
 .ts,.p2,.tp2{display:none}.mobexb{display:none}
@@ -315,7 +315,7 @@ button,.tile,select,input{min-height:44px}
  .tbar{padding:8px 14px;margin-bottom:8px}
 }
 @media(min-width:901px) and (max-width:1200px){.tleft .tfs .chk{display:none}}
-/* 목록 상자(12-24 주군 "15개까지만 나오게, 나머지는 마우스로 혹은 손으로 아래위로 드래그", "스크롤은 안보이게"): PC·휴대폰 모두.
+/* 목록 상자(12-24 대표 "15개까지만 나오게, 나머지는 마우스로 혹은 손으로 아래위로 드래그", "스크롤은 안보이게"): PC·휴대폰 모두.
    높이는 bot.html boxFit 이 접힌 줄 15줄로 정한다(아래 max-height 는 그 전 잠깐의 기본값). 스크롤바는 숨기고 자리도 비우지 않는다.
    목록 끝에 닿으면 페이지가 이어서 움직인다(overscroll-behavior:auto). 마우스로 끄는 동안 글자 선택 안 함 */
 #fillbox .tscr{display:block;max-height:clamp(200px,calc(100vh - 120px),760px);overflow:auto;overscroll-behavior:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none;outline:none}
@@ -325,7 +325,7 @@ button,.tile,select,input{min-height:44px}
 #fillbox .tscr.drag{cursor:grabbing;user-select:none;-webkit-user-select:none}
 #fillbox .tscr>.mobmore{margin:6px 0 2px}
 
-/* 머리줄 한 줄로 낮게(주군 12-26, 모든 화면): 폭별 .wrap 여백 규칙보다 뒤에 두어 위쪽 여백만 덮는다 */
+/* 머리줄 한 줄로 낮게(대표 12-26, 모든 화면): 폭별 .wrap 여백 규칙보다 뒤에 두어 위쪽 여백만 덮는다 */
 .hd button,.hd .admb{min-height:32px;padding:4px 10px;font-size:13px;line-height:1.4}
 .hd .admb{min-height:0}.hd .chip{padding:3px 10px}
 .wrap,.wrap.tm{padding-top:4px}

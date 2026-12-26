@@ -1,6 +1,6 @@
 -- lux_17 — 스위치 틈 막기(seq·merged_seq·push_at) + 합치기 기준(ledger_base) + 합치기 함수
 --   계획서 E:\md\lux\20261223_서버장부_고침.md §6·§7·§11(lux_17)·§12. lux_16 뒤, 18시 묶음.
---   스위치 켜기는 이 파일과 러너 v20 이 함께 올라가고 e2e·실제 화면 확인 뒤 주군이 직접 한다.
+--   스위치 켜기는 이 파일과 러너 v20 이 함께 올라가고 e2e·실제 화면 확인 뒤 대표가 직접 한다.
 --
 --   1) lux.srv_mode 에 seq·merged_seq·push_at 칸
 --   2) lux.ledger_base(seq) — 켤 때 id 1 한 벌(합치기 기준 base)
@@ -17,7 +17,7 @@
 --   drop function if exists public.lux_merge_done(bigint, bigint);
 --   drop function if exists public.lux_merge_get();
 --   20261223_lux_14_auth.sql 의 5) lux_adm_mode · 6) lux_adm_push 정의와 그 grant/revoke 줄을 다시 실행(켜기 'not_ready' 판).
---   alter table if exists lux.ledger_base rename to ledger_base_old_20261223;   -- 장부 사본: 지우지 않고 보관. drop 은 주군 확인 뒤
+--   alter table if exists lux.ledger_base rename to ledger_base_old_20261223;   -- 장부 사본: 지우지 않고 보관. drop 은 대표 확인 뒤
 --   srv_mode 의 seq·merged_seq·push_at 칸은 남겨 두어도 된다(lux.mode_json·lux_pulse 는 to_jsonb 로 읽어 칸이 있든 없든 돈다).
 --     꼭 지우려면: alter table lux.srv_mode drop column if exists push_at, drop column if exists merged_seq, drop column if exists seq;
 

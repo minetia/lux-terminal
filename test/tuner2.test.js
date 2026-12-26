@@ -1,4 +1,4 @@
-/* node test/tuner2.test.js — 학습기 저장·이력(lux_tuner.js) 시험. docs/plan-tuner.md 6.2 · 주군 결정 2026-12-19.
+/* node test/tuner2.test.js — 학습기 저장·이력(lux_tuner.js) 시험. docs/plan-tuner.md 6.2 · 대표 결정 2026-12-19.
    고치기 전 상태(이력이 안 쌓임)는 /tmp/tun4/before.txt 에 남겼다.
    여기서 보는 것: 하루 한 줄 · 같은 입력이면 같은 글자 · 옛 자료 안 깨짐 · 관문 기록이 엔진 값과 같음
                 · 표본 수 · 50건 자르기 · "안 돌림" 채우기 · 붙여넣기 · 저장 키 하나 · 시계·난수 없음.
@@ -16,7 +16,7 @@ let bad=0,n=0;const C=(c,m)=>{n++;if(!c){bad++;console.log('실패:',m)}};
 const J=o=>JSON.stringify(o);
 const DAY1='2026-12-18',DAY2='2026-12-19';
 
-/* ===================== 1. KST 날짜 · 마감 (주군 2번) ===================== */
+/* ===================== 1. KST 날짜 · 마감 (대표 지시 2번) ===================== */
 {
   C(L.kstDay(Date.UTC(2026,11,18,15,0,0))===DAY2,'UTC 12-18 15:00 = KST 12-19 00:00');
   C(L.kstDay(Date.UTC(2026,11,18,14,59,59))===DAY1,'1초 앞은 아직 12-18 (KST 날짜 경계)');
@@ -108,7 +108,7 @@ const row1=L.rowOf(res1,Object.assign({},L.DEMOMETA,{at:Date.UTC(2026,11,19,1,2,
   C(d.state.day===DAY2&&d.state.fp===row1.fp,'머리 요약은 맨 앞 줄을 가리킨다');
 }
 
-/* ===================== 6. "안 돌림" 날과 나중에 채우기 (주군 3번) ===================== */
+/* ===================== 6. "안 돌림" 날과 나중에 채우기 (대표 지시 3번) ===================== */
 {
   let st=L.empty();
   const sk=L.skipRow(DAY2,'그날 관리자 화면을 열지 않음');
@@ -161,7 +161,7 @@ const row1=L.rowOf(res1,Object.assign({},L.DEMOMETA,{at:Date.UTC(2026,11,19,1,2,
   C(L.clear()===true&&L.load().hist.length===0,'지우면 빈 상태');
 }
 
-/* ===================== 9. B — 붙여넣기 (주군 4번) ===================== */
+/* ===================== 9. B — 붙여넣기 (대표 지시 4번) ===================== */
 {
   const text=L.exportJson(row1);
   let st=L.empty();
@@ -237,7 +237,7 @@ const row1=L.rowOf(res1,Object.assign({},L.DEMOMETA,{at:Date.UTC(2026,11,19,1,2,
   C(!/Math\.random\(/.test(code),'lux_tuner.js 는 Math.random() 을 부르지 않는다');
   C(!/writeFileSync|appendFileSync/.test(code),'lux_tuner.js 는 파일을 쓰지 않는다');
   C(!/api\.bybit|supabase/i.test(code),'바깥 주소가 없다');
-  C(!/tunerAuto|자동 적용/.test(code),'자동 적용 스위치가 없다 (주군 결정 — 기록만)');
+  C(!/tunerAuto|자동 적용/.test(code),'자동 적용 스위치가 없다 (대표 결정 — 기록만)');
   C(!/S\.ex\.cfg|setCfg|lux_sig_preset/.test(code),'실제 설정(엔진·프리셋)에는 손대지 않는다');
   /* 계산은 tools/tuner.js 한 벌 */
   const calcSrc=fs.readFileSync(path.join(__dirname,'..','tools','tuner.js'),'utf8');
@@ -249,7 +249,7 @@ const row1=L.rowOf(res1,Object.assign({},L.DEMOMETA,{at:Date.UTC(2026,11,19,1,2,
   C(L.calc()===T,'lux_tuner.js 가 쓰는 계산 묶음 = tools/tuner.js 그것 하나');
 }
 
-/* ===================== 12. 주군 7번 — node 쪽 고정 글자 ===================== */
+/* ===================== 12. 대표 지시 7번 — node 쪽 고정 글자 ===================== */
 {
   const a=L.demo(DAY2),b=L.demo(DAY2);
   C(a===b,'같은 마감·같은 설정이면 node 결과가 글자까지 같다');
@@ -258,7 +258,7 @@ const row1=L.rowOf(res1,Object.assign({},L.DEMOMETA,{at:Date.UTC(2026,11,19,1,2,
   if(process.argv[2]==='--demo'){console.log(a);}
 }
 
-/* ===================== 13. 그날 쓴 프리셋 (주군 결정 2026-12-19) ===================== */
+/* ===================== 13. 그날 쓴 프리셋 (대표 결정 2026-12-19) ===================== */
 /* 실제로 매매에 쓰이는 값은 L001 의 lux_fauto = {프리셋 이름, 증거금, 배율} 이다.
    화면(admin.html)이 읽어 meta.pre 로 넘긴다. 여기서는 그것을 줄에 적고 지문에 넣는 일만 한다.
    dflt=true 는 lux_fauto 가 없거나 망가져 srv 로 놓았다는 표시 — 지문에는 넣지 않는다. */

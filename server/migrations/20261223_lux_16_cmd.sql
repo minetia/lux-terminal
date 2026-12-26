@@ -13,7 +13,7 @@
 --   drop trigger if exists pulse_cv_cmd on lux.cmd;
 --   drop function if exists public.lux_cmd_put(uuid, text, jsonb);
 --   alter table if exists lux.cmd rename to cmd_old_20261223;              -- 회원 명령 기록: 지우지 않고 보관
---   alter table if exists lux.semi_used rename to semi_used_old_20261223;  -- drop 은 주군 확인 뒤
+--   alter table if exists lux.semi_used rename to semi_used_old_20261223;  -- drop 은 대표 확인 뒤
 --   (lux_view2 는 to_regclass('lux.cmd') 로 확인하므로 표 이름을 바꿔도 빈 cmds 로 돈다)
 
 -- ───────────── 1) cmd

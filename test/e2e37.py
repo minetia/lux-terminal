@@ -347,7 +347,7 @@ with sync_playwright() as p:
             ck(not went and '맞지 않습니다' in err, '코드 로그인: L002 틀린 비밀번호는 그대로 거부 (%s): %s' % (tag, err))
             went, err = code_try(P, 'L002', '0000')
             ck(went, '코드 로그인: L002 + 0000 은 그대로 들어감 (%s)' % tag)
-            # 꺼진 회원(off:true)은 코드로 못 들어감 (12-24 주군: L002~L005 끄기)
+            # 꺼진 회원(off:true)은 코드로 못 들어감 (12-24 대표: L002~L005 끄기)
             P.evaluate("()=>{const S=JSON.parse(localStorage.getItem('lux_terminal_v1'));S.members.find(m=>m.id===3).off=true;localStorage.setItem('lux_terminal_v1',JSON.stringify(S))}")
             went, err = code_try(P, 'L003', '0000')
             ck(not went and '정지' in err and P.evaluate("()=>sessionStorage.getItem('lux_login')") is None, '코드 로그인: 꺼진 L003 은 거부 (%s): %s' % (tag, err))

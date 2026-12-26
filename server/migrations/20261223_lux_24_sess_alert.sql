@@ -1,5 +1,5 @@
 -- lux_24 — 작업 창 알림(텔레그램, btc-pon tg_outbox 방식). lux_23 뒤에. 묶음 시간에만.
---   설계: E:\md\lux\20261223_작업창_알림_전.md   (주군 허락 12-23 06:41Z: lux 에서 api.telegram.org 사용)
+--   설계: E:\md\lux\20261223_작업창_알림_전.md   (대표 허락 12-23 06:41Z: lux 에서 api.telegram.org 사용)
 --   1) lux.tg_outbox  — 보낼 글 줄(btc-pon 과 같은 모양 + 보낸 결과 칸). 7일 지나면 지움
 --   2) lux.sess_alert — 창마다 "마지막으로 알린 상태"(+ '_pc'). 같은 상태로는 다시 알리지 않음
 --   3) lux.sess_watch() — 1분마다. 상태가 바뀌고 2분 넘게 그대로일 때만 한 줄:
@@ -10,7 +10,7 @@
 --   5) public.lux_sess_list() 다시 만듦 — 'tg' 칸 추가(켜짐 여부·마지막 보낸 시각·기다림·실패 수. 토큰·방 번호는 내보내지 않음)
 --   6) cron 'lux-sess-alert' 매분. cron 기록·pg_net 응답은 기존 lux.cleanup 이 지움
 --
--- 켜기(주군, SQL 편집기에서 — 값은 채팅·md 에 적지 않음):
+-- 켜기(대표, SQL 편집기에서 — 값은 채팅·md 에 적지 않음):
 --   select vault.create_secret('<봇 토큰>', 'lux_tg_token');
 --   select vault.create_secret('<방 번호>', 'lux_tg_chat');
 -- 잠시 끄기: select cron.unschedule('lux-sess-alert');      다시: 아래 cron.schedule 줄

@@ -34,7 +34,7 @@
 --   drop function if exists lux.adm_err();
 --   drop function if exists lux.need_aal2();
 --   drop function if exists lux.me_id();
---   alter table if exists lux.member_link rename to member_link_old_20261223;   -- 연결 기록은 보관. drop 은 주군 확인 뒤
+--   alter table if exists lux.member_link rename to member_link_old_20261223;   -- 연결 기록은 보관. drop 은 대표 확인 뒤
 --   그리고 20261223_lux_13_real_view.sql 전체를 다시 실행(srv_session·lux_login_srv·lux_view 다시 만들고 anon 권한 되돌림).
 
 -- ───────────── 1) member_link

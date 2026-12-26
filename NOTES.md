@@ -5,7 +5,7 @@
 | 항목 | 내용 |
 |---|---|
 | 오류 형태 | POST 500, clen=97바이트 (버전 8 이후) |
-| 이전 오류 (clen=45) | gate() SCRAM 인증 실패 (LUX_DB_URL 비밀번호 불일치 — 주군이 수정 완료) |
+| 이전 오류 (clen=45) | gate() SCRAM 인증 실패 (LUX_DB_URL 비밀번호 불일치 — 대표가 수정 완료) |
 | 97바이트 오류 원인 | loadEngine()이 `_shared/lux_sig.js`·`_shared/lux_engine.js`를 찾지 못함 |
 | 오류 메시지 | lux_sig.js·lux_engine.js를 찾지 못했습니다: No such file or directory (os error 2): open |
 | 바이트 계산 | 80자 slice → UTF-8 97바이트 (정확히 일치) |
@@ -160,7 +160,7 @@ DevTools(F12) → Application → Local Storage → `lux_terminal_v1` → JSON �
 - gate()가 DB 접속 자체에서 실패하고 있음
 - LUX_DB_URL이 아직 올바르지 않을 가능성
 
-### 주군 확인 필요
+### 대표 확인 필요
 1. Supabase 대시보드 → Logs → Edge Functions → 최신 항목 에러 메시지 직접 확인
 2. Settings → Database → Connection Pooling → Transaction mode (포트 6543) URL과 LUX_DB_URL 비교
 3. URL 재등록 후 비밀값 저장 → 이후 "재배포해"라고 말씀해 주시면 한 번 더 올림
@@ -172,7 +172,7 @@ DevTools(F12) → Application → Local Storage → `lux_terminal_v1` → JSON �
 
 ### 작업 배경
 cb23649(login.html 공개 초기화 칸)가 로그아웃 상태에서 회원 코드만 알면 누구나 남의 PIN을 0000으로 초기화할 수 있는 보안 취약점이었다.
-주군 지시: "안전하게 고쳐" — 공개 초기화 칸 제거, 관리자 전용 PIN 초기화, 관리자 복구 코드 발급.
+대표 지시: "안전하게 고쳐" — 공개 초기화 칸 제거, 관리자 전용 PIN 초기화, 관리자 복구 코드 발급.
 
 ### 바뀐 파일
 | 파일 | 변경 내용 |
@@ -201,6 +201,6 @@ cb23649(login.html 공개 초기화 칸)가 로그아웃 상태에서 회원 코
 git show cb23649:login.html > login.html  (공개 초기화 칸으로 되돌리기)
 admin.html: sha256Hex/genRecCode/showRecCode 함수 제거, pgf onsubmit 원래대로 복원, prinitb 버튼 제거
 
-### 커밋 대상 (주군이 "올려"라고 할 때)
+### 커밋 대상 (대표가 "올려"라고 할 때)
 login.html, admin.html, test/e2e_login.py
 

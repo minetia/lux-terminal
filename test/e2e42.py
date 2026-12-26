@@ -268,7 +268,7 @@ def pc_view(P, w, h, need):
     p = '[%dx%d] d-hist ' % (w, h)
     goto_table(P, 'd-hist')
     m = meas(P, 'd-hist')
-    ck(m and m['rows'] == 10 and m['mh'] > 100 and '더 보기' in m['more'], p + '처음 10건(주군 12-26) + [더 보기] (줄 %s · 숨김 %s · 단추 %r)' % (m and m['rows'], m and m['mh'], m and m['more']))
+    ck(m and m['rows'] == 10 and m['mh'] > 100 and '더 보기' in m['more'], p + '처음 10건(대표 12-26) + [더 보기] (줄 %s · 숨김 %s · 단추 %r)' % (m and m['rows'], m and m['mh'], m and m['more']))
     P.click('button.mobmore[data-t="d-hist"]')
     P.wait_for_timeout(250)
     m2 = meas(P, 'd-hist')
@@ -353,7 +353,7 @@ def phone_view(P):
     goto_table(P, 'd-hist')
     m = meas(P, 'd-hist')
     cs = P.evaluate("()=>{const w=document.getElementById('d-hist').closest('.tscr');const c=getComputedStyle(w);return [c.maxHeight,c.overflowY]}")
-    # 12-24 주군 "15개까지만 나오게, 나머지는 손으로 아래위로": 휴대폰도 목록 상자 높이를 두고 그 안에서 민다
+    # 12-24 대표 "15개까지만 나오게, 나머지는 손으로 아래위로": 휴대폰도 목록 상자 높이를 두고 그 안에서 민다
     ck(cs[0] != 'none' and cs[1] == 'auto', '[360] 휴대폰도 목록 상자 높이를 둔다 (max-height %s · overflow-y %s)' % tuple(cs))
     h10 = P.evaluate("()=>Math.max(...[...document.querySelectorAll('#d-hist tbody tr:not(.mh):not(.none)')].slice(0,10).map(r=>r.getBoundingClientRect().height))")
     ck(m['rows'] == 10 and '더 보기' in m['more'] and h10 <= 40 and not m['thv'] and m['doc'] <= m['iw'] + 1, '[360] 휴대폰 목록: 10줄 그림 + 상자 안 더 보기 · 접힌 높이 ≤ 40px (%dpx) · 가로 넘침 없음' % h10)

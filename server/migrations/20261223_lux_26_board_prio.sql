@@ -1,5 +1,5 @@
 -- lux_26 — 작업 현황 카드판: 누구 차례(owner)·우선순위(prio)·까닭.
--- 2026-12-23 17:3xZ 주군 지시 "바로 적용"(등급 바꾸기가 막힌 원인)으로 묶음 시각 밖에서 넣음. 원안: docs/plan-orca-board.md §2-2.
+-- 2026-12-23 17:3xZ 대표 지시 "바로 적용"(등급 바꾸기가 막힌 원인)으로 묶음 시각 밖에서 넣음. 원안: docs/plan-orca-board.md §2-2.
 -- 되돌리기는 맨 아래.
 begin;
 
@@ -42,7 +42,7 @@ drop trigger if exists work_status_meta on lux.work_status;
 create trigger work_status_meta before insert or update on lux.work_status
   for each row execute function lux.work_status_meta();
 
--- 등급·까닭만 바뀐 때는 "마지막 움직임"(updated_at)을 올리지 않는다(주군이 등급을 바꿨다고 멈춤 시계가 풀리면 안 됨)
+-- 등급·까닭만 바뀐 때는 "마지막 움직임"(updated_at)을 올리지 않는다(대표가 등급을 바꿨다고 멈춤 시계가 풀리면 안 됨)
 create or replace function lux.work_status_touch() returns trigger
 language plpgsql set search_path = '' as $$
 begin
@@ -114,7 +114,7 @@ begin
 end $$;
 
 -- 6) btc 동기화가 owner·prio·why·blocks 를 받게 (lux_21 판을 같은 서명으로 다시 만듦)
---    규칙: owner 는 보낸 값으로 맞춤 / prio·why 는 주군(adm)이 정한 줄에는 쓰지 않음 / now 는 여전히 못 받음
+--    규칙: owner 는 보낸 값으로 맞춤 / prio·why 는 대표(adm)가 정한 줄에는 쓰지 않음 / now 는 여전히 못 받음
 create or replace function public.lux_board_put(p_gate text, p_items jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare

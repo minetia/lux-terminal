@@ -310,7 +310,7 @@ with sync_playwright() as p:
             ck(o[k] == A[k], '%s: %s 가 지금 길과 글자까지 같음' % (name, k))
 
     def ten(o, name):
-        """네 화면 모두 처음 10건, [더 보기] 마다 10건, 끝은 전부(12-26 주군)"""
+        """네 화면 모두 처음 10건, [더 보기] 마다 10건, 끝은 전부(12-26 대표)"""
         for k, key in (('hist', 'hist'), ('wallet', 'wallet'), ('xfer', 'xfer'), ('conv', 'conv')):
             hs, tot = o['steps'][k], len(A[key])
             exp = [min(10 * (i + 1), tot) for i in range(max(1, -(-tot // 10)))]
@@ -343,7 +343,7 @@ with sync_playwright() as p:
     ck('lux_s_get' not in S['calls'] and 'lux_hist_get' not in S['calls'] and 'lux_s_head' in S['calls'] and 'lux_s_rows' in S['calls'], 'S: lux_s_get·lux_hist_get 안 부름, head·rows 부름 (lux_s_rows %d번)' % S['calls'].count('lux_s_rows'))
     same(S, 'S 새 길')
     st = S['steps']
-    ck(st['wallet0'] == min(10, len(A['wallet'])) and st['hist0'] == 10 and st['xfer0'] == 10 and st['conv0'] == 10, 'S: 처음에는 10건씩(주군 12-26) — 지갑 %d · 내역 %d · 이체 %d · 변환 %d' % (st['wallet0'], st['hist0'], st['xfer0'], st['conv0']))
+    ck(st['wallet0'] == min(10, len(A['wallet'])) and st['hist0'] == 10 and st['xfer0'] == 10 and st['conv0'] == 10, 'S: 처음에는 10건씩(대표 12-26) — 지갑 %d · 내역 %d · 이체 %d · 변환 %d' % (st['wallet0'], st['hist0'], st['xfer0'], st['conv0']))
     hs = st['hist']
     ten(S, 'S 새 길')
     ck(len(S['hist']) == len(set(S['hist'])) + (len(S['hist']) - len(set(S['hist']))) and len(S['hist']) == len(A['hist']), 'S: 끝까지 받은 줄 수 = 지금 길 %d (빠짐 0)' % len(A['hist']))

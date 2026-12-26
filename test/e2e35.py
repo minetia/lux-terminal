@@ -1,4 +1,4 @@
-# test/e2e35.py — [작업 현황] 고도화 (주군 17:2xZ 지시)
+# test/e2e35.py — [작업 현황] 고도화 (대표 17:2xZ 지시)
 # 1) 대기(wait) 줄도 단추 숫자에 들어간다 — 단추 숫자 합 = 안 끝난 줄 수
 # 2) 멈춤 의심 카드에 "작업 창 마지막 움직임"을 함께 적어, AI 가 멈춘 것인지 현황판 기록만 늦은 것인지 구별
 # 3) 제목 "관리자 (시험)" → "관리자", 카드 설명에 "감독 AI" 없음, 명령 결과 "(시험용)" 없음
@@ -50,7 +50,7 @@ ROWS = [
     {'id': 3, 'project': 'lux', 'status': 'wait', 'title': '대기 줄 둘', 'owner': 'ai', 'updated_at': NOW - 600 * M},
     {'id': 4, 'project': 'lux', 'status': 'doing', 'title': '오래 안 적은 줄', 'owner': 'ai', 'updated_at': NOW - 90 * M},
     {'id': 5, 'project': 'btc', 'status': 'doing', 'title': 'btc 멈춘 줄', 'owner': 'ai', 'updated_at': NOW - 600 * M},
-    {'id': 6, 'project': 'lux', 'status': 'review', 'title': '주군 확인', 'owner': 'lord', 'updated_at': NOW - 20 * M},
+    {'id': 6, 'project': 'lux', 'status': 'review', 'title': '대표 확인', 'owner': 'lord', 'updated_at': NOW - 20 * M},
     {'id': 7, 'project': 'lux', 'status': 'wait', 'title': '묶음 SQL', 'owner': 'batch', 'updated_at': NOW - 20 * M},
     {'id': 8, 'project': 'lux', 'status': 'done', 'title': '끝난 줄', 'owner': 'ai', 'updated_at': NOW - 20 * M, 'done_at': NOW - 20 * M},
 ]
@@ -85,7 +85,7 @@ try:
         out = P.evaluate("([rows,now])=>{const o=LuxBoard.render(document,{rows,now,filter:null,pf:'all'});return o.counts}", [ROWS, NOW])
         chips = {c[0]: c[1] for c in P.eval_on_selector_all('#wchips .wchip', 'e=>e.map(x=>[x.dataset.chip,x.innerText.replace(/\\s+/g," ").trim()])')}
         ck(chips.get('etc') == '대기 2', '대기 단추가 있고 숫자 2: ' + json.dumps(chips, ensure_ascii=False))
-        ck(chips.get('ai') == '일하는 중 1' and chips.get('stuck') == '멈춤 의심 2' and chips.get('lord') == '주군 차례 1' and chips.get('batch') == '묶음 대기 1', '다른 단추 숫자 그대로: ' + json.dumps(chips, ensure_ascii=False))
+        ck(chips.get('ai') == '일하는 중 1' and chips.get('stuck') == '멈춤 의심 2' and chips.get('lord') == '대표 차례 1' and chips.get('batch') == '묶음 대기 1', '다른 단추 숫자 그대로: ' + json.dumps(chips, ensure_ascii=False))
         tot = sum(int(re.search(r'(\d+)$', chips[k]).group(1)) for k in ['ai', 'etc', 'lord', 'batch', 'stuck'])
         ck(tot == 7, '단추 숫자 합(끝남 빼고) = 안 끝난 줄 7: %d' % tot)
         P.evaluate("([rows,now])=>LuxBoard.render(document,{rows,now,filter:'etc',pf:'all'})", [ROWS, NOW])

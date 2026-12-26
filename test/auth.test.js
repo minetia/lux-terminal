@@ -106,7 +106,7 @@ const crypto=require('crypto');
  T(A.aalOf(AT1)==='aal1'&&A.aalOf(AT2)==='aal2','aalOf aal1·aal2');
  T(A.aalOf('x.y.z')===null&&A.aalOf('')===null&&A.aalOf(null)===null&&A.aalOf(jwt({sub:'a'}))===null,'aalOf 망가진 값 → null');
  {const now=Date.now();localStorage.setItem('lux_auth_v1',JSON.stringify({v:1,at:AT1,rt:RT1,exp:now+3600e3,uid:'u-1',aal:'aal1'}));
-  let n=0,seen=null;const F=async(u,o)=>{n++;seen=[u,o];return res(200,{ok:true,member:{id:3,code:'L003',name:'주군'},adm:true,aal:'aal1',need_aal2:true})};
+  let n=0,seen=null;const F=async(u,o)=>{n++;seen=[u,o];return res(200,{ok:true,member:{id:3,code:'L003',name:'대표'},adm:true,aal:'aal1',need_aal2:true})};
   const m=await A.me(F,{force:true});
   T(seen[0]==='https://bkhnpuymukgsdkbhtnlm.supabase.co/rest/v1/rpc/lux_me'&&seen[1].headers.authorization==='Bearer '+AT1,'me → rpc/lux_me (Bearer)');
   T(m.ok&&m.member.id===3&&m.adm===true&&m.needAal2===true&&m.aal==='aal1','me: needAal2 (TOTP 등록 + aal1)');

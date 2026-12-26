@@ -2,7 +2,7 @@
    저장 이름은 모두 lux_ 로 시작한다. 다른 사이트 자료(남의 키)는 읽지도 지우지도 않는다.
    방식은 gofoint 화면의 run/store/stale/newest를 복사해 고침: 복사본에 적용 → 성공할 때만 교체,
    다른 창이 더 새로 저장했으면 덮어쓰지 않고 불러온다. */
-/* ---- 한 브라우저에서는 lux 탭 하나만 쓴다 (주군 12-26 "하나로만 안전하게") ----
+/* ---- 한 브라우저에서는 lux 탭 하나만 쓴다 (대표 12-26 "하나로만 안전하게") ----
    navigator.locks 의 'lux_tab' 을 쥔 탭이 주인이다. 탭을 닫거나 멈추면 브라우저가 저절로 풀어 주므로 묵은 기록이 남지 않는다.
    · 쥐지 못한 탭: 안내를 띄우고 저장·주문·자동매매 판정을 하지 않는다(blocked()===true).
    · [여기서 쓰기]: 잠금을 가져온다(steal). 뺏긴 탭은 곧바로 같은 안내로 바뀐다.
@@ -87,7 +87,7 @@ function srvApp(draw,toast,o){o=o||{};let S=null,sig=null,me=0,adm=false,err=nul
   /* 그 페이지를 지금 길(sGet)로 바꾼다 — rows 가 404 일 때 */
   async toFull(){if(!slim)return false;slim=false;sig=null;sum=null;seq=null;RC.clear();return refresh(true)},
   /* 이력 나눠 받기(slim 일 때만, 아니면 null — 화면은 지금 코드로). ro={bot,more,since,limit}
-     처음 20건(주군 12-25) → more:true 마다 20건. head 지문이 바뀐 뒤 부르면 새 줄만(p_after=top) 받아 앞에 붙인다.
+     처음 20건(대표 12-25) → more:true 마다 20건. head 지문이 바뀐 뒤 부르면 새 줄만(p_after=top) 받아 앞에 붙인다.
      trade 는 새 줄과 같은 칸(pk)의 열린 줄을 빼고 끼운다. seq 가 바뀌면 받아 둔 것을 버리고 처음부터. since(차트용)는 받아 두지 않는다 */
   async rows(kind,ro){ro=ro||{};if(!slim)return null;
    const kOf=r=>kind==='trade'?Number(r.lastId):Number(r.id),bot=ro.bot==null?null:ro.bot;

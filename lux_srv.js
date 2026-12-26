@@ -1,4 +1,4 @@
-/* lux_srv.js — 서버 장부 화면 쪽 (계획서 20261223_서버장부_고침.md §2·§3·§4·§5·§6·§10, 주군 확정).
+/* lux_srv.js — 서버 장부 화면 쪽 (계획서 20261223_서버장부_고침.md §2·§3·§4·§5·§6·§10, 대표 확정).
 
    1. 전환 스위치: 값은 서버 한 곳(lux.srv_mode)에 있다. 브라우저는 그 사본만 lux_srv_mode(v:3)에 둔다.
       - pulse(): public.lux_pulse (공개, 약 0.1KB) 한 번으로 {c,s,on,at,q,mq,now} 를 읽고 사본을 바꾼다. sync 는 그 별칭.
@@ -172,7 +172,7 @@ async function sGet(sig,F){const j=await rpc('lux_s_get',{p_sig:sig||null},F,tru
      o={bot,before,after,limit,since}. kind: fill·trade·fpos·xfer·conv·tx.
    서버에 아직 없으면(404) rpc 의 dead 깃발이 서고 code '404' 를 던진다 → 부른 쪽(lux_store srvApp)이 sGet(지금 길)로 간다. */
 const SLIM_KINDS=['fill','trade','fpos','xfer','conv','tx'];
-/* 새 길 스위치(2단계): 켬(주군 12-25 "전송량이 최우선"). 서버에 lux_32(lux_s_head·lux_s_rows)가 없으면 404 한 번 뒤 그 페이지는 지금 길로 돈다.
+/* 새 길 스위치(2단계): 켬(대표 12-25 "전송량이 최우선"). 서버에 lux_32(lux_s_head·lux_s_rows)가 없으면 404 한 번 뒤 그 페이지는 지금 길로 돈다.
    ?srvfull=1 이 늘 앞선다(되돌림 확인용, lux_store). 배포 차례: SQL lux_32 먼저, 그 다음 화면 파일. */
 const SLIM={on:true};
 const slimOn=()=>{if(SLIM.on===true)return true;try{return typeof location!=='undefined'&&!!location.search&&new URLSearchParams(location.search).get('srvslim')==='1'}catch(e){return false}};

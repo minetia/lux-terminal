@@ -146,7 +146,7 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 </div>
 <div class="msec" data-sec="work" hidden>
 <div class="card" id="wbox"><h2>작업 현황</h2>
-<!-- 주군 13:57Z: 숫자 칸 대신 걸러보기 단추 줄이 맨 위. 숫자는 이 줄 하나로만 -->
+<!-- 대표 13:57Z: 숫자 칸 대신 걸러보기 단추 줄이 맨 위. 숫자는 이 줄 하나로만 -->
 <div class="wchips wnew" id="wchips" role="group" aria-label="상태 걸러보기"></div>
 <div class="row" style="margin:6px 0"><span class="wprio wnew" id="wpsum"></span><span class="wpf wnew" id="wpf"></span><span class="mut" id="wst" style="margin-left:auto">불러오는 중…</span><button type="button" class="g" id="wre">새로 고침</button></div>
 <div class="wtop wnew" id="wtop"></div>
@@ -175,11 +175,11 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 <div id="srvh-sum" class="big" style="font-size:18px">—</div>
 <div id="srvh" class="mut" style="margin-top:6px;line-height:1.8">불러오는 중…</div>
 <div class="mut" style="margin-top:6px">러너는 1분마다 불립니다. 지난 기록은 하루 1번 자동 정리됩니다(호출 기록·응답 1일 보관).</div></div>
-<div class="card" id="stc"><h2>서버 용량 · 지난 기록 보관 <span class="mut" style="font-size:13px">DB → 저장소(임시) → 주군 PC</span></h2>
+<div class="card" id="stc"><h2>서버 용량 · 지난 기록 보관 <span class="mut" style="font-size:13px">DB → 저장소(임시) → 대표 PC</span></h2>
 <div id="st-sum" class="big" style="font-size:18px">—</div>
 <div id="st-line" class="mut" style="margin-top:6px;line-height:1.8">불러오는 중…</div>
 <h3 class="tn-h">lux 표 크기</h3><div class="tw"><table><thead><tr><th>표</th><th class="num">크기</th><th>보관</th></tr></thead><tbody id="st-tb"></tbody></table></div>
-<div class="mut" style="margin-top:6px;line-height:1.8">서버가 매일 지난 기록(지난 봉·신호로그·판단기록·청산기록·호출기록·장부 사본)을 날짜별 압축 파일로 저장소에 넣고, 다시 읽어 줄 수가 맞을 때만 DB 에서 지웁니다. 주군 PC 가 켜지면 받아 가서 확인한 뒤에만 저장소에서 지웁니다(PC 가 꺼져 있으면 저장소에 쌓여 기다림). 장부·열린 포지션·자동매매 설정·전환 스위치·최근 봉은 지우지 않습니다.</div></div>
+<div class="mut" style="margin-top:6px;line-height:1.8">서버가 매일 지난 기록(지난 봉·신호로그·판단기록·청산기록·호출기록·장부 사본)을 날짜별 압축 파일로 저장소에 넣고, 다시 읽어 줄 수가 맞을 때만 DB 에서 지웁니다. 대표 PC 가 켜지면 받아 가서 확인한 뒤에만 저장소에서 지웁니다(PC 가 꺼져 있으면 저장소에 쌓여 기다림). 장부·열린 포지션·자동매매 설정·전환 스위치·최근 봉은 지우지 않습니다.</div></div>
 <div class="card" id="cmpc"><h2>서버·화면 대조 (섀도) <button type="button" class="g" id="cmp-go" style="font-size:13px;padding:4px 10px;margin-left:6px">대조하기</button></h2>
 <div id="cmp-sum" class="big" style="font-size:18px">—</div>
 <div id="cmp-line" class="mut" style="margin-top:6px;line-height:1.8">[대조하기]를 누르면 서버 섀도(모의)의 판단기록·신호로그와 이 브라우저 화면의 기록을 봉마다 맞춰 봅니다.</div>
@@ -209,9 +209,9 @@ body.lock>:not(#pg):not(#toast):not(script):not(style){display:none!important}#p
 <input id="rt" placeholder="초기화" autocomplete="off" disabled style="margin-top:10px">
 <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="g" id="rn" type="button">취소</button><button class="r" id="ry" type="button" disabled>초기화 실행</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0b329db7"></script><script src="lux_bridge.js?v=0a3d10fb"></script>
-<script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_cmp.js?v=03158599"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_merge.js?v=4dcc01b2"></script><script src="lux_srv.js?v=15172c56"></script><script src="lux_tuner.js?v=8fdfb63a"></script><script>LuxTuner.boot()</script><script src="lux_board.js?v=de6cba01"></script>
-<script type="module" src="tools/replay.js?v=5ca726c5"></script><script type="module" src="tools/ab_trail.js?v=8bf8d4b8"></script><script type="module" src="tools/tuner.js?v=3abc4388"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=92dbd999"></script><script src="lux_bridge.js?v=0a3d10fb"></script>
+<script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=a1216d08"></script><script src="lux_cmp.js?v=db5ab6fc"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_merge.js?v=4dcc01b2"></script><script src="lux_srv.js?v=d66d07d5"></script><script src="lux_tuner.js?v=4882b536"></script><script>LuxTuner.boot()</script><script src="lux_board.js?v=69154507"></script>
+<script type="module" src="tools/replay.js?v=04bfa9dd"></script><script type="module" src="tools/ab_trail.js?v=8bf8d4b8"></script><script type="module" src="tools/tuner.js?v=f8eece1c"></script>
 <script>
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>Number(n).toLocaleString('ko-KR');
 let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4500)};
@@ -618,7 +618,7 @@ async function ssLoad(){if(SS.busy)return;SS.busy=true;const t0=Date.now();
   SS.j=j;SS.err='';SS.off=new Date(j.now).getTime()-Math.round((t0+Date.now())/2);   /* 휴대폰 시계와 서버 시계 차이 */
  }catch(e){SS.err=e.name==='AbortError'?'시간 초과':/404/.test(e.message)?'서버 준비 전(lux_23 적용 뒤 보입니다)':e.message}
  finally{SS.busy=false}ssDraw()}
-/* 주군 14:04Z: 작업 창 카드·숫자 칸 없앰("너무 중복"). 작업 창 상태는 단추 줄 아래 한 줄 글자로만:
+/* 대표 14:04Z: 작업 창 카드·숫자 칸 없앰("너무 중복"). 작업 창 상태는 단추 줄 아래 한 줄 글자로만:
    PC 켜짐/꺼짐 의심 · 프로젝트별 마지막 움직임 · 텔레그램 알림. 멈춤 의심 숫자는 카드판 [멈춤 의심] 단추 하나로만 센다 */
 const ssT=t=>typeof t==='number'?t:new Date(t).getTime();
 function ssDraw(){const el=$('wsess');if(!el)return;

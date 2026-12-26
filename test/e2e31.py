@@ -1,4 +1,4 @@
-# test/e2e31.py — [작업 현황] 상세를 펼쳐도 카드 줄이 망가지지 않기 (주군 "수정" 2026-12-23 11:43Z)
+# test/e2e31.py — [작업 현황] 상세를 펼쳐도 카드 줄이 망가지지 않기 (대표 "수정" 2026-12-23 11:43Z)
 # 실행: python test/e2e31.py  (시험 서버 http://localhost:8792/ 먼저: python -m http.server 8792. 5005·8005·9005 금지)
 # e2e29 의 가짜 서버·입장 도우미를 그대로 쓴다(진짜 서버에 안 보냄).
 # 확인: PC 1024·1280·1366·1920(메뉴 펼침) 상세 펼침 때 카드 폭 ≥ 260 · 열 수 그대로 · 상세가 화면 안
@@ -51,7 +51,7 @@ def rows(variant='normal'):
 
 
 T.board_rows = rows
-# 주군 사진(13:40Z)과 같은 모양: 창은 끝남인데 그 프로젝트 줄은 멈춤 의심
+# 대표가 보낸 사진(13:40Z)과 같은 모양: 창은 끝남인데 그 프로젝트 줄은 멈춤 의심
 T.SESS = lambda: {'ok': True, 'now': T.iso(0), 'beat': T.iso(1), 'bad': 0, 'rows': [
     {'project': 'btc', 'name': 'btc-pon-1c', 'st': 'idle', 'st_at': T.ms(2880), 'act_at': T.ms(44)},
     {'project': 'btc', 'name': 'btc-pon-a9', 'st': 'work', 'st_at': T.ms(175), 'act_at': T.ms(0)},
@@ -131,7 +131,7 @@ def common(P, tag):
         info = P.evaluate("q=>{const e=document.querySelector(q);return e?{pri:!!e.querySelector('.wpri'),cls:e.className,txt:e.innerText}:null}", q)
         ck(info and not info['pri'] and 'p-high' not in info['cls'] and 'p-mid' not in info['cls'] and '자동' not in info['txt'] and '끝남' in info['txt'],
            f'{tag}: 끝난 줄 {i} 카드에 등급 점·까닭 없음 {info}')
-    # 주군 승인(13:21Z): 제목 낱말만으로는 '중'까지. '상'은 직접 정함·다른 일 2개 이상 기다림·주군 차례 6시간 넘음 때만
+    # 대표 승인(13:21Z): 제목 낱말만으로는 '중'까지. '상'은 직접 정함·다른 일 2개 이상 기다림·대표 차례 6시간 넘음 때만
     k = P.evaluate("()=>{const c=document.querySelector('#wgrid .wcard[data-id=\"37\"]');return c?{cls:c.className,txt:c.innerText}:null}")
     ck(k and 'p-mid' in k['cls'] and '중' in k['txt'] and '장부' in k['txt'], f"{tag}: 제목에 '장부'가 있는 작업 AI 줄은 '중' {k}")
     ap = P.evaluate("()=>[LuxBoard.autoPrio({title:'장부 보안 러너'}).prio,LuxBoard.autoPrio({title:'신호 연구'}).prio,LuxBoard.autoPrio({title:'글자'}).prio,LuxBoard.autoPrio({title:'x',blocks:2}).prio,LuxBoard.effPrio({title:'x',prio:'high',status:'doing'},Date.now()).prio]")
@@ -143,7 +143,7 @@ def common(P, tag):
 
 
 def sess(P, tag):
-    """주군 14:04Z: 단추 줄 하나만. 작업 창 카드·숫자 칸·지금 하는 작업 칸 없음, 작업 창 상태는 한 줄 글자로. 숫자는 단추로만"""
+    """대표 14:04Z: 단추 줄 하나만. 작업 창 카드·숫자 칸·지금 하는 작업 칸 없음, 작업 창 상태는 한 줄 글자로. 숫자는 단추로만"""
     T.to_work(P)
     close_det(P)
     P.wait_for_function("document.getElementById('wsess').innerText.includes('PC')", timeout=8000)

@@ -1,5 +1,5 @@
 # test/e2e26.py — 관리자 [작업 현황] 카드판(서버 준비 전 길): 지금 하는 작업 칸·카드마다 마지막 움직임 n분 전·
-# 작업 AI 차례인데 30분 넘게 안 움직이면 빨간 "멈춤 의심"(주군 차례는 아님)·카드 상세 기록. 휴대폰·PC 스크린샷.
+# 작업 AI 차례인데 30분 넘게 안 움직이면 빨간 "멈춤 의심"(대표 차례는 아님)·카드 상세 기록. 휴대폰·PC 스크린샷.
 # 실행: python test/e2e26.py (시험 서버 http://localhost:8765/). work_status_list 는 route 로 흉내(진짜 서버에 안 보냄).
 import sys,os,json,re
 from datetime import datetime,timezone,timedelta
@@ -47,12 +47,12 @@ def run():
             P.click('#wpf [data-pf="lux"]');P.wait_for_timeout(200)
             cards=P.inner_text('#wgrid');top=P.inner_text('#wtop')
             ck('2단계 서버 이력' in cards and '12시 묶음' in cards,f'{tag}/lux: 카드에 now·doing(시작 시각 없음) 둘 다 보임')
-            tl=P.eval_on_selector_all('#wtop .wtopc','e=>e.length')   # 주군 14:04Z: 지금 하는 작업 칸 없앰(카드와 중복)
+            tl=P.eval_on_selector_all('#wtop .wtopc','e=>e.length')   # 대표 14:04Z: 지금 하는 작업 칸 없앰(카드와 중복)
             ck(tl==0,f'{tag}/lux: 지금 하는 작업 칸 없음(같은 줄은 카드에만) {tl}')
             ck('마지막 움직임 5분 전' in cards and '마지막 움직임 2분 전' in cards,f'{tag}/lux: 카드마다 마지막 움직임 n분 전')
             ck('멈춤 의심' not in cards and 'wstk' not in P.inner_html('#wtop'),f'{tag}/lux: 30분 안이면 멈춤 의심 없음')
             c60=P.inner_text('#wgrid .wcard[data-id="60"]');k60=P.get_attribute('#wgrid .wcard[data-id="60"]','class')
-            ck('멈춤 의심' not in c60 and 'stuck' not in k60 and '마지막 움직임 5시간 0분 전' in c60 and '주군' in c60,f'{tag}/lux: 확인 대기 줄은 오래돼도 멈춤 의심 아님(주군 차례) {c60!r}')
+            ck('멈춤 의심' not in c60 and 'stuck' not in k60 and '마지막 움직임 5시간 0분 전' in c60 and '대표' in c60,f'{tag}/lux: 확인 대기 줄은 오래돼도 멈춤 의심 아님(대표 차례) {c60!r}')
             P.click('#wgrid .wcard[data-id="70"]');P.wait_for_function("document.getElementById('wdet')&&!document.getElementById('wdet').hidden&&document.getElementById('wdet').innerText.includes('최근 소식')",timeout=8000)
             ck('첫 줄' in P.inner_text('#wdet') and '[AI] 최근 소식' in P.inner_text('#wdet'),f'{tag}/lux: 카드를 누르면 상세에 지시·보고 기록 줄')
             P.click('#wdet [data-close]');P.wait_for_timeout(200)   # 상세는 떠 있는 칸(PC 오른쪽·휴대폰 전체) — 닫기 단추로 닫음

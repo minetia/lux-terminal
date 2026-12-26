@@ -5,7 +5,7 @@
 --
 -- 되돌리기: drop schema lux cascade;
 --
--- 시각 칸 규칙 (주군 결정 2026-12-21, TZ=Asia/Manila)
+-- 시각 칸 규칙 (대표 결정 2026-12-21, TZ=Asia/Manila)
 --   * DB 칸이 timestamptz 인 것은 UTC 로 저장한다. 사람이 보는 날짜는 화면에서 Asia/Manila 로 바꾼다.
 --   * 엔진이 만드는 글자 at·day 는 장부 S(jsonb) 안에 그대로 들어간다. 그래서 러너·api 함수는
 --     TZ=Asia/Manila 로 돌려야 브라우저가 쓴 줄과 날짜가 섞이지 않는다(1단계 확인 결과 1번).

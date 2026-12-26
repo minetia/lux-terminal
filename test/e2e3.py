@@ -54,7 +54,7 @@ with sync_playwright() as p:
     M=pg();M.goto(U+'main.html');M.wait_for_url('**/login.html');ok(True,'로그인 없이 메인 → 로그인')
     ok('/login.html' in M.url,'로그인 화면 표시')
     login(M)
-    ok(M.locator('.band:visible').count()==0,'메인 맨 위 시험용 띠 없음(주군 12-23)')
+    ok(M.locator('.band:visible').count()==0,'메인 맨 위 시험용 띠 없음(대표 12-23)')
     ok('LUX' in txt(M,'#hd .logo') and 'Terminal' in txt(M,'#hd .logo'),'상단: 로고')
     ok('L001' in txt(M,'#who'),'상단: 회원 코드 '+txt(M,'#who').replace('\n',' '))
     ok(M.is_visible('#out'),'상단: 로그아웃 버튼')

@@ -152,7 +152,7 @@ const CFG={sm:'any',tl:'K',pr:14,ps:14,pk:3,pd:3,mb:3,os:25,ob:75,rf:false,t50:f
   T(!/document\.|window\.|localStorage|fetch\(/.test(code),'replay.js는 DOM·저장소·fetch를 쓰지 않는다');
   T(!/api\.bybit|supabase|http/i.test(code),'replay.js에 바깥 주소가 없다');
   T(/require\(path\.join\(__dirname,'\.\.','lux_engine\.js'\)\)/.test(code),'엔진을 그대로 require 한다');
-  T(R.GAPS.length===1,'빈 구간은 ① 하나뿐이다 (②는 주군 착오로 지움)');
+  T(R.GAPS.length===1,'빈 구간은 ① 하나뿐이다 (②는 대표 착오로 지움)');
   T(R.GAPS[0].from===Date.UTC(2026,11,7,10,15)/1000,'빈 구간 ① UTC 12-07 10:15 시작');
   T(R.GAPS[0].to===Date.UTC(2026,11,8,3,0)/1000,'빈 구간 ① UTC 12-08 03:00 끝');
   T((R.GAPS[0].to-R.GAPS[0].from)/900===67,'빈 구간 ①은 66봉 빠짐(끝 봉 포함 67칸)');

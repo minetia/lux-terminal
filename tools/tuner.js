@@ -10,7 +10,7 @@
    - **브라우저와 node가 같은 한 벌을 쓴다.** node는 require, 브라우저는 <script>로 읽어 전역 LuxTunerCalc.
      브라우저에서는 lux_tuner.js가 먼저 require/module/path/__dirname 자리를 만들어 준다
      (읽는 차례: lux_engine.js → lux_sig.js → lux_tuner.js → tools/replay.js → tools/ab_trail.js → tools/tuner.js).
-   - **"지금"을 스스로 보지 않는다.** 마감 시각(cutoff)·날짜는 밖에서 받는다(주군 결정 2026-12-19).
+   - **"지금"을 스스로 보지 않는다.** 마감 시각(cutoff)·날짜는 밖에서 받는다(대표 결정 2026-12-19).
 
    차례 (계획서 4.3)
    ① 장세 구간 나누기(7일·±5%)  ② 지금 값으로 N일 되돌려 보기 → score_cur
@@ -50,7 +50,7 @@ const KNOBS={
 };
 /* 하루에 고를 값의 차례 — 고정 목록이라 늘 같다 */
 const PRIORITY=['trOn','trBk','mb','xm','os','ob','stk','t200','pr','ps','pk','pd','late','lev','tp','sl','rf','t50','stkx','xe','arb','spk','arbm'];
-/* 추적 기본값 (주군 결정 2026-12-19) */
+/* 추적 기본값 (대표 결정 2026-12-19) */
 const TRAIL={trOn:0.4,trBk:0.15};
 /* 2.3 함께 지키는 제약 */
 function constraints(c){
@@ -213,7 +213,7 @@ function window_(arr,span,fromT,toT,late){
   return{from:arr[j].time,to:toT};
 }
 
-/* ---------- 4-2. KST 날짜·마감 · 지문 (주군 결정 2026-12-19) ----------
+/* ---------- 4-2. KST 날짜·마감 · 지문 (대표 결정 2026-12-19) ----------
    자료는 "그날 0시(KST)에 닫힌 봉까지만" 쓴다 → 그날 언제 열어도 같은 추천이 나온다.
    마감 시각은 **밖에서 받는다**. 이 묶음은 스스로 "지금"을 보지 않는다(Date.now 없음). */
 const KST=9*3600;                                   /* KST = UTC+9 */

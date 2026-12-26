@@ -187,7 +187,7 @@ def goto_table(P, tid):
     P.wait_for_timeout(250)
 
 
-# ---- 목록 15줄 · 끌기 · 스크롤바 숨김 (12-24 주군: "리스트를 15개까지만 나오게, 나머지는 마우스로 혹은 손으로 아래위로 드래그", "스크롤은 안보이게") ----
+# ---- 목록 15줄 · 끌기 · 스크롤바 숨김 (12-24 대표: "리스트를 15개까지만 나오게, 나머지는 마우스로 혹은 손으로 아래위로 드래그", "스크롤은 안보이게") ----
 # LUX46_SHOT=태그 이면 시험 없이 네 탭 사진만 찍는다(전후 비교용)
 BOX_JS = """tid=>{const t=document.getElementById(tid);if(!t)return null;const w=t.closest('.tscr');if(!w)return{tscr:false};
 const wr=w.getBoundingClientRect(),cs=getComputedStyle(w);

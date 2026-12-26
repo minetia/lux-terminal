@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 로그인</title>
-<link rel="stylesheet" href="lux_ui.css?v=1226d860"></head>
+<link rel="stylesheet" href="lux_ui.css?v=8ce796af"></head>
 <body>
 <div class="hd"><div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#f0b90b"/><path d="M9 7h4v14h10v4H9z" fill="#181a20"/></svg><span>LUX <b>Terminal</b></span></div></div>
 <main class="wrap" style="max-width:460px"><div class="stack">
@@ -33,7 +33,7 @@
 </div>
 </details>
 </div></main><div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=0b329db7"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=15172c56"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=92dbd999"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=d66d07d5"></script>
 <script>
 const $=i=>document.getElementById(i);
 const app=LuxStore.app(()=>{},m=>{$('err').textContent=m});
@@ -90,13 +90,13 @@ $('mfa').onsubmit=async e=>{e.preventDefault();const c=$('otp').value.trim();
   await gEnter()}finally{$('otpgo').disabled=false}};
 (async()=>{if(BACK){const r=await LuxAuth.finish();if(!r.ok){if(r.code!=='no_code')gerr(r.code);return}NEXT=r.next||NEXT}
  await gEnter()})();
-/* 관리자 회원(구글 관리자와 이어진 회원, 지금 L001)은 회원 코드로 절대 못 들어간다(12-23 주군). 비밀번호를 맞히기 전에 막아 맞고 틀림도 알려 주지 않는다 */
+/* 관리자 회원(구글 관리자와 이어진 회원, 지금 L001)은 회원 코드로 절대 못 들어간다(12-23 대표). 비밀번호를 맞히기 전에 막아 맞고 틀림도 알려 주지 않는다 */
 const ADMSG='관리자 회원은 회원 코드로 들어갈 수 없습니다. 위 [Google로 로그인]을 쓰세요.';
 /* 구글 승인 회원(L01~L99, 장부 안 번호 L1001~L1099)은 회원 코드로 못 들어간다 — 구글 로그인만. 장부에 없는 기기에서도 같다 */
 const GMSG='구글 계정 회원은 회원 코드로 들어갈 수 없습니다. 위 [Google로 로그인]을 쓰세요.';
 const gCode=c=>{const k=String(c||'').trim().toUpperCase();if(/^L(0[1-9]|[1-9][0-9]|10(0[1-9]|[1-9][0-9]))$/.test(k))return true;const m=app.S&&app.S.members.find(x=>String(x.code||'').toUpperCase()===k);return!!(m&&m.gno)};
 const admCode=c=>{const k=String(c||'').trim().toUpperCase(),m=app.S&&app.S.members.find(x=>String(x.code||'').toUpperCase()===k);return!!(m&&Lux.isAdm(app.S,m.id))};
-/* 꺼진 회원(off:true, 12-24 주군: L002~L005 끄기)은 회원 코드로 못 들어간다. 장부는 지우지 않으므로 다시 켜면 그대로 들어온다 */
+/* 꺼진 회원(off:true, 12-24 대표: L002~L005 끄기)은 회원 코드로 못 들어간다. 장부는 지우지 않으므로 다시 켜면 그대로 들어온다 */
 const OFFMSG='정지된 회원입니다. 관리자에게 문의하세요.';
 const offCode=c=>{const k=String(c||'').trim().toUpperCase(),m=app.S&&app.S.members.find(x=>String(x.code||'').toUpperCase()===k);return!!(m&&m.off===true)};
 $('f').onsubmit=async e=>{e.preventDefault();$('err').textContent='';$('go').disabled=true;
