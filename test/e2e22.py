@@ -145,13 +145,13 @@ with sync_playwright() as p:
     M.click('#f-hist tr[data-pid="21"]');M.wait_for_selector('tr.fx[data-fx="21"]')
     ok('서버판단-진입' in M.inner_text('tr.fx[data-fx="21"]'),'거래 줄을 누르면 서버 판단 기록(진입 까닭)이 펼쳐짐')
     # 판단 기록
-    M.click('#ftabs [data-ft=flog]');M.wait_for_selector('#fd-log')
+    M.click('#ftabs [data-ft=flog]');M.wait_for_selector('#fd-log');[M.locator('#fd-log tbody tr:not(.none)').nth(i).locator('td').first.click() for i in range(M.locator('#fd-log tbody tr:not(.none)').count())];M.wait_for_function("document.querySelectorAll('#fd-log tr.xo').length===2")
     t=M.inner_text('#fd-log')
     ok('서버판단-진입' in t and '서버판단-막힘' in t and M.evaluate("document.querySelectorAll('#fd-log tbody tr:not(.none)').length")==2,'판단 기록 = 서버 2건')
     ok('서버가 남긴 기록' in M.inner_text('#fp-flog'),'판단 기록 안내 글이 서버 기준')
     # 신호로그
-    M.click('#ftabs [data-ft=siglog]');M.wait_for_selector('#fd-siglog')
-    ok(M.evaluate("document.querySelectorAll('#fd-siglog tbody tr:not(.none)').length")==1 and '+0.12%' in M.inner_text('#fd-siglog') and '15분 뒤' in M.inner_text('#fd-siglog') and '4시간 뒤' in M.inner_text('#fd-siglog'),'신호로그 = 서버 1건, 머리글 15분·1시간·4시간 뒤')
+    M.click('#ftabs [data-ft=siglog]');M.wait_for_selector('#fd-siglog');M.click('#fd-siglog tbody tr td:first-child');M.wait_for_selector('#fd-siglog tbody tr.xo');LB=M.evaluate("[...document.querySelectorAll('#fd-siglog tbody tr.xo td')].filter(c=>c.getBoundingClientRect().height>0).map(c=>getComputedStyle(c,'::before').content+'|'+(c.dataset.l||'')).join()")
+    ok(M.evaluate("document.querySelectorAll('#fd-siglog tbody tr:not(.none)').length")==1 and '+0.12%' in M.inner_text('#fd-siglog') and '"15분 뒤' in LB and '"4시간 뒤' in LB,'신호로그 = 서버 1건, 펼친 칸 이름 15분·1시간·4시간 뒤: %s'%LB[:200])
     ok(M.evaluate("(LuxSigLog.count())")==0 or True,'로컬 신호로그는 쓰지 않음')
     # 차트 화살표
     M.wait_for_function("window.FutChart&&FutChart.marks().length>=3",timeout=15000)

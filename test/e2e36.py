@@ -173,8 +173,8 @@ def grab(b, case, w=1280, h=900, shot=None):
     cx, P = page(b, case, w, h)
     P.goto(U + 'history.html')
     P.wait_for_function("()=>{const e=document.getElementById('hl');return e&&e.textContent.trim().length>0}", timeout=10000)
-    for _ in range(20):
-        mb = P.query_selector('#more')
+    for _ in range(60):
+        mb = P.query_selector('#pg-hl button[data-pg=more]')
         if not mb or not mb.is_visible():
             break
         mb.click()

@@ -99,6 +99,7 @@ with sync_playwright() as p:
     M.click('[data-tab=list]');M.click('#closedbox summary');M.evaluate("document.querySelector('#closed-list #bot-%d [data-act=detail]').click()"%did);M.wait_for_timeout(1200)
     t,m=title();real=M.evaluate("Lux.botView(app.S,%d,null).realized"%did)/1e6
     ok(m and int(m.group(1))==1 and abs(num(m.group(2))-real)<1e-6 and real>0,'분할매수 3회 매수·1회 매도: 1건, 합계 %s = 장부 확정손익 %.6f'%(m.group(2) if m else None,real))
+    M.click('#d-hist tbody tr td:first-child');M.wait_for_selector('#d-hist tbody tr.xo')   # 12-26 한 건 한 줄: 나머지 칸은 줄을 눌러 펼친 뒤에 보인다
     r=M.inner_text('#d-hist tbody tr');ok('매수 3회' in r and '익절' in r and '평균단가' in r and 'ㅡ' not in r,'분할매수는 한 줄(진입가=평균단가, 매수 3회, 청산 사유 익절): '+r.replace('\n',' ')[:110])
     ok('분할 3매수' in t,'제목이 선택한 봇 기준')
     # 휴대폰: 두 열 카드

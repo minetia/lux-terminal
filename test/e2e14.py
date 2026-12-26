@@ -216,6 +216,7 @@ with sync_playwright() as p:
     M.wait_for_function("app.S.ex.pos.filter(p=>p.auto&&p.st!=='open').length===1",timeout=15000)
     M.click('#ftabs [data-ft=hist]');M.wait_for_selector('#f-hist tbody tr[data-pid]',state='visible')
     cp=M.evaluate("app.S.ex.pos.find(p=>p.auto)")
+    M.click('#f-hist tbody tr[data-pid] td:first-child');M.wait_for_selector('#f-hist tbody tr.fxon')   # 12-26 한 건 한 줄: 줄을 눌러 펼친 뒤 전체 값을 본다
     rowt=M.inner_text('#f-hist tbody tr[data-pid]')
     ok('숏' in rowt and '신호 반전' in rowt and '자동' in rowt and M.evaluate("Lux.fmt('tUSDT',%d)"%cp['ep']) in rowt and M.evaluate("Lux.fmt('tUSDT',%d)"%cp['cpx']) in rowt,'차트 아래 선물 [거래 이력] 한 줄에 방향·진입가·청산가·사유가 있다: '+rowt.replace('\n',' | '))
     net=cp['pnl']-cp['feeIn']-cp['feeOut']

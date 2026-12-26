@@ -1,25 +1,19 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 전체 내역</title>
-<link rel="stylesheet" href="lux_ui.css?v=b2d95dc8"></head>
+<link rel="stylesheet" href="lux_ui.css?v=d38979bf"></head>
 <body hidden>
 <div id="hd"></div>
 <main class="wrap"><div class="sub" id="subhd"></div>
 <section class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><div style="width:180px;max-width:100%"><label for="flt" style="margin-top:0">종류</label><select id="flt"><option value="all">전체</option><option value="lux">LUX 이동</option><option value="conv">변환</option><option value="xfer">현물↔선물 이체</option></select></div><div class="mut" id="cnt"></div></div>
-<div id="hl"></div><div class="mut" id="none" hidden>내역이 없습니다.</div><button class="g full" id="more" style="margin-top:10px" hidden>더 보기</button></section>
+<div id="hl"></div><div class="mut" id="none" hidden>내역이 없습니다.</div></section>
 </main>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=bcdac61a"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=7fe7a3e6"></script><script src="lux_ui.js?v=bb81652a"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=bcdac61a"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=7fe7a3e6"></script><script src="lux_ui.js?v=95cd778a"></script>
 <script>
-const{$}=LuxUI;let show=20,cur=null,pg=null;
-/* 나눠 받기(app.slim): 첫 20건 → [더 보기] 20건씩. 건수는 서버 요약(app.sum)으로 — 받은 줄을 세지 않는다. 아니면 아래 지금 코드 그대로 */
+const{$}=LuxUI;
+/* 나눠 받기(app.slim)면 건수는 서버 요약(app.sum)으로 — 받은 줄을 세지 않는다. 아니면 장부 전체의 줄 수 */
 function slimCount(){const s=app.sum,f=$('flt').value;if(!s)return'';const v=Number.isFinite(s.txv),tx=v?s.txv:s.tx;const n=f==='lux'?tx:f==='conv'?s.conv:f==='xfer'?s.xfer:(tx||0)+(s.conv||0)+(s.xfer||0);return`전체 ${n}건`+(!v&&(f==='all'||f==='lux')?' (변환에 딸린 LUX 줄 포함)':'')}
-function render(){if(!cur)return;const[S,id]=cur;
- if(app.slim===true){$('more').hidden=true;
-  if(!pg)pg=LuxUI.pager({box:'hl',none:'none',first:20,step:20,load:w=>LuxUI.histSlim(app,cur[1],$('flt').value,w),html:h=>LuxUI.recHtml(cur[0],cur[1],h),count:()=>{$('cnt').textContent=slimCount()}});
-  pg.update();return}
- if(pg){pg.off();pg=null}
- const f=$('flt').value,all=LuxUI.history(S,id).filter(h=>f==='all'||h.k===f),rows=all.slice(0,show);
- $('hl').innerHTML=rows.map(h=>LuxUI.recHtml(S,id,h)).join('');$('none').hidden=all.length>0;$('cnt').textContent=`전체 ${all.length}건`;$('more').hidden=all.length<=show}
-const app=LuxUI.boot({title:'전체 내역',draw:(S,id)=>{cur=[S,id];render()}});
-$('flt').onchange=()=>{show=20;if(pg)pg.reset();else render()};$('more').onclick=()=>{show+=20;render()};
+const hb=LuxUI.histBox({box:'hl',none:'none',kind:()=>$('flt').value,html:LuxUI.recHtml,count:d=>{$('cnt').textContent=app.slim===true?slimCount():d?`전체 ${d.rows.length}건`:''}});
+const app=LuxUI.boot({title:'전체 내역',draw:(S,id)=>hb.update(app,id)});
+$('flt').onchange=()=>hb.reset();
 </script></body></html>

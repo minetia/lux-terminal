@@ -202,6 +202,16 @@ return{tscr:true,h:Math.round(wr.height),top:Math.round(wr.top),ih:innerHeight,r
 WSB_JS = """tid=>{const w=document.getElementById(tid).closest('.tscr');const p=getComputedStyle(w,'::-webkit-scrollbar');return p.display+'|'+p.width}"""
 
 
+def more_rows(P, tid, want):
+    """[더 보기]를 눌러 줄을 want 건까지(또는 끝까지) 늘린다 — 12-26 부터 처음은 10건이라 상자 안 움직임은 늘린 뒤에 본다"""
+    for _ in range(12):
+        r = P.evaluate("t=>{const b=document.querySelector('.mobmore[data-t=\"'+t+'\"]');return [document.querySelectorAll('#'+t+' tbody tr:not(.mh):not(.none):not(.fx)').length,!!b&&!b.hidden]}", tid)
+        if r[0] >= want or not r[1]:
+            return r[0]
+        P.evaluate("t=>document.querySelector('.mobmore[data-t=\"'+t+'\"]').click()", tid)
+        P.wait_for_timeout(300)
+
+
 def shot_tabs(P, w, tag):
     for tid in ['d-fills', 'd-hist', 's-dec', 's-after', 'f-fills', 'f-hist', 'fd-log', 'fd-siglog']:
         goto_table(P, tid)
@@ -231,6 +241,10 @@ with sync_playwright() as pw:
         # 1. 여덟 표 모두: 15줄 높이 상자 · 스크롤바 안 보임 · [더 보기]는 상자 안 끝 · 키보드로 초점
         for tid in TABLES:
             goto_table(P, tid)
+            m0 = P.evaluate(BOX_JS, tid)
+            ck(m0 and m0['rows'] <= 10 and (m0['rows'] == 10 or not m0['btnV']) and m0['th'] == 0, p + tid + ' 처음은 10건까지 · 제목 줄 없음 (%s건)' % (m0 and m0['rows']))
+            more_rows(P, tid, 20)
+            P.evaluate("t=>{document.getElementById(t).closest('.tscr').scrollTop=0}", tid)
             m = P.evaluate(BOX_JS, tid)
             ck(m and m['tscr'], p + tid + ' 목록이 상자(.tscr) 안에 있다')
             if not (m and m['tscr']):
@@ -254,6 +268,11 @@ with sync_playwright() as pw:
             P.wait_for_function("()=>typeof cur!=='undefined'&&!!cur&&document.getElementById('fillbox')", timeout=20000)
             pick_bot(P, G['gid'])
             goto_table(P, 'fd-log')
+            if k > 10:
+                m = P.evaluate(BOX_JS, 'fd-log')
+                ck(m['rows'] == 10 and m['btnV'], p + '%d건: 처음 10건 + [더 보기]' % k)
+                more_rows(P, 'fd-log', 20)
+                P.evaluate("()=>{document.getElementById('fd-log').closest('.tscr').scrollTop=0}")
             m = P.evaluate(BOX_JS, 'fd-log')
             if k == 0:
                 ck(m['none'] and len(m['noneTx']) > 3 and m['h'] > 0, p + '0건: 상자 안에 빈 목록 문구: %r' % m['noneTx'][:40])
@@ -268,6 +287,7 @@ with sync_playwright() as pw:
         ck(P.errs == [], p + '건수 바꿔 열기: 화면 오류 없음 %s' % P.errs)
         # 3. 100건 이상(현물 체결 400건): 끝까지 내리면 상자 안에서 다음 줄을 붙인다
         goto_table(P, 'd-fills')
+        more_rows(P, 'd-fills', 20)
         n0 = P.evaluate("()=>document.querySelectorAll('#d-fills tbody tr:not(.mh)').length")
         P.evaluate("()=>{const w=document.getElementById('d-fills').closest('.tscr');w.scrollTop=w.scrollHeight}")
         P.wait_for_timeout(400)
@@ -286,6 +306,7 @@ with sync_playwright() as pw:
         P.click('#d-fills tbody tr:nth-child(2) td:first-child')
         # 5. 새 기록이 들어와도 보던 자리가 튀지 않는다(맨 위에 새 줄 하나가 끼고 다시 그림)
         goto_table(P, 'fd-log')
+        more_rows(P, 'fd-log', 25)   # 처음 10건만 그리므로 [더 보기]로 25건을 다 편 뒤(짧은 목록은 끝에서 스크롤이 잘려 자리 복원이 안 됨)
         P.evaluate("()=>{const w=document.getElementById('fd-log').closest('.tscr');w.scrollTop=300}")
         P.wait_for_timeout(600)
         FIRST = """()=>{const w=document.getElementById('fd-log').closest('.tscr'),wt=w.getBoundingClientRect().top;for(const r of w.querySelectorAll('tbody tr')){const b=r.getBoundingClientRect();if(b.height>0&&b.bottom>wt+1)return[r.dataset.k,Math.round(b.top-wt)]}return null}"""
@@ -303,6 +324,7 @@ with sync_playwright() as pw:
         P.wait_for_timeout(400)
         ck(P.evaluate("()=>document.getElementById('fd-log').closest('.tscr').scrollTop") > 20, p + '키보드 아래 키로 상자가 움직인다')
         goto_table(P, 'd-hist')
+        more_rows(P, 'd-hist', 30)
         P.evaluate("()=>{const w=document.getElementById('d-hist').closest('.tscr');w.scrollIntoView({block:'center'})}")
         P.wait_for_timeout(200)
         box = P.evaluate("()=>{const r=document.getElementById('d-hist').closest('.tscr').getBoundingClientRect();return[r.left,r.top,r.width,r.height]}")
@@ -335,6 +357,7 @@ with sync_playwright() as pw:
             P.mouse.click(cx_, cy_)
             # 선물 거래 이력: 끌고 놓으면 판단 기록이 안 펼쳐지고, 누르면 펼쳐진다
             goto_table(P, 'f-hist')
+            more_rows(P, 'f-hist', 30)
             P.evaluate("()=>{const w=document.getElementById('f-hist').closest('.tscr');w.scrollIntoView({block:'center'})}")
             P.wait_for_timeout(200)
             fb = P.evaluate("()=>{const r=document.getElementById('f-hist').closest('.tscr').getBoundingClientRect();return[r.left,r.top,r.width,r.height]}")
@@ -351,14 +374,7 @@ with sync_playwright() as pw:
             ck(P.evaluate("()=>document.querySelectorAll('#f-hist tr.fx').length") == 1, p + '선물 거래 이력: 그냥 누르면 판단 기록이 펼쳐진다')
             m = P.evaluate(BOX_JS, 'f-hist')
             P.mouse.click(fx, fy)
-            # 제목 줄이 맨 위에 붙어 있다
-            P.evaluate("()=>{const w=document.getElementById('f-hist').closest('.tscr');w.scrollTop=400}")
-            P.wait_for_timeout(100)
-            stk = P.evaluate("()=>{const t=document.getElementById('f-hist'),w=t.closest('.tscr');return Math.abs(t.tHead.rows[0].cells[0].getBoundingClientRect().top-w.getBoundingClientRect().top)}")
-            ck(stk <= 2, p + '내려도 제목 줄이 상자 맨 위에 붙어 있다 (%dpx)' % stk)
-            # 제목 칸과 아래 칸이 어긋나지 않는다(스크롤바 자리 없음)
-            al = P.evaluate("()=>{const t=document.getElementById('f-hist');const a=t.tHead.rows[0].cells,r=[...t.tBodies[0].rows].find(x=>x.cells.length===a.length);return Math.max(...[...a].map((c,i)=>Math.abs(c.getBoundingClientRect().right-r.cells[i].getBoundingClientRect().right)))}")
-            ck(al <= 1, p + '제목 칸과 아래 칸 오른쪽 끝이 맞는다 (어긋남 %.1fpx)' % al)
+            ck(P.evaluate("()=>getComputedStyle(document.getElementById('f-hist').tHead).display") == 'none', p + '한 줄 모양이라 제목 줄은 없다(12-26)')
         else:
             # 9. 휴대폰: 손가락으로 밀기 → 상자 안이 움직인다
             cdp = cx.new_cdp_session(P)
@@ -399,8 +415,14 @@ with sync_playwright() as pw:
             P.wait_for_timeout(800)
             x0 = P.evaluate("()=>document.querySelectorAll('#d-hist tr.xo').length")
             r = P.evaluate("()=>{const b=document.querySelector('#d-hist tbody tr td').getBoundingClientRect();return[b.left+8,b.top+b.height/2]}")
-            P.touchscreen.tap(r[0], r[1])
-            P.wait_for_timeout(1000)
+            # 세게 민 바로 뒤의 첫 톡은 브라우저가 "멈추기"로 쓰고 click 을 안 보낼 때가 있다(12-26, 고치기 전 판도 같음) → click 이 온 톡만 센다
+            P.evaluate("()=>{window.__CK=0;addEventListener('click',()=>{__CK++},true)}")
+            for _ in range(5):
+                P.touchscreen.tap(r[0], r[1])
+                P.wait_for_timeout(1000)
+                if P.evaluate("__CK"):
+                    break
+            ck(P.evaluate("__CK") == 1, p + '톡이 누름(click) 한 번으로 들어온다')
             x1 = P.evaluate("()=>document.querySelectorAll('#d-hist tr.xo').length")
             ck(x0 == 0 and x1 == 1, p + '손가락으로 톡 누르면 펼쳐진다 (펼친 줄 %d→%d)' % (x0, x1))
         ck(P.errs == [], p + '화면 오류 없음 %s' % P.errs)

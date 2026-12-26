@@ -102,7 +102,7 @@ with sync_playwright() as p:
     M.click('[data-tab=list]');M.click('#list .bot[data-st=off] [data-act=on]');M.wait_for_function("document.querySelector('#list .bot[data-st=on]')");M.wait_for_timeout(3500)
     n0=M.evaluate("app.S.ex.bt.length");setprice(89000);M.wait_for_function(f"app.S.ex.bt.length>{n0}",timeout=15000)
     f=M.evaluate("app.S.ex.bt.at(-1)");ok(f['side']=='buy' and f['cell']==2 and f['px']==89000*10**6 and f['slip']==-1000*10**6,'그리드: 90k 경계 아래에서 칸3 매수, 칸 가격 차이 −1,000 기록')
-    M.click('[data-tab=list]');M.click('#list .bot[data-st=on] [data-act=detail]');M.wait_for_selector('#d-fills');ok('칸3' in txt(M,'#d-fills') and '−1,000' in txt(M,'#d-fills'),'상세 표에 칸 번호·칸 가격 차이')
+    M.click('[data-tab=list]');M.click('#list .bot[data-st=on] [data-act=detail]');M.wait_for_selector('#d-fills');M.click('#d-fills tbody tr td:first-child');M.wait_for_selector('#d-fills tbody tr.xo');ok('칸3' in txt(M,'#d-fills') and '−1,000' in txt(M,'#d-fills'),'상세 표에 칸 번호·칸 가격 차이')
     M.click('[data-tab=list]');M.wait_for_selector('#list .bot')
     # --- 가격 없음: 시세 끊김 60초 이상
     MODE['v']='fail';t0=time.time();M.wait_for_function("document.querySelector('#list .bot[data-st=noprice]')",timeout=90000);ok(time.time()-t0>45,'시세를 60초 넘게 못 받으면 "가격 없음"으로 멈춤 (%.0f초 뒤)'%(time.time()-t0))

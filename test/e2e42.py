@@ -236,8 +236,6 @@ doc:document.documentElement.scrollWidth,iw:innerWidth,maxH:Math.max(0,...rs.map
 mh:[...t.tBodies[0].rows].filter(r=>r.classList.contains('mh')).length,
 more:(()=>{const b=document.querySelector('button.mobmore[data-t="'+tid+'"]');return b&&b.getBoundingClientRect().height>0?b.innerText:''})(),
 thv:t.tHead?getComputedStyle(t.tHead).display!=='none':false}}"""
-STICKY_JS = """tid=>{const t=document.getElementById(tid),w=t.closest('.tscr');if(!w||!t.tHead)return null;const th=t.tHead.rows[0].cells[0];
-w.scrollTop=300;const a=w.getBoundingClientRect().top,b=th.getBoundingClientRect().top;const st=w.scrollTop,pos=getComputedStyle(th).position;w.scrollTop=0;return {st,pos,d:Math.round(b-a),can:w.scrollHeight>w.clientHeight+5}}"""
 PC_TABLES = ['d-hist', 'd-fills', 'f-hist', 'f-fills', 'fd-log', 'fd-siglog']
 
 
@@ -265,21 +263,20 @@ def pc_view(P, w, h, need):
         if tid != 'fd-siglog':   # 신호로그는 위에 요약표·고르개가 있어 첫 화면 대상이 아니다
             ck(m['vis'] >= min(need, m['rows']), p + '첫 화면(스크롤 0)에 거래 %d줄 이상 보임: %d줄' % (need, m['vis']))
         ck(m['doc'] <= m['iw'] + 1 and m['sw'] <= m['cw'] + 1, p + '가로로 넘치지 않는다 (표 %d / 칸 %d · 문서 %d / 창 %d)' % (m['sw'], m['cw'], m['doc'], m['iw']))
-        s = P.evaluate(STICKY_JS, tid)
-        ck(bool(s) and s['pos'] == 'sticky' and abs(s['d']) <= 2 and (s['st'] > 0 or not s['can']), p + '표 제목 줄이 위에 붙고 칸 안에서 스크롤된다 %s' % s)
-    # 30건 + 더 보기 + 스크롤 끝
+        ck(not m['thv'] and m['maxH'] <= 40, p + '한 건이 한 줄(12-26): 제목 줄 없음 · 접힌 줄 높이 %dpx' % m['maxH'])
+    # 10건 + 더 보기 + 스크롤 끝
     p = '[%dx%d] d-hist ' % (w, h)
     goto_table(P, 'd-hist')
     m = meas(P, 'd-hist')
-    ck(m and m['rows'] == 30 and m['mh'] > 100 and '더 보기' in m['more'], p + '처음 30건 + [더 보기] (줄 %s · 숨김 %s · 단추 %r)' % (m and m['rows'], m and m['mh'], m and m['more']))
-    P.evaluate("()=>{const w=document.getElementById('d-hist').closest('.tscr');w.scrollTop=w.scrollHeight}")
-    P.wait_for_timeout(500)
-    m2 = meas(P, 'd-hist')
-    ck(m2 and m2['rows'] == 50, p + '칸 끝까지 스크롤하면 mobMore 가 불려 20건 더 (30 → %s)' % (m2 and m2['rows']))
+    ck(m and m['rows'] == 10 and m['mh'] > 100 and '더 보기' in m['more'], p + '처음 10건(주군 12-26) + [더 보기] (줄 %s · 숨김 %s · 단추 %r)' % (m and m['rows'], m and m['mh'], m and m['more']))
     P.click('button.mobmore[data-t="d-hist"]')
     P.wait_for_timeout(250)
+    m2 = meas(P, 'd-hist')
+    ck(m2 and m2['rows'] == 20, p + '[더 보기] 단추로 10건 더 (10 → %s)' % (m2 and m2['rows']))
+    P.evaluate("()=>{const w=document.getElementById('d-hist').closest('.tscr');w.scrollTop=w.scrollHeight}")
+    P.wait_for_timeout(500)
     m3 = meas(P, 'd-hist')
-    ck(m3 and m3['rows'] == 70, p + '[더 보기] 단추도 같은 길 (50 → %s)' % (m3 and m3['rows']))
+    ck(m3 and m3['rows'] == 30, p + '칸 끝까지 스크롤해도 같은 길로 10건 더 (20 → %s)' % (m3 and m3['rows']))
     # 진행 중 맨 위
     st = P.evaluate("()=>{const r=[...document.querySelectorAll('#d-hist tbody tr:not(.none)')];const k=r.map(x=>x.classList.contains('op')?'O':'c').join('');return {k:k.slice(0,40),n:r.length,lastOp:k.lastIndexOf('O'),firstCl:k.indexOf('c'),ops:(k.match(/O/g)||[]).length}}")
     ck(st['ops'] == 12 and st['lastOp'] < st['firstCl'], p + '진행 중(12건)이 닫힌 거래보다 모두 위 %s' % st)
@@ -291,46 +288,46 @@ def text_checks(P, w, h):
     c = P.evaluate("()=>{const r=document.querySelector('#d-fills tbody tr');return [r.cells[0].innerText.trim(),r.cells[3].innerText.trim()]}")
     ck(re.match(r'^[▸▾]?\s*\d\d-\d\d \d\d:\d\d$', c[0]) is not None, p + '현물 체결 내역 시각 월-일 시:분 (연도 없음): %r' % c[0])
     ck(re.match(r'^[\d,]+\.\d\d$', c[1]) is not None, p + '현물 체결 내역 체결가 소수점 2자리: %r' % c[1])
-    P.click('#d-fills tbody tr:first-child td:nth-child(3)')
+    P.click('#d-fills tbody tr:first-child td:nth-child(1)')
     P.wait_for_timeout(200)
     c2 = P.evaluate("()=>{const r=document.querySelector('#d-fills tbody tr');return [r.classList.contains('xo'),r.cells[0].innerText.trim(),r.cells[3].innerText.trim()]}")
     ck(c2[0] and re.search(r'20\d\d-\d\d-\d\d \d\d:\d\d', c2[1]) is not None and re.match(r'^[\d,]+\.\d{6}$', c2[2]) is not None, p + '줄을 누르면 전체 값(연도 · 소수점 6자리): %r' % c2[1:])
-    P.click('#d-fills tbody tr:first-child td:nth-child(3)')
+    P.click('#d-fills tbody tr:first-child td:nth-child(1)')
     P.wait_for_timeout(150)
     c3 = P.evaluate("()=>{const r=document.querySelector('#d-fills tbody tr');return [r.classList.contains('xo'),r.cells[3].innerText.trim()]}")
     ck((not c3[0]) and re.match(r'^[\d,]+\.\d\d$', c3[1]) is not None, p + '다시 누르면 접힘 %r' % c3)
     goto_table(P, 'd-hist')
-    c = P.evaluate("()=>{const r=[...document.querySelectorAll('#d-hist tbody tr.cl')][0];return [r.cells[0].innerText.trim(),r.cells[1].innerText.trim(),r.cells[2].innerText.trim()]}")
-    ck(re.match(r'^[▸▾]?\s*\d\d-\d\d \d\d:\d\d → (\d\d-\d\d )?\d\d:\d\d$', c[0]) is not None, p + '현물 거래 이력 시각 월-일 시:분 → 시:분, 연도 없음: %r' % c[0])
-    ck(re.match(r'^[\d,]+\.\d\d\b', c[1]) is not None and re.match(r'^[\d,]+\.\d\d$', c[2]) is not None, p + '현물 거래 이력 진입가·청산가 소수점 2자리: %r %r' % (c[1][:24], c[2]))
+    c = P.evaluate("()=>{const r=[...document.querySelectorAll('#d-hist tbody tr.cl')][0];return [r.cells[0].innerText.trim(),getComputedStyle(r.cells[1]).display,r.cells[2].innerText.trim()]}")
+    ck(re.match(r'^[▸▾]?\s*\d\d-\d\d \d\d:\d\d$', c[0]) is not None, p + '현물 거래 이력 시각은 청산 시각 하나(월-일 시:분), 연도 없음: %r' % c[0])
+    ck(c[1] == 'none' and re.match(r'^[\d,]+\.\d\d$', c[2]) is not None, p + '현물 거래 이력 접힌 줄은 청산가만, 소수점 2자리: %r %r' % (c[1], c[2]))
     n20 = P.evaluate("()=>[...document.querySelectorAll('#d-hist tbody tr:not(.mh)')].filter(r=>/20\\d\\d/.test(r.cells[0].innerText)).length")
     ck(n20 == 0, p + '현물 거래 이력 시각에 연도가 한 줄도 없다 (연도 든 줄 %d)' % n20)
-    P.locator('#d-hist tbody tr.cl').first.locator('td').nth(4).click()
+    P.locator('#d-hist tbody tr.cl').first.locator('td').nth(0).click()
     P.wait_for_timeout(200)
-    c2 = P.evaluate("()=>{const r=document.querySelector('#d-hist tbody tr.cl');return [r.classList.contains('xo'),r.cells[0].innerText.trim(),r.cells[2].innerText.trim()]}")
-    ck(c2[0] and re.search(r'20\d\d-\d\d-\d\d \d\d:\d\d.*→.*20\d\d-\d\d-\d\d \d\d:\d\d', c2[1]) is not None and re.match(r'^[\d,]+\.\d{6}$', c2[2]) is not None, p + '거래 이력도 누르면 전체(연도 포함 · 6자리): %r %r' % (c2[1], c2[2]))
-    P.locator('#d-hist tbody tr.cl').first.locator('td').nth(4).click()
+    c2 = P.evaluate("()=>{const r=document.querySelector('#d-hist tbody tr.cl');return [r.classList.contains('xo'),r.cells[0].innerText.trim(),r.cells[2].innerText.trim(),getComputedStyle(r.cells[1]).display!=='none',r.cells[1].innerText.trim()]}")
+    ck(c2[0] and re.search(r'20\d\d-\d\d-\d\d \d\d:\d\d.*→.*20\d\d-\d\d-\d\d \d\d:\d\d', c2[1]) is not None and re.match(r'^[\d,]+\.\d{6}$', c2[2]) is not None and c2[3] and re.search(r'[\d,]+\.\d{6}', c2[4]) is not None, p + '거래 이력도 누르면 전체(진입 → 청산 시각 · 연도 · 진입가까지 6자리): %r %r %r' % (c2[1], c2[2], c2[4][:24]))
+    P.locator('#d-hist tbody tr.cl').first.locator('td').nth(0).click()
     # 선물
     goto_table(P, 'f-hist')
-    c = P.evaluate("()=>{const r=document.querySelector('#f-hist tbody tr[data-pid]');return [r.cells[0].innerText.trim(),r.cells[4].innerText.trim(),r.cells[5].innerText.trim()]}")
-    ck(re.match(r'^[▸▾]?\s*\d\d-\d\d \d\d:\d\d → (\d\d-\d\d )?\d\d:\d\d$', c[0]) is not None, p + '선물 거래 이력 시각 월-일 시:분 → 시:분: %r' % c[0])
-    ck(re.match(r'^[\d,]+\.\d\d$', c[1]) is not None and re.match(r'^[\d,]+\.\d\d$', c[2]) is not None, p + '선물 거래 이력 진입가·청산가 소수점 2자리: %r %r' % (c[1], c[2]))
-    P.locator('#f-hist tbody tr[data-pid]').first.locator('td').nth(2).click()
+    c = P.evaluate("()=>{const r=document.querySelector('#f-hist tbody tr[data-pid]');return [r.cells[0].innerText.trim(),getComputedStyle(r.cells[4]).display,r.cells[5].innerText.trim()]}")
+    ck(re.match(r'^[▸▾]?\s*\d\d-\d\d \d\d:\d\d$', c[0]) is not None, p + '선물 거래 이력 시각은 청산 시각 하나: %r' % c[0])
+    ck(c[1] == 'none' and re.match(r'^[\d,]+\.\d\d$', c[2]) is not None, p + '선물 거래 이력 접힌 줄은 청산가만, 소수점 2자리: %r %r' % (c[1], c[2]))
+    P.locator('#f-hist tbody tr[data-pid]').first.locator('td').nth(0).click()
     P.wait_for_timeout(250)
     c2 = P.evaluate("()=>{const r=document.querySelector('#f-hist tbody tr[data-pid]');return [r.classList.contains('fxon'),r.cells[0].innerText.trim(),r.cells[4].innerText.trim(),!!document.querySelector('#f-hist tr.fx')]}")
     ck(c2[0] and c2[3] and re.search(r'20\d\d-\d\d-\d\d', c2[1]) is not None and re.match(r'^[\d,]+\.\d{6}$', c2[2]) is not None, p + '선물 거래 이력 줄을 누르면 전체 값 + 판단 기록: %r %r' % (c2[1], c2[2]))
-    P.locator('#f-hist tbody tr[data-pid]').first.locator('td').nth(2).click()
+    P.locator('#f-hist tbody tr[data-pid]').first.locator('td').nth(0).click()
     P.wait_for_timeout(200)
     goto_table(P, 'f-fills')
     c = P.evaluate("()=>{const r=document.querySelector('#f-fills tbody tr');return [r.cells[0].innerText.trim(),r.cells[3].innerText.trim()]}")
     ck(re.match(r'^[▸▾]?\s*\d\d-\d\d \d\d:\d\d$', c[0]) is not None and re.match(r'^[\d,]+\.\d\d$', c[1]) is not None, p + '선물 체결 이력 시각·가격 짧게 %r' % c)
     # 해가 다른 시각은 연도 표시
-    y = P.evaluate("()=>[tzp(Date.UTC(2020,5,3,1,2),'UTC'),tzp(Date.now(),'UTC'),tzpe(Date.UTC(2020,5,3,1,2),Date.UTC(2020,5,3,9,30),'UTC'),tzpe(Date.UTC(2020,5,3,1,2),Date.UTC(2020,5,4,9,30),'UTC')]")
-    ck(y[0] == '2020-06-03 01:02' and re.match(r'^\d\d-\d\d \d\d:\d\d$', y[1]) is not None and y[2] == '09:30' and y[3] == '2020-06-04 09:30', p + '해가 다르면 연도 표시 · 같은 날 청산은 시각만 %s' % y)
+    y = P.evaluate("()=>[tzp(Date.UTC(2020,5,3,1,2),'UTC'),tzp(Date.now(),'UTC')]")
+    ck(y[0] == '2020-06-03 01:02' and re.match(r'^\d\d-\d\d \d\d:\d\d$', y[1]) is not None, p + '해가 다르면 연도 표시 %s' % y)
 
 
 def narrow_view(P, w, h):
-    """901~1100px: 휴대폰과 같은 두 줄 모양"""
+    """901~1100px: 휴대폰과 같은 한 줄 모양"""
     for tid in ('d-hist', 'd-fills', 'f-hist', 'f-fills'):
         p = '[%dx%d] %s ' % (w, h, tid)
         goto_table(P, tid)
@@ -338,8 +335,8 @@ def narrow_view(P, w, h):
         cells = P.evaluate(CELLS_JS, tid) or []
         NUMS.append((w, h, tid, m['listH'], m['listTop'], m['vis'], m['rows']))
         print('  (숫자) %s 목록 칸 높이 %dpx · 첫 화면에 보이는 줄 %d · 접힌 줄 최대 %dpx · 표 %d / 칸 %d' % (p, m['listH'], m['vis'], m['maxH'], m['sw'], m['cw']), flush=True)
-        ck(not m['thv'], p + '두 줄 모양: thead 가 안 보인다')
-        ck(m['maxH'] <= 62, p + '거래 한 건이 두 줄 이내: 접힌 줄 높이 %dpx' % m['maxH'])
+        ck(not m['thv'], p + '한 줄 모양: thead 가 안 보인다')
+        ck(m['maxH'] <= 40, p + '거래 한 건이 한 줄: 접힌 줄 높이 %dpx' % m['maxH'])
         ck(m['sw'] <= m['cw'] + 1 and m['doc'] <= m['iw'] + 1, p + '가로로 넘치지 않는다 (표 %d / 칸 %d · 문서 %d / 창 %d)' % (m['sw'], m['cw'], m['doc'], m['iw']))
         ck(len(cells) > 0 and all(c['v'] == (c['m'] is not None) for c in cells), p + '접힌 줄은 data-m 있는 칸만 보인다 %s' % [(c['m'], c['v']) for c in cells])
         ck(m['tscr'] and m['listH'] <= 760, p + '목록 칸 높이 고정 %dpx' % m['listH'])
@@ -349,7 +346,7 @@ def narrow_view(P, w, h):
     P.locator('#d-hist tbody tr:not(.mh):not(.none)').first.locator('td[data-m="1"]').first.click()
     P.wait_for_timeout(200)
     on = P.evaluate("()=>document.querySelector('#d-hist tbody tr:not(.mh):not(.none)').classList.contains('xo')")
-    ck(on, '[%dx%d] 두 줄 모양에서도 줄을 누르면 펼침' % (w, h))
+    ck(on, '[%dx%d] 좁은 창에서도 줄을 누르면 펼침' % (w, h))
 
 
 def phone_view(P):
@@ -359,9 +356,13 @@ def phone_view(P):
     # 12-24 주군 "15개까지만 나오게, 나머지는 손으로 아래위로": 휴대폰도 목록 상자 높이를 두고 그 안에서 민다
     ck(cs[0] != 'none' and cs[1] == 'auto', '[360] 휴대폰도 목록 상자 높이를 둔다 (max-height %s · overflow-y %s)' % tuple(cs))
     h10 = P.evaluate("()=>Math.max(...[...document.querySelectorAll('#d-hist tbody tr:not(.mh):not(.none)')].slice(0,10).map(r=>r.getBoundingClientRect().height))")
-    ck(m['rows'] == 30 and '더 보기' in m['more'] and h10 <= 60 and not m['thv'] and m['doc'] <= m['iw'] + 1, '[360] 휴대폰 목록: 30줄 그림 + 상자 안 더 보기 · 첫 10줄 접힌 높이 ≤ 60px (%dpx) · 가로 넘침 없음' % h10)
+    ck(m['rows'] == 10 and '더 보기' in m['more'] and h10 <= 40 and not m['thv'] and m['doc'] <= m['iw'] + 1, '[360] 휴대폰 목록: 10줄 그림 + 상자 안 더 보기 · 접힌 높이 ≤ 40px (%dpx) · 가로 넘침 없음' % h10)
     t = P.evaluate("()=>{const r=document.querySelector('#d-hist tbody tr:not(.mh)');return [r.cells[0].innerText.trim(),r.cells[1].innerText.trim()]}")
-    ck(re.match(r'^[▸▾]?\s*\d\d-\d\d \d\d:\d\d → 진행 중$', t[0]) is not None and re.search(r'\.\d{6}', t[1]) is not None, '[360] 휴대폰 시각·가격 모양 그대로(전체 값): %r %r' % (t[0], t[1][:24]))
+    ck(re.match(r'^[▸▾]?\s*\d\d-\d\d \d\d:\d\d$', t[0]) is not None and re.match(r'^[\d,]+\.\d\d$', t[1]) is not None, '[360] 휴대폰 접힌 줄: 진입 시각 하나 · 진입가 소수점 2자리: %r %r' % (t[0], t[1][:24]))
+    P.locator('#d-hist tbody tr:not(.mh)').first.locator('td').nth(0).click()
+    P.wait_for_timeout(200)
+    t = P.evaluate("()=>{const r=document.querySelector('#d-hist tbody tr:not(.mh)');return [r.cells[0].innerText.trim(),r.cells[1].innerText.trim()]}")
+    ck('진행 중' in t[0] and re.search(r'\.\d{6}', t[1]) is not None, '[360] 휴대폰에서 줄을 누르면 전체 값(진행 중 · 6자리): %r %r' % (t[0], t[1][:24]))
 
 
 with sync_playwright() as p:

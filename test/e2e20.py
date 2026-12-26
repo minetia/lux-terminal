@@ -303,6 +303,10 @@ with sync_playwright() as p:
     gotofut('?tick=60000&hb=1000&stale=4000');M.click('#tabs [data-tab=auto]');M.wait_for_selector('#fa-on');M.evaluate(CNT)
     # faStep은 시세가 아직 없으면 futSig까지 못 간다. 켜기 전에 시세가 들어온 것을 보고 누른다.
     M.wait_for_function("(()=>{const p=LuxUI.priceInfo();return !!(p&&p.px&&p.at)})()",timeout=25000)
+    # 켜기를 누른 순간 앞 화면의 탭 잠금이 안 풀렸으면 그 걸음을 건너뛰고 다음은 60초 뒤다 → 잠금을 얻은 뒤 누른다(12-26)
+    for _ in range(60):
+        if M.evaluate("BotRun.own()"):break
+        time.sleep(.5)
     M.click('#fa-on')
     M.wait_for_function("window.__cnt>=1",timeout=30000);time.sleep(1);c0=M.evaluate("window.__cnt");time.sleep(1)
     ok(M.evaluate("window.__cnt")==c0,'확인 주기를 60초로 늘린 탭: 1초 사이엔 판정이 더 없다 (%d→%d)'%(c0,M.evaluate("window.__cnt")))
@@ -315,7 +319,7 @@ with sync_playwright() as p:
     M.wait_for_function("LuxFLog.count()>=1",timeout=15000)
     r0=M.evaluate("LuxFLog.rows(1)[0]")
     ok('탭이 뒤에 있어 늦게 봄' in (r0.get('note') or ''),'뒤에 있는 동안 나온 신호는 판단 기록에 "탭이 뒤에 있어 늦게 봄": %s'%r0)
-    M.click('#ftabs [data-ft=flog]');M.wait_for_selector('#fd-log');ok('늦게 봄' in M.inner_text('#fd-log tbody'),'표에도 "늦게 봄"이 보인다')
+    M.click('#ftabs [data-ft=flog]');M.wait_for_selector('#fd-log');M.click('#fd-log tbody tr td:first-child');M.wait_for_selector('#fd-log tbody tr.xo');ok('늦게 봄' in M.inner_text('#fd-log tbody'),'표에도 "늦게 봄"이 보인다')
     M.evaluate(VIS,'visible')
     chk(M,'PC [자동 상세]');M.screenshot(path='/tmp/shots/pre_pc.png',full_page=True)
     M.set_viewport_size({'width':390,'height':844});time.sleep(.6)

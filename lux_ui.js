@@ -71,9 +71,9 @@ async function histSlim(app,id,f,want,limit){const ks=f==='all'||!f?['lux','conv
  let v=hView(d,ks);
  for(let i=0;i<40&&v.more&&v.rows.length<want;i++){const r=await app.rows(HK[v.bind],{more:true});if(r===null)return null;d[v.bind]=r;v=hView(d,ks)}
  return{rows:v.rows,more:v.more}}
-/* 목록 한 칸: 첫 want0(10)건 → [더 보기] step(20)건씩. 받는 중·받기 실패(다시 시도)·더 없음을 목록 밑에 그린다.
+/* 목록 한 칸: 첫 first(10)건 → [더 보기] step(10)건씩. 받는 중·받기 실패(다시 시도)·더 없음을 목록 밑에 그린다.
    o={box,load(want)→{rows,more}|null,html(row),first,step,noMore,none(없음 칸 id),count(d)}. 새 체결 뒤에는 app.rows 가 새 줄만 받는다 */
-function pager(o){let want=o.first||10,busy=false,dirty=false,d=null,fail=null,off=false,last=null;const step=o.step||20;
+function pager(o){let want=o.first||10,busy=false,dirty=false,d=null,fail=null,off=false,last=null;const step=o.step||10;
  const stEl=()=>{let e=$('pg-'+o.box);if(!e){e=document.createElement('div');e.id='pg-'+o.box;e.className='mut';e.style.cssText='margin-top:10px;text-align:center';$(o.box).after(e)}return e};
  function paint(){if(off)return;const e=stEl(),rows=d?d.rows.slice(0,want):[],hasMore=!!d&&(d.more||d.rows.length>want);
   const h=(d?rows.map(o.html).join(''):'');if($(o.box).innerHTML!==h)$(o.box).innerHTML=h;
@@ -88,9 +88,16 @@ function pager(o){let want=o.first||10,busy=false,dirty=false,d=null,fail=null,o
   try{do{dirty=false;const r=await o.load(want);if(r===null){pg.off();return}d=r;fail=null}while(dirty)}catch(e){fail=e}finally{busy=false}paint()}
  const pg={update:run,reset(){want=o.first||10;d=null;fail=null;last=null;return run()},
   more(){want+=step;return run()},
-  off(){off=true;const e=$('pg-'+o.box);if(e)e.remove()}};
+  off(){if(off)return;off=true;const e=$('pg-'+o.box);if(e)e.remove()}};
  document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('#pg-'+o.box+' button');if(!b||off)return;if(b.dataset.pg==='more')pg.more();else if(b.dataset.pg==='retry')run()});
  return pg}
+/* 내역 목록 상자(이력·지갑·이체·변환 화면 공통, 12-26 주군: 처음 10건 → [더 보기] 10건씩). 나눠 받기(app.slim)면 histSlim, 아니면 장부(history) 전체에서 같은 단위로 보여 준다.
+   o={box,none,kind()→'all'|'lux'|'conv'|'xfer',html(S,id,h),count(d)}. 길이 바뀌면(404 → 지금 길) 목록을 새로 만든다 */
+function histBox(o){let pg=null,sl=null,a=null,id=null;
+ const load=w=>{if(a.slim===true)return histSlim(a,id,o.kind(),w);const f=o.kind();return{rows:history(a.S,id).filter(h=>f==='all'||h.k===f),more:false}};
+ return{update(app,who){a=app;id=who;const s=app.slim===true;if(pg&&sl!==s){pg.off();pg=null}sl=s;
+   if(!pg)pg=pager({box:o.box,none:o.none,first:10,step:10,load,html:h=>o.html(a.S,id,h),count:o.count});return pg.update()},
+  reset(){if(pg)return pg.reset()}}}
 /* ---- 머리글 ---- */
 const LOGO='<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#f0b90b"/><path d="M9 7h4v14h10v4H9z" fill="#181a20"/></svg>';
 function mount(title){const h=$('hd');if(!h)return;
@@ -157,4 +164,4 @@ function boot(o){if(srvOn())return bootSrv(o);
   admMenu(S,l.id);const w=$('who');if(w)w.innerHTML=`${E(noM(m))}<small>${E(m.name)}${m.off?' · 정지':''}</small>`;document.body.hidden=false;o.draw(S,l.id,m)},toast);
  app.boot();setInterval(()=>app.sync(),o.sync||5000);return app}
 const silent=async f=>{quiet++;try{return await f()}finally{quiet--}};
-return{silent,$,E,N,toast,login,NM,fa,plain,party,fetchBybit,price,priceAge,priceInfo,ticker,COINS,fetchCoins,coin,coinNone,fmtP,btcForQuote,value,history,rowOf,recHtml,mount,leave,boot,usd6,srvAct,srvOn,histSlim,pager}})();
+return{silent,$,E,N,toast,login,NM,fa,plain,party,fetchBybit,price,priceAge,priceInfo,ticker,COINS,fetchCoins,coin,coinNone,fmtP,btcForQuote,value,history,rowOf,recHtml,mount,leave,boot,usd6,srvAct,srvOn,histSlim,pager,histBox}})();

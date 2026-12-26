@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 현물↔선물 이동</title>
-<link rel="stylesheet" href="lux_ui.css?v=b2d95dc8"></head>
+<link rel="stylesheet" href="lux_ui.css?v=d38979bf"></head>
 <body hidden>
 <div id="hd"></div>
 <main class="wrap"><div class="sub" id="subhd"></div><div class="stack">
@@ -11,17 +11,14 @@
 <section class="card"><h2>이체 내역</h2><div id="xhist"></div><div class="mut" id="xnone" hidden>아직 이체 내역이 없습니다.</div></section>
 </div></main>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=bcdac61a"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_ui.js?v=bb81652a"></script><script src="lux_srv.js?v=7fe7a3e6"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=bcdac61a"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_ui.js?v=95cd778a"></script><script src="lux_srv.js?v=7fe7a3e6"></script>
 <script>
 const{$,E,toast,plain}=LuxUI;
-let pg=null;
+/* 이체 내역: 처음 10건 → [더 보기] 10건씩 */
+const hb=LuxUI.histBox({box:'xhist',none:'xnone',kind:()=>'xfer',html:(S,id,h)=>{const e=h.e;return`<div class="rec"><div class="dot">⤓</div><div class="m"><b>${e.acct==='spot'?'현물 → 선물':'선물 → 현물'}</b><small>${E(e.at)}</small></div><div class="a">${Lux.fmt('tUSDT',-e.amt)} 시험 USDT</div></div>`}});
 function draw(S,id){const su=Lux.exBal(S,id,'spot','tUSDT'),fu=Lux.exBal(S,id,'fut','tUSDT');
  $('f-spot').textContent=Lux.fmt('tUSDT',su)+' 시험 USDT';$('f-fut').textContent=Lux.fmt('tUSDT',fu)+' 시험 USDT';
- /* 나눠 받기(app.slim): 이체 내역은 rows('xfer') — S.ex.led 는 더한 줄이라 줄로 보이면 안 된다. 아니면 지금 코드 그대로 */
- if(app.slim===true){if(!pg)pg=LuxUI.pager({box:'xhist',none:'xnone',first:20,step:20,load:w=>LuxUI.histSlim(app,LuxUI.login().id,'xfer',w),html:h=>{const e=h.e;return`<div class="rec"><div class="dot">⤓</div><div class="m"><b>${e.acct==='spot'?'현물 → 선물':'선물 → 현물'}</b><small>${E(e.at)}</small></div><div class="a">${Lux.fmt('tUSDT',-e.amt)} 시험 USDT</div></div>`}});pg.update();return}
- if(pg){pg.off();pg=null}
- const xs=S.ex.led.filter(e=>e.kind==='xfer'&&e.who===id&&e.amt<0).sort((a,b)=>b.id-a.id);$('xnone').hidden=xs.length>0;
- $('xhist').innerHTML=xs.map(e=>`<div class="rec"><div class="dot">⤓</div><div class="m"><b>${e.acct==='spot'?'현물 → 선물':'선물 → 현물'}</b><small>${E(e.at)}</small></div><div class="a">${Lux.fmt('tUSDT',-e.amt)} 시험 USDT</div></div>`).join('')}
+ hb.update(app,id)}
 const app=LuxUI.boot({title:'현물↔선물 이동',draw});
 /* 서버 장부가 선물을 맡는 동안(스위치 켜짐)은 이체를 잠근다. 켜진 동안 이 브라우저에서 선물 줄이 생기면 나중에 합칠 때 부딪힌다 */
 let xl=false;const XMSG='서버 장부가 선물을 맡는 동안 이체는 멈춥니다';

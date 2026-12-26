@@ -178,7 +178,7 @@ def pick_bot(P, bid):
 
 # 표 id → (현물/선물, 차트 아래 탭)
 TABLES = {'d-fills': ('spot', 'fills'), 'd-hist': ('spot', 'hist'), 'f-fills': ('fut', 'fills'), 'f-hist': ('fut', 'hist'), 'fd-log': ('fut', 'flog'), 'fd-siglog': ('fut', 'siglog')}
-DM = {'d-hist': ['1', '2', '2', None, 'r', None, '2'], 'd-fills': ['1', '1', '2', '2', 'r', None, '2', None]}
+DM = {'d-hist': ['1', None, '4', None, 'r', None, '3'], 'd-fills': ['1', '2', None, '4', None, None, '3', None]}   # 12-26 한 건 한 줄: 시각·방향·종류·가격
 
 
 def goto_table(P, tid):
@@ -227,9 +227,9 @@ def first_row_click(P, tid):
 
 
 def more_all(P, tid, tot):
-    """더 보기를 끝까지 눌러 20개씩 늘어나는지, 다 보이면 단추가 사라지는지 본다. 반환: 누른 횟수"""
+    """더 보기를 끝까지 눌러 10개씩 늘어나는지, 다 보이면 단추가 사라지는지 본다. 반환: 누른 횟수"""
     k = 0
-    while k < 8:
+    while k < 20:
         s = stt(P, tid)
         if not s or not s['bv']:
             break
@@ -239,7 +239,7 @@ def more_all(P, tid, tot):
         P.wait_for_timeout(300)
         s2 = stt(P, tid)
         k += 1
-        exp = min(before + 20, tot)
+        exp = min(before + 10, tot)   # 12-26 더 보기 단위 10건
         ck(s2 is not None and s2['vis'] == exp, '%s 더 보기 %d번째: %d → %d줄 (기대 %d)' % (tid, k, before, s2['vis'] if s2 else -1, exp))
     return k
 
@@ -256,13 +256,13 @@ def mobile_table(P, tid, w):
     ck(tot > 10, p + '줄이 10개를 넘는 자료(%d줄)' % tot)
     ck(not s['thv'], p + 'thead 가 안 보인다')
     # 12-24 주군 "15개까지만 나오게, 나머지는 끌어서": 휴대폰도 처음 30건을 그리고(상자에는 15줄 높이만 보임) 나머지는 [더 보기]·끝까지 내리기
-    n0 = min(30, tot)
+    n0 = min(10, tot)   # 12-26 주군: 처음 최근 10건(MOB_PC=10)
     ck(s['vis'] == n0 and s['mh'] == tot - n0 and s['mhHidden'] == tot - n0, p + '처음엔 %d줄을 그리고 나머지(%d)는 class mh 로 숨는다 (보임 %d · mh %d · 숨음 %d)' % (n0, tot - n0, s['vis'], s['mh'], s['mhHidden']))
-    if tot > 30:
+    if tot > 10:
         ck(s['bv'] and '더 보기' in s['btxt'] and s['btnAfter'] and s['sameBox'] and P.evaluate("t=>{const b=document.querySelector('button.mobmore[data-t=\"'+t+'\"]');return !!b&&!!b.closest('.tscr')}", tid), p + '표 뒤 목록 상자 안 끝에 button.mobmore "더 보기" (%r)' % s['btxt'])
     else:
-        ck(not s['bv'], p + '30건 이하면 [더 보기] 없음')
-    ck(s['maxH'] <= 60, p + '접힌 줄 높이 ≤ 60px (가장 큰 값 %dpx)' % s['maxH'])
+        ck(not s['bv'], p + '10건 이하면 [더 보기] 없음')
+    ck(s['maxH'] <= 40, p + '한 건이 한 줄: 접힌 줄 높이 ≤ 40px (가장 큰 값 %dpx)' % s['maxH'])
     print('  (높이) %s 폭%d: 접힌 줄 최대 %dpx · 목록 전체(표+더 보기 단추) %dpx · 줄 %d개' % (tid, w, s['maxH'], P.evaluate(HEIGHT_JS, tid), tot), flush=True)
     ck(P.evaluate(OVER_JS), p + '가로로 넘치지 않는다')
     cells = P.evaluate(CELLS_JS, tid) or []
@@ -436,7 +436,7 @@ with sync_playwright() as p:
                 goto_table(P, tid)
                 s = stt(P, tid)
                 print('  (높이) %s 폭400: 접힌 줄 최대 %spx · 목록 전체 %spx · 줄 %s개' % (tid, s and s['maxH'], P.evaluate(HEIGHT_JS, tid), s and s['n']), flush=True)
-                ck(s is not None and s['maxH'] <= 60 and s['cls'], '[400] %s 접힌 줄 높이 ≤ 60px (%s) · class mob %s' % (tid, s and s['maxH'], s and s['cls']))
+                ck(s is not None and s['maxH'] <= 40 and s['cls'], '[400] %s 접힌 줄 높이 ≤ 40px (%s) · class mob %s' % (tid, s and s['maxH'], s and s['cls']))
                 ck(P.evaluate(OVER_JS), '[400] %s 가로로 넘치지 않는다' % tid)
             sect('400 ' + tid, h400)
         ALLERR += P.errs
@@ -458,9 +458,9 @@ with sync_playwright() as p:
                 e = P.evaluate(EXP_JS, tid)
                 p_ = '[1280] %s ' % tid
                 ck(s is not None and s['cls'], p_ + '표에 class mob')
-                ck(s is not None and s['vis'] == min(s['n'], 30) and s['n'] > 10, p_ + 'PC 는 처음 30건(적으면 전부)이 보인다 (%s/%s, mh %s)' % (s and s['vis'], s and s['n'], s and s['mh']))
-                ck(s is not None and s['thv'], p_ + 'thead 가 보인다')
-                ck(s is not None and s['bv'] == (s['n'] > 30), p_ + 'button.mobmore 는 30건을 넘을 때만 보인다')
+                ck(s is not None and s['vis'] == min(s['n'], 10) and s['n'] > 10, p_ + 'PC 는 처음 10건(적으면 전부)이 보인다 (%s/%s, mh %s)' % (s and s['vis'], s and s['n'], s and s['mh']))
+                ck(s is not None and not s['thv'] and s['maxH'] <= 40, p_ + 'PC 도 한 줄 모양: thead 없음 · 줄 높이 ≤ 40px (%s)' % (s and s['maxH']))
+                ck(s is not None and s['bv'] == (s['n'] > 10), p_ + 'button.mobmore 는 10건을 넘을 때만 보인다')
                 if tid in ('d-fills', 'd-hist', 'f-fills', 'f-hist') or (e and e['w']):
                     ck(e is not None and e['w'] and not e['bv'] and e['dv'], p_ + '.mobexb 는 안 보이고 .mobexd 는 보인다 %s' % e)
             sect('1280 ' + tid, pc)
@@ -470,12 +470,12 @@ with sync_playwright() as p:
             TITLES['spot1280'] = P.inner_text('#hist-title')
             nrows = P.evaluate("()=>[...document.querySelectorAll('#d-hist tbody tr:not(.none):not(.fx)')].filter(r=>r.getBoundingClientRect().height>0).length")
             m = re.search(r'\((\d+)건', TITLES['spot1280'])
-            ck(m is not None and int(m.group(1)) <= 200 and nrows == min(30, int(m.group(1))), '[1280] 현물 거래 이력 tbody 줄 수 %d = 제목 N (%s)' % (nrows, TITLES['spot1280']))
+            ck(m is not None and int(m.group(1)) <= 200 and nrows == min(10, int(m.group(1))), '[1280] 현물 거래 이력 tbody 줄 수 %d = 제목 N (%s)' % (nrows, TITLES['spot1280']))
             goto_table(P, 'f-hist')
             TITLES['fut1280'] = P.inner_text('#fhist-title')
             nrows = P.evaluate("()=>[...document.querySelectorAll('#f-hist tbody tr[data-pid]')].filter(r=>r.getBoundingClientRect().height>0).length")
             m = re.search(r'\((\d+)건', TITLES['fut1280'])
-            ck(m is not None and nrows == min(30, int(m.group(1))), '[1280] 선물 거래 이력 tbody 줄 수 %d = 제목 N (%s)' % (nrows, TITLES['fut1280']))
+            ck(m is not None and nrows == min(10, int(m.group(1))), '[1280] 선물 거래 이력 tbody 줄 수 %d = 제목 N (%s)' % (nrows, TITLES['fut1280']))
         sect('1280 제목', t1280)
 
         def shot1280():

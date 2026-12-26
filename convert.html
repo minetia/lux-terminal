@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 변환</title>
-<link rel="stylesheet" href="lux_ui.css?v=b2d95dc8"></head>
+<link rel="stylesheet" href="lux_ui.css?v=d38979bf"></head>
 <body hidden>
 <div id="hd"></div>
 <main class="wrap"><div class="sub" id="subhd"></div><div class="stack">
@@ -19,24 +19,20 @@
 </div></main>
 <dialog id="cd"><p id="cm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="cn" type="button">취소</button><button id="cy" type="button">변환하기</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=bcdac61a"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=7fe7a3e6"></script><script src="lux_ui.js?v=bb81652a"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=bcdac61a"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=7fe7a3e6"></script><script src="lux_ui.js?v=95cd778a"></script>
 <script>
 const{$,E,N,toast,fa,plain,NM}=LuxUI;
 const optsOf=(sel,list,keep)=>{$(sel).innerHTML=list.map(a=>`<option value="${a}">${NM[a]}</option>`).join('');if(keep&&list.includes(keep))$(sel).value=keep};
 let Q=null;const clearQ=()=>{Q=null;$('qbox').hidden=true};
 function fillTo(){const f=$('cf').value,t=$('ct').value;optsOf('ct',Lux.ASSETS.filter(a=>a!==f),t)}
-let pg=null;
 const convHtml=c=>`<div class="rec"><div class="dot">⇄</div><div class="m"><b>${NM[c.from]} → ${NM[c.to]}</b><small>${E(c.at)} · 1 LUX = ${c.px.luxKrw}원 ≈ ${Lux.fmt('tUSDT',c.px.lux)} 시험 USDT${c.px.btc?` · 1 BTC = ${Lux.fmt('tUSDT',c.px.btc)}`:''}</small></div><div class="a up">+${E(fa(c.to,c.outAmt))}<small>−${E(fa(c.from,c.inAmt))} · 수수료 ${E(fa(c.feeAsset,c.fee))}</small></div></div>`;
+const hb=LuxUI.histBox({box:'chist',none:'cnone',kind:()=>'conv',html:(S,id,h)=>convHtml(h.c)});   // 변환 내역: 처음 10건 → [더 보기] 10건씩
 function draw(S,id){const su=Lux.exBal(S,id,'spot','tUSDT'),fu=Lux.exBal(S,id,'fut','tUSDT'),sb=Lux.exBal(S,id,'spot','tBTC'),b=Lux.bal(S,id);
  $('bal').textContent=N(b)+' LUX';$('krw').textContent='약 '+N(b*S.ex.cfg.luxKrw)+'원';
  $('c-usdt').textContent=Lux.fmt('tUSDT',su+fu)+' 시험 USDT';$('c-usdt2').textContent=`현물 ${Lux.fmt('tUSDT',su)} / 선물 ${Lux.fmt('tUSDT',fu)}`;$('c-btc').textContent=Lux.fmt('tBTC',sb)+' 시험 BTC';
  $('hold').textContent=`보유: ${fa('LUX',b)} · ${fa('tUSDT',su)} · ${fa('tBTC',sb)} (현물 계정)`;
  if(!$('cf').options.length){optsOf('cf',Lux.ASSETS);fillTo()}
- /* 나눠 받기(app.slim): 변환 내역은 rows('conv') 첫 20건 → [더 보기] 20건씩. 오늘 한도·견적(previewS)은 head 의 최근 2일 conv 그대로. 아니면 지금 코드 그대로 */
- if(app.slim===true){if(!pg)pg=LuxUI.pager({box:'chist',none:'cnone',first:20,step:20,load:w=>LuxUI.histSlim(app,LuxUI.login().id,'conv',w),html:h=>convHtml(h.c)});pg.update();return}
- if(pg){pg.off();pg=null}
- const cs=S.ex.conv.filter(c=>c.who===id).sort((a,b)=>b.id-a.id);$('cnone').hidden=cs.length>0;
- $('chist').innerHTML=cs.map(convHtml).join('')}
+ hb.update(app,id)}   // 오늘 한도·견적(previewS)은 head 의 최근 2일 conv 그대로
 const app=LuxUI.boot({title:'변환',draw});
 $('cf').onchange=()=>{fillTo();clearQ()};$('ct').onchange=clearQ;$('ca').oninput=clearQ;
 $('cmax').onclick=()=>{const S=app.S,id=LuxUI.login().id,f=$('cf').value;$('ca').value=f==='LUX'?Lux.bal(S,id):plain(f,Lux.exBal(S,id,'spot',f));clearQ()};
