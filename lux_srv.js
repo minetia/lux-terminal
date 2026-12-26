@@ -163,6 +163,10 @@ async function sGet(sig,F){const j=await rpc('lux_s_get',{p_sig:sig||null},F,tru
      o={bot,before,after,limit,since}. kind: fill·trade·fpos·xfer·conv·tx.
    서버에 아직 없으면(404) rpc 의 dead 깃발이 서고 code '404' 를 던진다 → 부른 쪽(lux_store srvApp)이 sGet(지금 길)로 간다. */
 const SLIM_KINDS=['fill','trade','fpos','xfer','conv','tx'];
+/* 새 길 스위치(2단계): 켬(주군 12-25 "전송량이 최우선"). 서버에 lux_32(lux_s_head·lux_s_rows)가 없으면 404 한 번 뒤 그 페이지는 지금 길로 돈다.
+   ?srvfull=1 이 늘 앞선다(되돌림 확인용, lux_store). 배포 차례: SQL lux_32 먼저, 그 다음 화면 파일. */
+const SLIM={on:true};
+const slimOn=()=>{if(SLIM.on===true)return true;try{return typeof location!=='undefined'&&!!location.search&&new URLSearchParams(location.search).get('srvslim')==='1'}catch(e){return false}};
 const nOrNull=v=>v==null||v===''||!Number.isFinite(Number(v))?null:Number(v);
 async function sHead(sig,F){const j=await rpc('lux_s_head',{p_sig:sig||null},F,true);
  if(j.same!==true&&(j.slim!==true||!j.s||typeof j.s!=='object'))throw mkErr('http');return j}
@@ -231,6 +235,6 @@ function html2(j,o){o=o||{};const{E,U}=o,P=o.P||U,now=o.now||Date.now(),a=ages(j
     (now-(c.at||now)>180000?'<span class="dn">아직 처리되지 않았습니다</span>':'서버로 보냄 · 다음 판에 처리(최대 약 1분)');
    return `<div class="ord-note" data-req="${E(c.req)}"><b>${nm}</b> · ${tx}</div>`}).join('')+'</div>'}
  return head+er+pd}
-return{KEY,PEND,POLL_MS:PULSE_MS,PULSE_MS,VIEW_MS,STALE_MS,RESYNC_MS,OLD_MS,OFF_WAIT_MS,GRACE_MS,mode,on,spotOn,full,sGet,sHead,sRows,SLIM_KINDS,has:fn=>dead[fn]!==true,arcUndoAll,act,stale,pulse,sync:pulse,legacy:()=>dead.lux_pulse===true,reset:()=>{for(const k of Object.keys(dead))delete dead[k];HC.seq=null;HC.max=0;HC.rows=[]},LEGACY_MS,pulseLoop,judgeOk,view,rows,shadowS,cmd,pendGet,pendSet,ages,html2,err,admMode,admPush,admGet,mergeGet,mergeDone,cmpData,join,admJoinList,admJoinOk,admJoinNo,GNO,no,noOf,memberRow};
+return{KEY,PEND,POLL_MS:PULSE_MS,PULSE_MS,VIEW_MS,STALE_MS,RESYNC_MS,OLD_MS,OFF_WAIT_MS,GRACE_MS,mode,on,spotOn,full,sGet,sHead,sRows,SLIM_KINDS,SLIM,slimOn,has:fn=>dead[fn]!==true,arcUndoAll,act,stale,pulse,sync:pulse,legacy:()=>dead.lux_pulse===true,reset:()=>{for(const k of Object.keys(dead))delete dead[k];HC.seq=null;HC.max=0;HC.rows=[]},LEGACY_MS,pulseLoop,judgeOk,view,rows,shadowS,cmd,pendGet,pendSet,ages,html2,err,admMode,admPush,admGet,mergeGet,mergeDone,cmpData,join,admJoinList,admJoinOk,admJoinNo,GNO,no,noOf,memberRow};
 })();
 if(typeof module!=='undefined')module.exports=LuxSrv;

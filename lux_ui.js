@@ -54,6 +54,43 @@ function rowOf(S,id,h){
  if(t.kind==='in')return{ic:'↘',title:'받음 · '+party(S,t.from),sub:E(t.at)+(t.memo?' · '+E(t.memo):''),amt:'+'+N(t.amt)+' LUX',cls:'up',sub2:''}
  return{ic:mine?'↗':'↘',title:(mine?'보냄 · ':'받음 · ')+party(S,mine?t.to:t.from),sub:E(t.at)+(t.memo?' · '+E(t.memo):''),amt:(mine?'−':'+')+N(t.amt)+' LUX',cls:mine?'dn':'up',sub2:''}}
 const recHtml=(S,id,h)=>{const r=rowOf(S,id,h);return`<div class="rec"><div class="dot">${r.ic}</div><div class="m"><b>${r.title}</b><small>${r.sub}</small></div><div class="a ${r.cls}">${E(r.amt)}${r.sub2?`<small>${r.sub2}</small>`:''}</div></div>`};
+/* ---- 나눠 받은 내역 (서버 나눠 받기 2단계, app.slim===true 일 때만 쓴다. 아니면 위 history 그대로) ----
+   tx(LUX 이동)·conv(변환)·xfer(이체) 를 app.rows 로 따로 받아 시각순으로 합친다.
+   한 종류라도 더 있으면(more) 그 종류가 받은 가장 옛 줄보다 새 줄만 보여 준다 → 안 받은 옛 줄이 새 줄 사이에 끼는 빠짐·겹침이 없다.
+   (줄 번호는 시각과 같이 커지므로 안 받은 줄은 모두 그 종류의 가장 옛 받은 줄보다 옛것이다.) 변환에 딸린 swap 줄은 history 와 같이 뺀다.
+   rows() 가 null(404 → 지금 길) 이면 null 을 돌려주고, 화면은 지금 코드로 다시 그린다. 네트워크 오류는 던진다. */
+const HK={lux:'tx',conv:'conv',xfer:'xfer'};
+const hCmp=(a,b)=>a.at<b.at?1:a.at>b.at?-1:b.sid-a.sid;
+const hItem=(k,r)=>k==='lux'?{at:r.at,k:'lux',t:r,sid:r.id}:k==='conv'?{at:r.at,k:'conv',c:r,sid:r.id}:{at:r.at,k:'xfer',e:r,sid:r.id};
+function hView(d,ks){let it=[],bd=null,bk=null,more=false;
+ for(const k of ks){const x=d[k];for(const r of x.rows)if(!(k==='lux'&&r.kind==='swap'))it.push(hItem(k,r));
+  if(x.more&&x.rows.length){more=true;const o=x.rows[x.rows.length-1],c={at:o.at,sid:o.id};if(!bd||hCmp(c,bd)<0){bd=c;bk=k}}}
+ it.sort(hCmp);if(bd)it=it.filter(h=>hCmp(h,bd)<=0);return{rows:it,more,bind:bk}}
+async function histSlim(app,id,f,want,limit){const ks=f==='all'||!f?['lux','conv','xfer']:[f],d={};
+ for(const k of ks){const r=await app.rows(HK[k],{limit});if(r===null)return null;d[k]=r}
+ let v=hView(d,ks);
+ for(let i=0;i<40&&v.more&&v.rows.length<want;i++){const r=await app.rows(HK[v.bind],{more:true});if(r===null)return null;d[v.bind]=r;v=hView(d,ks)}
+ return{rows:v.rows,more:v.more}}
+/* 목록 한 칸: 첫 want0(10)건 → [더 보기] step(20)건씩. 받는 중·받기 실패(다시 시도)·더 없음을 목록 밑에 그린다.
+   o={box,load(want)→{rows,more}|null,html(row),first,step,noMore,none(없음 칸 id),count(d)}. 새 체결 뒤에는 app.rows 가 새 줄만 받는다 */
+function pager(o){let want=o.first||10,busy=false,dirty=false,d=null,fail=null,off=false,last=null;const step=o.step||20;
+ const stEl=()=>{let e=$('pg-'+o.box);if(!e){e=document.createElement('div');e.id='pg-'+o.box;e.className='mut';e.style.cssText='margin-top:10px;text-align:center';$(o.box).after(e)}return e};
+ function paint(){if(off)return;const e=stEl(),rows=d?d.rows.slice(0,want):[],hasMore=!!d&&(d.more||d.rows.length>want);
+  const h=(d?rows.map(o.html).join(''):'');if($(o.box).innerHTML!==h)$(o.box).innerHTML=h;
+  if(o.none){const n=$(o.none);if(n)n.hidden=!d||rows.length>0}
+  const s=fail?`<div class="dn" role="alert">내역을 받지 못했습니다. ${E(fail.message||'')}</div><button class="g full" type="button" data-pg="retry" style="margin-top:6px">다시 시도</button>`
+   :!d||busy?'<div class="mut" role="status">내역을 받는 중…</div>'
+   :hasMore&&!o.noMore?'<button class="g full" type="button" data-pg="more">더 보기</button>'
+   :rows.length>0&&!o.noMore?'<div class="mut">더 이상 내역이 없습니다.</div>':'';
+  if(last!==s){e.innerHTML=s;last=s}
+  if(o.count)o.count(d,rows)}
+ async function run(){if(off)return;if(busy){dirty=true;return}busy=true;paint();
+  try{do{dirty=false;const r=await o.load(want);if(r===null){pg.off();return}d=r;fail=null}while(dirty)}catch(e){fail=e}finally{busy=false}paint()}
+ const pg={update:run,reset(){want=o.first||10;d=null;fail=null;last=null;return run()},
+  more(){want+=step;return run()},
+  off(){off=true;const e=$('pg-'+o.box);if(e)e.remove()}};
+ document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('#pg-'+o.box+' button');if(!b||off)return;if(b.dataset.pg==='more')pg.more();else if(b.dataset.pg==='retry')run()});
+ return pg}
 /* ---- 머리글 ---- */
 const LOGO='<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#f0b90b"/><path d="M9 7h4v14h10v4H9z" fill="#181a20"/></svg>';
 function mount(title){const h=$('hd');if(!h)return;
@@ -97,7 +134,7 @@ async function srvAct(app,btns,fn,args,okMsg){const pe=()=>$('srvpend'),say=(t,c
  finally{btns.forEach((b,i)=>b.disabled=was[i])}}
 function bootSrv(o){mount(o.title);let app;
  app=LuxStore.app(()=>{srvPaint(app);const S=app.S;if(!S||!app.me)return;const id=app.me,m=Lux.get(S,id)||{code:Lux.code(id),name:'',off:false};
-  admMenu(S,id);const w=$('who');if(w)w.innerHTML=`${E(noM(m))}<small>${E(m.name)}${m.off?' · 정지':''}</small>`;document.body.hidden=false;o.draw(S,id,m)},toast);
+  admMenu(S,id);const w=$('who');if(w)w.innerHTML=`${E(noM(m))}<small>${E(m.name)}${m.off?' · 정지':''}</small>`;document.body.hidden=false;o.draw(S,id,m)},toast,{slim:true});
  SRVAPP=app;document.body.hidden=false;srvBar();srvPaint(app);app.boot();setInterval(()=>app.sync(),o.sync||5000);setInterval(()=>srvPaint(app),5000);return app}
 /* 구글 회원인데 이 기기 장부에 그 번호가 없을 때만(로컬 모드 전용 — 서버 장부 모드는 서버 장부에 회원이 있다): 서버(lux_me)가 확인한 번호·코드가 같으면
    회원 한 줄을 덧붙인다(잔액 0, 다른 자료 그대로). 엔진 함수 없이 app.run 안에서 push — run 이 Lux.check 를 한다. 구글 세션이 없거나 서버와 다르면 false(지금처럼 나감) */
@@ -120,4 +157,4 @@ function boot(o){if(srvOn())return bootSrv(o);
   admMenu(S,l.id);const w=$('who');if(w)w.innerHTML=`${E(noM(m))}<small>${E(m.name)}${m.off?' · 정지':''}</small>`;document.body.hidden=false;o.draw(S,l.id,m)},toast);
  app.boot();setInterval(()=>app.sync(),o.sync||5000);return app}
 const silent=async f=>{quiet++;try{return await f()}finally{quiet--}};
-return{silent,$,E,N,toast,login,NM,fa,plain,party,fetchBybit,price,priceAge,priceInfo,ticker,COINS,fetchCoins,coin,coinNone,fmtP,btcForQuote,value,history,rowOf,recHtml,mount,leave,boot,usd6,srvAct,srvOn}})();
+return{silent,$,E,N,toast,login,NM,fa,plain,party,fetchBybit,price,priceAge,priceInfo,ticker,COINS,fetchCoins,coin,coinNone,fmtP,btcForQuote,value,history,rowOf,recHtml,mount,leave,boot,usd6,srvAct,srvOn,histSlim,pager}})();

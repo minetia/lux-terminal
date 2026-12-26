@@ -23,7 +23,7 @@ const SRV_RUN='서버 장부 모드에서는 화면이 장부를 직접 바꾸�
    ?srvfull=1 이면 새 함수가 있어도 지금 길(되돌림 확인용, 저장 키 없음). 받은 줄은 페이지 메모리에만 둔다 */
 function srvApp(draw,toast,o){o=o||{};let S=null,sig=null,me=0,adm=false,err=null,gotAt=0,lastTry=0,busy=false,lastS=null,pending=null,loaded=false;const cbs=[];
  const q=(typeof location!=='undefined'&&location.search)?new URLSearchParams(location.search):null,mv=q?+q.get('srvmin'):0,MIN=mv>=200?mv:15000; /* 읽기 간격(시험 확인용 ?srvmin=300) */
- let slim=o.slim===true&&!(q&&q.get('srvfull')==='1')&&typeof LuxSrv.sHead==='function',sum=null,seq=null;const RC=new Map();
+ let slim=o.slim===true&&!(q&&q.get('srvfull')==='1')&&typeof LuxSrv.sHead==='function'&&typeof LuxSrv.slimOn==='function'&&LuxSrv.slimOn()===true,sum=null,seq=null;const RC=new Map();
  const note=()=>{try{draw()}catch(e){}for(const f of cbs.slice()){try{f(api)}catch(e){}}};
  /* slim 이면 head, 404 면 이 페이지는 지금 길(sig 없이 처음부터) */
  async function read(){if(slim){try{const j=await LuxSrv.sHead(sig);if(j&&j.same!==true){sum=deep(j.sum||null);if(seq!==j.seq)RC.clear();seq=j.seq??null}return j}
@@ -48,14 +48,14 @@ function srvApp(draw,toast,o){o=o||{};let S=null,sig=null,me=0,adm=false,err=nul
   /* 그 페이지를 지금 길(sGet)로 바꾼다 — rows 가 404 일 때 */
   async toFull(){if(!slim)return false;slim=false;sig=null;sum=null;seq=null;RC.clear();return refresh(true)},
   /* 이력 나눠 받기(slim 일 때만, 아니면 null — 화면은 지금 코드로). ro={bot,more,since,limit}
-     처음 10건 → more:true 마다 20건. head 지문이 바뀐 뒤 부르면 새 줄만(p_after=top) 받아 앞에 붙인다.
+     처음 20건(주군 12-25) → more:true 마다 20건. head 지문이 바뀐 뒤 부르면 새 줄만(p_after=top) 받아 앞에 붙인다.
      trade 는 새 줄과 같은 칸(pk)의 열린 줄을 빼고 끼운다. seq 가 바뀌면 받아 둔 것을 버리고 처음부터. since(차트용)는 받아 두지 않는다 */
   async rows(kind,ro){ro=ro||{};if(!slim)return null;
    const kOf=r=>kind==='trade'?Number(r.lastId):Number(r.id),bot=ro.bot==null?null:ro.bot;
    const call=async a=>{try{return await LuxSrv.sRows(kind,Object.assign({bot},a))}catch(e){if(e&&e.code==='404'){await api.toFull();return null}throw e}};
    if(ro.since!=null){const r=await call({since:ro.since,limit:ro.limit});return r&&{rows:r.rows,more:r.more,top:r.top,sum:r.sum}}
    const key=kind+'|'+(bot??'');let c=RC.get(key);
-   const first=async()=>{const r=await call({limit:ro.limit||10});if(!r)return null;c={rows:r.rows.slice(),next:r.next,more:r.more,top:r.top,sum:r.sum,seq:r.seq??seq,sig};RC.set(key,c);return c};
+   const first=async()=>{const r=await call({limit:ro.limit||20});if(!r)return null;c={rows:r.rows.slice(),next:r.next,more:r.more,top:r.top,sum:r.sum,seq:r.seq??seq,sig};RC.set(key,c);return c};
    if(!c||c.seq!==seq){if(!(await first()))return null}
    else if(c.sig!==sig){const r=await call({after:c.top,limit:50});if(!r)return null;
     if(r.seq!=null&&r.seq!==c.seq){if(!(await first()))return null}

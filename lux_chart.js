@@ -123,7 +123,8 @@ function hover(t){const h=card&&card.querySelector('#ch-hov');if(!h)return;if(!t
  h.innerHTML=`<span class="mut">${TL(d.time)}</span> O ${fmt(d.open,1)} H ${fmt(d.high,1)} L ${fmt(d.low,1)} C ${fmt(d.close,1)} <span class="${chg>=0?'up':'dn'}">${fmt(chg)}%</span> · 거래량 ${fmt(d.volume,1)} · EMA ${fmt(A.E20[i],0)}/${fmt(A.E50[i],0)}/${fmt(A.E200[i],0)} · K ${fmt(A.K[i],1)} D ${fmt(A.D[i],1)} RSI ${fmt(A.R[i],1)}`}
 function paint(){if(!cur||state==='idle'||!candles.length)return;const{S,b}=cur;
  /* 체결 표시: 매수 ▲ 초록 아래, 매도 ▼ 빨강 위 (이 봇의 체결만, 체결 시각이 속한 봉에) */
- const F=(b?S.ex.bt||[]:[]).filter(f=>b&&f.bot===b.id&&Number.isFinite(f.tickAt)),first=candles[0].time;
+ /* fills(넘겨받은 줄 배열, 나눠 받기 2단계)가 있으면 그것으로, 없으면 장부 S.ex.bt 로(지금과 같음) */
+ const F=(b?(Array.isArray(cur.fills)?cur.fills:S.ex.bt||[]):[]).filter(f=>b&&f.bot===b.id&&Number.isFinite(f.tickAt)),first=candles[0].time;
  const at=s=>{let lo=0,hi=candles.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(candles[m].time<=s)lo=m;else hi=m-1}return candles[lo].time};
  const ms=F.map(f=>({time:at(Math.floor(f.tickAt/1000)),s:Math.floor(f.tickAt/1000),side:f.side})).filter(m=>m.s>=first).sort((a,d)=>a.time-d.time).map(m=>m.side==='buy'?{time:m.time,position:'belowBar',color:UP,shape:'arrowUp',size:1}:{time:m.time,position:'aboveBar',color:DN,shape:'arrowDown',size:1});
  const sg=bid+'|'+tf+'|'+first+'|'+ms.map(m=>m.time+m.shape).join(',');lastMs=ms;if(sg!==msig){msig=sg;cs.setMarkers(ms)}
@@ -148,14 +149,14 @@ function info(){if(!cur||!card)return;const{S,b}=cur,el=card.querySelector('#ch-
  const px=cur.px;card.querySelector('#ch-px').textContent=px?`현재가 ${U(px)}`:'현재가 없음';
  if(A&&candles.length){const i=candles.length-1,K=A.K[i],z=K==null?'':K<=P.os?'과매도':K>=P.ob?'과매수':'중립';card.querySelector('#ch-ind').innerHTML=K==null?'':` &nbsp; K <b>${fmt(K,1)}</b> D <b>${fmt(A.D[i],1)}</b> RSI <b>${fmt(A.R[i],1)}</b> · ${z}`}}
 /* 바깥에서 부르는 곳: 상세 화면을 그릴 때마다 */
-function show(slot,S,b,px){if(typeof LightweightCharts==='undefined'){slot.innerHTML='<section class="card"><h2>가격 차트</h2><div class="mut">차트 라이브러리를 불러오지 못했습니다.</div></section>';return}
- if(!card)build();const nb=b?b.id:null,fresh=bid!==nb;cur={S,b,px};
+function show(slot,S,b,px,fills){if(typeof LightweightCharts==='undefined'){slot.innerHTML='<section class="card"><h2>가격 차트</h2><div class="mut">차트 라이브러리를 불러오지 못했습니다.</div></section>';return}
+ if(!card)build();const nb=b?b.id:null,fresh=bid!==nb;cur={S,b,px,fills};
  if(fresh){bid=nb;lsig=msig='';extra=null;if(state!=='ok'){candles=[];idx=new Map();A=null}}
  if(card.parentNode!==slot)slot.appendChild(card);mark();
  if(state==='idle'){load(true)}else if(state==='fail'){if(Date.now()-tryAt>15000)load(true)}else if(state==='ok'&&Date.now()-loadAt>60000&&Date.now()-tryAt>20000)load(false)
  if(state==='ok')live(px);paint();if(!tmr)tmr=setInterval(info,1000)}
 /* 전체화면 중: 화면은 그대로 두고 값만 갱신 */
-function refresh(S,b,px){if(!card)return;cur={S,b,px};if(state==='ok')live(px);paint()}
+function refresh(S,b,px,fills){if(!card)return;cur={S,b,px,fills};if(state==='ok')live(px);paint()}
 function hide(){tok++;state='idle';bid=null;cur=null;if(tmr){clearInterval(tmr);tmr=null}if(card){if(card.classList.contains('fs')){card.classList.remove('fs');document.body.classList.remove('chfs');try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}if(card.parentNode)card.remove()}}
 /* 선물 표시용 공개 길 (위의 현물 ▲▼·봇 선 코드와는 따로 동작한다).
    futPane(): 지금 차트와 캔들 줄을 {chart,series}로 내준다(차트가 아직 없으면 null).

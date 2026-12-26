@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 메인</title>
-<link rel="stylesheet" href="lux_ui.css?v=84c1057c"></head>
+<link rel="stylesheet" href="lux_ui.css?v=b2d95dc8"></head>
 <body hidden>
 <div id="hd"></div>
 <main class="wrap"><div class="grid">
@@ -24,11 +24,11 @@
 <section class="card g-recent" aria-label="최근 내역"><h2>최근 내역</h2><div id="recent"></div><div class="mut" id="rnone" hidden>아직 내역이 없습니다.</div><a class="more" href="history.html" id="all">전체 보기 →</a></section>
 </div></main>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=02428a96"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=fcb37ff2"></script><script src="lux_ui.js?v=16c2fc33"></script><script src="lux_bot_run.js?v=74927001"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=bcdac61a"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=7fe7a3e6"></script><script src="lux_ui.js?v=bb81652a"></script><script src="lux_bot_run.js?v=74927001"></script>
 <script>
 const{$,E,N,fa}=LuxUI;
 const usd2=u=>(Math.floor(u/10000)/100).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
-let cur=null;
+let cur=null,rpg=null;
 const f2=u=>u==null?'—':(u/1e6).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 function renderCoins(){const K=cur?cur[0].ex.cfg.krwPerUsdt:0;$('coins').innerHTML=LuxUI.COINS.map(([s,n])=>{const x=LuxUI.coin(s),p=x&&isFinite(x.chg)?x.chg*100:null,none=!x&&LuxUI.coinNone(s);
  return `<div class="cp" id="pr-${s}"><div><b>${s}</b><small>${n}</small></div><div class="r2"><b>${x?LuxUI.fmtP(x.p)+' USDT':(none?'미상장·시세 없음':'가격 없음')}</b><small>${x&&K?'≈ '+N(Math.round(x.p*K))+'원':''}</small></div><div class="chg ${p!==null?(p>=0?'up':'dn'):'mut'}">${p!==null?(p>=0?'+':'')+p.toFixed(2)+'%':'—'}</div></div>`}).join('')}
@@ -57,6 +57,9 @@ function render(){if(!cur)return;const[S,id]=cur,cf=S.ex.cfg,btc=LuxUI.price(),v
  const day=Lux.today(),tc=S.ex.conv.filter(c=>c.who===id&&c.day===day),used=tc.reduce((a,c)=>a+(c.eqLux||0),0),mxd=cf.dayMaxLux;
  $('td-n').textContent=N(tc.length);$('td-u').textContent=N(used);$('td-r').textContent=mxd>0?N(Math.max(0,mxd-used))+' LUX':'한도 없음';$('td-m').hidden=!(mxd>0);$('td-b').style.width=mxd>0?Math.min(100,used/mxd*100)+'%':'0';
  $('pxline').textContent=btc?`BTC 현재가: Bybit 공개 시세 · ${age}초 전`:'BTC 현재가: Bybit 시세를 받지 못했습니다 (가격 없음)';
+ /* 나눠 받기(app.slim): 최근 5건은 tx·conv·xfer 를 5건씩 받아 합친 앞 5건. 아니면 지금 코드 그대로 */
+ if(app&&app.slim===true){if(!rpg)rpg=LuxUI.pager({box:'recent',none:null,first:5,noMore:true,load:w=>LuxUI.histSlim(app,cur[1],'all',w,5),html:h=>LuxUI.recHtml(cur[0],cur[1],h),count:(d,rows)=>{$('rnone').hidden=!d||rows.length>0}});rpg.update();return}
+ if(rpg){rpg.off();rpg=null}
  const rows=LuxUI.history(S,id).slice(0,5);$('recent').innerHTML=rows.map(h=>LuxUI.recHtml(S,id,h)).join('');$('rnone').hidden=rows.length>0}
 /* 서버 장부(srvM)이고 구글 세션이 있으면 선물 계정 칸은 서버 fut_bal 을 보인다. 부르는 것은 계약된 LuxSrv.view 뿐(읽기만) */
 let SV=null,svAt=0,svBusy=false;

@@ -55,7 +55,8 @@ dialog{border:1px solid var(--bd);border-radius:14px;padding:18px;max-width:420p
 /* 화면 크기별: 휴대폰(~519) · 태블릿(520~1023) · 데스크탑(1024~) */
 .hd,.band{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
 button,.tile,select,input{min-height:44px}
-@media(min-width:520px) and (max-width:899px){.tiles{grid-template-columns:repeat(4,1fr)}.wrap{padding:16px}}
+@media(min-width:520px) and (max-width:899px){.wrap{padding:16px}}
+@media(min-width:760px) and (max-width:899px){.tiles{grid-template-columns:repeat(4,1fr)}}   /* 메뉴 타일 4칸은 760px 부터(약 600px 에서 "현물↔선물 이/동" 두 줄 잘림 — 주군 12-25) */
 @media(min-width:720px) and (max-width:1023px){.wrap{max-width:860px;padding:18px}.big{font-size:30px}}
 @media(min-width:1024px){.wrap{max-width:1120px;padding:20px}.grid{gap:18px}.tot-krw{font-size:44px}}
 @media(min-width:1600px){.wrap{max-width:1280px}}
@@ -157,7 +158,7 @@ button,.tile,select,input{min-height:44px}
 
 /* 차트 아래 표: [체결 내역] [거래 이력] 탭 */
 .fhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-.ftabs{margin:0;position:static}.ftabs button{flex:0 0 auto;min-width:104px}
+.ftabs{margin:0;position:static}.ftabs button{flex:0 0 auto;min-width:104px;white-space:nowrap}   /* 탭 글은 늘 한 줄(주군 12-25 "체결 이/력" 두 줄 잘림) */
 .tzbox{display:flex;align-items:center;gap:8px;color:var(--mu);font-size:13px}.tzbox select{width:auto;min-height:34px;padding:4px 8px}
 .fillbox #d-hist{width:100%;table-layout:auto;font-size:13px}
 .fillbox #d-hist th,.fillbox #d-hist td{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-align:right;padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}
@@ -170,7 +171,7 @@ button,.tile,select,input{min-height:44px}
  .fillbox #d-hist td::before{content:attr(data-l);color:var(--mu);font-size:12px;text-align:left;flex:none}
  .fillbox #d-hist td:first-child{grid-column:1/-1}.fillbox #d-hist td:nth-child(6),.fillbox #d-hist td:nth-child(7){grid-column:1/-1}
  .fillbox #d-hist tr.none td{grid-column:1/-1;display:block;text-align:left!important}.fillbox #d-hist tr.none td::before{content:none}
- .ftabs button{min-width:0;flex:1}.fhead{align-items:stretch}.tzbox{width:100%;justify-content:space-between}
+ .ftabs{width:100%}.ftabs button{min-width:0;flex:1;padding-left:4px;padding-right:4px}.fhead{align-items:stretch}.tzbox{width:100%;justify-content:space-between}   /* 641~900px: 탭 줄이 상자 폭을 다 써서 글이 두 줄로 꺾이지 않는다 */
 }
 .tzbox[hidden]{display:none}
 
