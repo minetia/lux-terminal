@@ -150,7 +150,8 @@ with sync_playwright() as p:
     def f(kd,pid):
         q=[m for m in mk if m['meta'].get('pid')==pid and m['meta'].get('kind')==kd];return q[0] if q else None
     ea,em,es=f('in',PA['id']),f('in',PM['id']),f('in',PS['id'])
-    ok(ea and (ea.get('text') or '')=='' and em and em.get('text')=='수' and es and es.get('text')=='반','차트 진입 화살표: 자동=글자 없음 · 수동="수" · 반자동="반" (지금 %s / %s / %s)'%(ea and ea.get('text'),em and em.get('text'),es and es.get('text')))
+    tx=lambda m:((m or {}).get('text') or '')
+    ok(ea and re.match(r'^(롱|숏) [\d,.]+$',tx(ea)) and em and re.match(r'^수 (롱|숏) [\d,.]+$',tx(em)) and es and re.match(r'^반 (롱|숏) [\d,.]+$',tx(es)),'차트 진입 표시(■) 글씨: 자동="방향 진입가" · 수동="수 …" · 반자동="반 …" (지금 %s / %s / %s)'%(tx(ea),tx(em),tx(es)))
     ok(M.evaluate("document.querySelector('#chc .fleg').innerText").count('반')>=1,'차트 범례에 "반"=반자동 설명이 있다')
     def tip_at(t):
         M.evaluate("document.querySelector('#chc').scrollIntoView()");M.wait_for_timeout(200)

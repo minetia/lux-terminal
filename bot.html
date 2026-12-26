@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0e11"><title>LUX Terminal · 모의 자동매매</title>
-<link rel="stylesheet" href="lux_ui.css?v=5a985e18"><style>.band{display:none}</style></head>
+<link rel="stylesheet" href="lux_ui.css?v=1226d860"><style>.band{display:none}</style></head>
 <body hidden>
 <div id="hd"></div>
 <main class="wrap tm"><div class="sub" id="subhd"></div>
@@ -31,10 +31,11 @@
 </aside></div></main>
 <dialog id="dlg"><p id="dm"></p><div class="row" style="justify-content:flex-end"><button class="g" id="dn" type="button">취소</button><button id="dy" type="button">확인</button></div></dialog>
 <div id="toast" hidden></div>
-<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=bcdac61a"></script><script src="lux_ui.js?v=95cd778a"></script><script src="lux_bot_run.js?v=74927001"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=0499b40c"></script><script src="lux_merge.js?v=4dcc01b2"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=fe55c5eb"></script>
+<script src="lux_engine.js?v=7bbc436a"></script><script src="lux_store.js?v=bcdac61a"></script><script src="lux_ui.js?v=95cd778a"></script><script src="lux_bot_run.js?v=74927001"></script><script src="lux_hist.js?v=848be82b"></script><script src="lux_sig.js?v=50bc4c19"></script><script src="lux_flog.js?v=073cc6f9"></script><script src="lux_siglog.js?v=1350d86c"></script><script src="lux_auth.js?v=e6308551"></script><script src="lux_srv.js?v=0499b40c"></script><script src="lux_merge.js?v=4dcc01b2"></script><script src="lux_chart_lib.js?v=e26aa34a"></script><script src="lux_chart.js?v=5a0c302f"></script>
 <script>
 const{$,E,N,toast}=LuxUI;
 /* 차트 위 선물 표시: lux_chart.js 는 현물 체결 ▲▼와 봇 선만 그린다. 선물 표시는 lux_chart.js 가 내주는 공개 길(LuxChart.futPane · LuxChart.futMarks)로
+   (12-25 2412: 선물이 켜져 있으면 [현물 봇] 화면에서도 진입 ■·청산 ●×·열린 포지션 선을 그린다. 현물 ▲▼와 시각순으로 섞여 올라간다)
    차트·캔들 줄을 받아 여기서 따로 그린다. */
 const FC={ch:null,cs:null,mk:[],on:false,lines:[],sig:'',tip:null};
 FC.apply=()=>{LuxChart.futMarks(FC.on?FC.mk:null)};
@@ -370,13 +371,15 @@ function bindFhistClick(){
 /* ---- 차트 위 선물 표시 (선물 장부 S.ex.pos 만 읽음) ---- */
 const FUP='#20e3a0',FDN='#ff5a5f',FORG='#ff9f1a';
 const kstS=ms=>Number.isFinite(ms)?tzf(ms,'Asia/Seoul').slice(5)+' KST':'—';
-function fbuild(S,id){const C=LuxChart.candles,mk=[],ln=[];if(!C.length)return{mk,ln};const first=C[0].time;
+function fposl(S,id,first){const sl=SLM()&&S===cur[0];   /* 나눠 받기: 차트 첫 봉부터 받은 선물 줄 + 장부의 열린 것(받기 전에는 장부에 있는 것만) */
+ return (sl?srPos(srSince('fpos',null,first*1000),S,id,false):(S.ex.pos||[]).filter(x=>x.who===id)).sort((a,b)=>a.id-b.id)}
+/* 12-25(2412): 표시 목록은 포지션·봉이 바뀔 때만 다시 만든다(fchart 가 열쇠로 비교). 400ms 마다 120건을 매번 만들면 한 번에 46ms 가 들어 화면이 굼떴다 */
+function fbuild(S,id,L){const C=LuxChart.candles,mk=[],ln=[];if(!C.length)return{mk,ln};const first=C[0].time;
  const at=ms=>{const s=Math.floor(ms/1000);if(!(s>=first))return null;let lo=0,hi=C.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(C[m].time<=s)lo=m;else hi=m-1}return C[lo].time};
- const sl=SLM()&&S===cur[0];   /* 나눠 받기: 차트 첫 봉부터 받은 선물 줄 + 장부의 열린 것(받기 전에는 장부에 있는 것만) */
- (sl?srPos(srSince('fpos',null,first*1000),S,id,false):(S.ex.pos||[]).filter(x=>x.who===id)).sort((a,b)=>a.id-b.id).forEach(x=>{const t=at(x.atMs),lg=x.side>0,net=x.pnl-(x.feeIn||0)-(x.feeOut||0);
-  if(t!=null)mk.push({time:t,position:lg?'belowBar':'aboveBar',color:lg?FUP:FDN,shape:lg?'arrowUp':'arrowDown',size:1,text:x.auto?'':(x.semi?'반':'수'),id:'in'+x.id,
+ (L||fposl(S,id,first)).forEach(x=>{const t=at(x.atMs),lg=x.side>0,net=x.pnl-(x.feeIn||0)-(x.feeOut||0);
+  if(t!=null)mk.push({time:t,position:lg?'belowBar':'aboveBar',color:lg?FUP:FDN,shape:'square',size:1,text:(x.auto?'':(x.semi?'반 ':'수 '))+(lg?'롱 ':'숏 ')+Lux.fmt('tUSDT',x.ep),id:'in'+x.id,
    meta:{pid:x.id,kind:'in',ms:x.atMs,tip:`${kstS(x.atMs)} · ${lg?'롱':'숏'} · ${x.lev}x · 진입가 ${Lux.fmt('tUSDT',x.ep)} · ${FKIND(x)}`}});
-  if(x.st==='closed'){const u=at(x.closedAt);if(u!=null)mk.push({time:u,position:lg?'aboveBar':'belowBar',color:net>=0?FUP:FDN,shape:'circle',size:0,text:'×',id:'out'+x.id,
+  if(x.st==='closed'){const u=at(x.closedAt);if(u!=null)mk.push({time:u,position:lg?'aboveBar':'belowBar',color:net>=0?FUP:FDN,shape:'circle',size:0,text:'× '+Lux.fmt('tUSDT',x.cpx),id:'out'+x.id,
    meta:{pid:x.id,kind:'out',ms:x.closedAt,tip:`${kstS(x.closedAt)} · ${lg?'롱':'숏'} 청산 · 청산가 ${Lux.fmt('tUSDT',x.cpx)} · ${FWHY(x.why)} · 순손익 ${SG2(net)}`}})}
   else if(x.st==='open'){const add=(key,v,color,style,title)=>{if(v>0)ln.push({key,price:v/1e6,color,lineWidth:1,lineStyle:style,axisLabelVisible:true,title})};
    add('entry',x.ep,lg?FUP:FDN,2,(lg?'롱':'숏')+' 진입');add('liq',x.liq,FORG,2,'강제청산');add('tp',x.tp,FUP,1,'익절');add('sl',x.sl,FDN,1,'손절')}});
@@ -395,11 +398,14 @@ function fedge(){const card=document.getElementById('chc');if(!card||!FC.cs)retu
  if(box.dataset.h!==h){box.dataset.h=h;box.innerHTML=h}
  try{box.style.right=(FC.ch.priceScale('right').width()+4)+'px'}catch(e){}}
 function fchart(){const card=document.getElementById('chc'),pn=LuxChart.futPane();if(!pn||!card)return;if(FC.cs!==pn.series){FC.ch=pn.chart;FC.cs=pn.series;FC.sig=''}
- const on=!!(cur&&inFut())&&LuxChart.state==='ok'&&LuxChart.candles.length>0;
+ const on=!!(cur&&mode)&&LuxChart.state==='ok'&&LuxChart.candles.length>0; /* 12-25(2412): 오른쪽 구간과 무관하게, 선물이 켜져 있으면 진입·청산 표시와 열린 포지션 선을 그린다(현물 ▲▼와 같이) */
  card.classList.toggle('futm',!!(cur&&inFut()));
- if(!card.querySelector('.fleg')){const l=card.querySelector('.chleg');if(l){const sp=document.createElement('span');sp.className='fleg mut';sp.innerHTML='<b class="up">▲ 롱 진입</b> <b class="dn">▼ 숏 진입</b> · 꽉 찬 화살표=자동 · "수"=수동 · "반"=반자동 · × 청산 · (선물 거래)';l.insertBefore(sp,l.firstChild)}}
- let r={mk:[],ln:[]};if(on)r=fbuild(FS(),cur[1]);
- const C=LuxChart.candles,sig=on+'|'+LuxChart.iv+'|'+(C[0]||{}).time+'|'+C.length+'|'+JSON.stringify(r.mk.map(m=>[m.time,m.id,m.meta.tip]))+JSON.stringify(r.ln);
+ if(!card.querySelector('.fleg')){const l=card.querySelector('.chleg');if(l){const sp=document.createElement('span');sp.className='fleg mut';sp.title='선물 거래 표시: ■ 진입(초록 롱·빨강 숏, 글씨=방향·진입가, "수"=수동 · "반"=반자동 · 없으면 자동) · ● × 청산가. 한 줄에 맞추려고 범례는 짧게 적었다(12-25).';sp.innerHTML='<b class="up">■롱</b> <b class="dn">■숏</b> 진입(수·반=수동·반자동) · × 청산';l.insertBefore(sp,l.firstChild)}}
+ let r={mk:[],ln:[]};
+ if(on){const S=FS(),C=LuxChart.candles,L=fposl(S,cur[1],C[0].time),key=LuxChart.iv+'|'+C[0].time+'|'+C.length+'|'+L.map(x=>x.id+':'+x.st+':'+x.atMs+':'+x.closedAt+':'+x.ep+':'+x.liq+':'+x.tp+':'+x.sl+':'+x.cpx+':'+(x.st==='closed'?x.pnl-(x.feeIn||0)-(x.feeOut||0):'')).join();
+  if(key!==FC.rk){FC.rk=key;FC.r=fbuild(S,cur[1],L)}r=FC.r}else{FC.rk='';FC.r=null}
+ card.classList.toggle('futk',on&&(r.mk.length>0||r.ln.length>0));
+ const sig=on+'|'+FC.rk;
  if(sig===FC.sig){fedge();return}FC.sig=sig;
  FC.lines.forEach(l=>{try{FC.cs.removePriceLine(l.pl)}catch(e){}});FC.lines=[];
  FC.mk=r.mk;FC.on=on;FC.tfb=on?LuxChart.iv:null;FC.apply();
